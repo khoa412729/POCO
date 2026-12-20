@@ -69,6 +69,14 @@ Display #14 (activities from top to bottom):
     Resumed: ActivityRecord{c u0 other/.App t21}
   ResumedActivity: ActivityRecord{d u0 global/.App t99}"""
         self.assertEqual(deploy.tasks(raw), {0: (deploy.TERMINAL, 768), 14: ("example/.App", 20)})
+        # Several resumed task areas: the first entry is the top-most.
+        raw = """Display #3 (activities from top to bottom):
+    Resumed: ActivityRecord{a u0 com.android.virtualization.terminal/.MainActivity t5}
+    Resumed: ActivityRecord{b u0 lower/.App t6}
+Display #4 (activities from top to bottom):
+    Resumed: ActivityRecord{c u0 lower/.App t8}
+    topResumedActivity=ActivityRecord{d u0 example/.App t7}"""
+        self.assertEqual(deploy.tasks(raw), {3: (deploy.TERMINAL, 5), 4: ("example/.App", 7)})
 
     def test_same_digest_and_check_do_not_reinstall(self):
         with patch.object(subprocess, "run") as run:

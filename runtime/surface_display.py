@@ -51,7 +51,6 @@ def resumed_tasks(raw):
     """Index resumed activities by logical display, independent of global focus."""
     display = None
     result = {}
-    top = set()
     for line in raw.splitlines():
         if match := re.match(r"^\s*Display #(\d+)\b", line):
             display = int(match[1])
@@ -61,8 +60,8 @@ def resumed_tasks(raw):
             continue
         if activity := re.search(r"topResumedActivity=ActivityRecord\{\S+ u\d+ (\S+) t(\d+)", line):
             result[display] = (activity[1], int(activity[2]))
-            top.add(display)
-        elif display not in top and (activity := re.match(r"^\s*Resumed: ActivityRecord\{\S+ u\d+ (\S+) t(\d+)", line)):
+        # The resumed list is top-first: keep its first entry, as TerminalVm does.
+        elif display not in result and (activity := re.match(r"^\s*Resumed: ActivityRecord\{\S+ u\d+ (\S+) t(\d+)", line)):
             result[display] = (activity[1], int(activity[2]))
     return result
 
