@@ -99,4 +99,4 @@ The local build starts Gradle directly in its matching JVM with the existing ins
 
 ### Direct AVF guest SSH (existing guest account)
 
-The existing guest uses private AVF SSH with a pinned host key and account. Use `node "$POCO" probe` to check readiness. The historical `migrate-direct` action verifies the enrolled account and pin before changing a forwarded profile. Do not repeat migration for onboarding. Keep the private fallback and existing Android Terminal settings intact.
+The existing guest uses private AVF SSH with a pinned host key and account. Use `node "$POCO" probe` to check readiness. The client tries every IPv4 address on an `avf_tap` interface, the saved guest's subnet first, then the remaining taps in order, and looks for the guest only among each tap's own neighbors. Every route still has to present the pinned host key. The historical `migrate-direct` action verifies the enrolled account and pin before changing a forwarded profile. Do not repeat migration for onboarding. Keep the private fallback and existing Android Terminal settings intact.
