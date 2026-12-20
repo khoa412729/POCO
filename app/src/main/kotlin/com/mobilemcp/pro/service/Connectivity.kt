@@ -134,8 +134,11 @@ internal object Connectivity {
     @Synchronized fun connected(c: Context, fresh: Boolean) {
         val open = episodeOpen(c)
         if (open && !fresh) return
-        if (phase(c) in setOf("requested", "refresh_requested", ConnectivityPolicy.REVERTED)) record(c, "verified")
-        if (open && phase(c) != "rearming") closeEpisode(c, true)
+        // After giving up, only a new local authentication shows that Android kept the setting.
+        val phase = phase(c)
+        if (phase in setOf("requested", "refresh_requested") || (fresh && phase == ConnectivityPolicy.REVERTED))
+            record(c, "verified")
+        if (open && phase != "rearming") closeEpisode(c, true)
     }
 
     @Synchronized fun disconnected(c: Context) {
