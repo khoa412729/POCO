@@ -311,6 +311,50 @@ Display #81 (activities from top to bottom):
             "ActivityRecord{abc u0 com.openai.chatgpt/.MainActivity t12}"), pkg, 0))
     }
 
+    @Test fun shownReadsTheResumedListWhenTheDeviceOmitsTopResumedActivity() {
+        val pkg = "com.android.virtualization.terminal"
+        // POCO's Android 16 build, 20 December 2026: no topResumedActivity= line, and the global
+        // ResumedActivity: line follows the header of POCO's own display.
+        val raw = """
+ACTIVITY MANAGER ACTIVITIES (dumpsys activity activities)
+Display #0 (activities from top to bottom):
+  * Task{87a2adf #768 type=standard A=10275:com.android.virtualization.terminal U=0 visible=true visibleRequested=false mode=fullscreen translucent=false sz=1}
+    mLastPausedActivity: ActivityRecord{13089593 u0 com.android.virtualization.terminal/.MainActivity t768}
+    * Hist  #0: ActivityRecord{13089593 u0 com.android.virtualization.terminal/.MainActivity t768}
+
+  Resumed activities in task display areas (from top to bottom):
+    Resumed: ActivityRecord{13089593 u0 com.android.virtualization.terminal/.MainActivity t768}
+
+Display #14 (activities from top to bottom):
+
+  ResumedActivity: ActivityRecord{13089593 u0 com.android.virtualization.terminal/.MainActivity t768}
+
+ActivityTaskSupervisor state:
+  topDisplayFocusedRootTask=Task{87a2adf #768 type=standard A=10275:com.android.virtualization.terminal}
+        """.trimIndent()
+        assertEquals(768, TerminalVm.resumedTask(raw, pkg, 0))
+        assertNull(TerminalVm.resumedTask(raw, pkg, 14))
+        val other = raw.replace("    Resumed: ActivityRecord{13089593 u0 com.android.virtualization.terminal/.MainActivity t768}",
+            "    Resumed: ActivityRecord{55 u0 com.github.android/.main.MainActivity t763}")
+        assertNull(TerminalVm.resumedTask(other, pkg, 0))
+    }
+
+    @Test fun failuresFromBeforeThisProcessAreNotReportedAsItsOwn() {
+        // An old conflict at 10:08 is still in logcat when POCO restarts at 11:32 after an update.
+        val log = "1797761280.361  7620  7620 E AndroidRuntime: java.lang.RuntimeException: cannot create runner\n" +
+            "1797761281.000  7620  7621 D VmTerminalApp: VM stopped. Reason: 1"
+        val t = TerminalLaunches(sinceWall = 1797766320000L)
+        t.noted(TerminalVm.events(log), 1_000_000L)
+        assertNull(t.lastFailure)
+        assertNull(t.lastEvent)
+        // Events from this process's time are reported.
+        val later = log + "\n1797768445.557  7621 23557 I VmTerminalApp: Service found: name: ttyd" +
+            "\n1797768500.000  7621  7621 E VmTerminalApp: Error from VM. code: 1 (crash)"
+        t.noted(TerminalVm.events(later), 1_100_000L)
+        assertEquals("vm_error" to 1797768500000L, t.lastFailure)
+        assertEquals("vm_error", t.lastEvent?.first)
+    }
+
     @Test fun ownerReadsWhyTheSessionWasKept() {
         assertTrue(VmStartup.openMessage("terminal_on_background_display").contains("giữ nguyên phiên"))
         assertTrue(VmStartup.openMessage("IllegalStateException").endsWith("IllegalStateException"))

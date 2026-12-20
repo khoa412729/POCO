@@ -15,7 +15,8 @@ internal object VmStartup {
     @Volatile private var stuckTabRecoveries = 0
     @Volatile private var lastRecovery = ""
     @Volatile private var vmState = "unknown"
-    private val terminal = TerminalLaunches()
+    // Terminal events from before this process, still in logcat, are not this run's.
+    private val terminal = TerminalLaunches(System.currentTimeMillis())
     private const val DISPLAY_KEY = "debian"
     private fun prefs(c: Context) = c.getSharedPreferences("embedded_runtime",Context.MODE_PRIVATE)
     fun setResume(c: Context,enabled: Boolean) {

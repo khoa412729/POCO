@@ -1,0 +1,9 @@
+[Unit]
+Description=POCO: keep the boot clock at the last synchronized time
+Documentation=https://github.com/khoa412729/POCO/blob/main/embedded/README.md#guest-system-settings
+# The guest has no RTC. Without /usr/lib/clock-epoch systemd starts every boot at its
+# own build date, journald stamps and names files by it and rotates on the jump.
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'if [ "$(timedatectl show -p NTPSynchronized --value)" = yes ]; then touch /usr/lib/clock-epoch; fi'

@@ -122,7 +122,12 @@ internal object TerminalVm {
         return d to action
     }
 
-    /** The task of [pkg] resumed on top of [display], or null. */
+    /**
+     * The task of [pkg] resumed on top of [display], or null. AOSP prints `topResumedActivity=` in each
+     * display's section. POCO's Android 16 build prints only that section's "Resumed activities in task
+     * display areas" list, top first, as `Resumed: ActivityRecord{…}`. Its global `ResumedActivity:` line
+     * follows the last display's header and says nothing about that display, so it is never read.
+     */
     fun resumedTask(activities: String, pkg: String, display: Int): Int? {
         var current: Int? = null
         for (line in activities.lineSequence()) {
@@ -131,7 +136,8 @@ internal object TerminalVm {
                 current = header.groupValues[1].toInt()
                 continue
             }
-            if (current != display || !line.contains("topResumedActivity=")) continue
+            if (current != display) continue
+            if (!line.contains("topResumedActivity=") && !Regex("""^\s*Resumed: ActivityRecord\{""").containsMatchIn(line)) continue
             if (!line.contains(" $pkg/")) return null
             return Regex("""\bt(\d+)\b""").find(line.substringAfter(" $pkg/"))?.groupValues?.get(1)?.toIntOrNull()
         }
@@ -190,8 +196,10 @@ internal object TerminalVm {
  * stops the VM when that search times out after 30 s. A launch counts as good only when SSH
  * answers once its whole window has passed, so a guest that was up only briefly keeps the
  * backoff growing, with or without Terminal's log. Times are elapsed realtime unless named wall.
+ * [sinceWall] is when this POCO process started reading Terminal's log: logcat still holds events
+ * from before it, such as a failure before an update, and those are not reported as this run's.
  */
-internal class TerminalLaunches {
+internal class TerminalLaunches(private val sinceWall: Long = 0L) {
     @Volatile var launchAt = 0L; private set
     /** Launches not yet confirmed by SSH after their window, for backoff. */
     @Volatile var launches = 0; private set
@@ -229,8 +237,9 @@ internal class TerminalLaunches {
     /** Terminal's events read at [now], or null when its log could not be read. */
     fun noted(events: List<Pair<String, Long>>?, now: Long) {
         if (events != null) {
-            events.lastOrNull()?.let { lastEvent = it }
-            events.lastOrNull { it.first in TerminalVm.FAILURES }?.let { lastFailure = it }
+            val current = events.filter { it.second >= sinceWall }
+            current.lastOrNull()?.let { lastEvent = it }
+            current.lastOrNull { it.first in TerminalVm.FAILURES }?.let { lastFailure = it }
             if (!settled) {
                 TerminalVm.launchOutcome(events, launchWallAt)?.let { result = it }
                 TerminalVm.serviceFoundAfter(events, launchWallAt)?.let { serviceFoundAfterMs = it }

@@ -100,3 +100,15 @@ The local build starts Gradle directly in its matching JVM with the existing ins
 ### Direct AVF guest SSH (existing guest account)
 
 The existing guest uses private AVF SSH with a pinned host key and account. Use `node "$POCO" probe` to check readiness. The client tries every IPv4 address on an `avf_tap` interface, the saved guest's subnet first, then the remaining taps in order, and looks for the guest only among each tap's own neighbors. Every route still has to present the pinned host key. The historical `migrate-direct` action verifies the enrolled account and pin before changing a forwarded profile. Do not repeat migration for onboarding. Keep the private fallback and existing Android Terminal settings intact.
+
+## Guest system settings
+
+[guest-system](guest-system/) holds the Debian guest's own settings that POCO depends on. Apply them inside the guest with `sudo sh embedded/guest-system/install.sh`; it is idempotent. Verified on POCO on 20 December 2026:
+
+- **Terminal's guest agents.** `shutdown_runner`, `forwarder_guest_launcher` and `storage_balloon_agent` call Terminal's gRPC server on the gateway. Terminal starts that server only after Android finds the guest's `ttyd` service, about 7 s into boot. With systemd's default start limit (5 tries in 10 s) all three gave up first and stayed `failed`, so Terminal logged `mShutdownRunnable is not ready` and every stop it made was a hard stop: e2fsck recovered the ext4 journal at the next start. The drop-in retries every 2 s without a limit.
+- **Avahi over IPv4 only.** Terminal accepts gRPC only from the address NSD resolved for `ttyd`. On a network with IPv6 the guest also announced a global IPv6 address, NSD returned it, and Terminal answered the agents' IPv4 requests with `blocked grpc request`. With `use-ipv6=no` NSD returns the guest's IPv4 address and Terminal logs `OpenForwardingRequestQueue` and `openShutdownRequestQueue`. The original file is kept as `avahi-daemon.conf.poco-orig`.
+- **Terminal's 3-second shutdown.** When Terminal's window is destroyed it asks the guest to shut down and stops the VM 3 s later (`Stop the service directly because the VM instance isn't stopped with graceful shutdown`). `poco-shutdown-sync.service` flushes the journal and disks as soon as shutdown starts. journald also syncs every 10 s instead of every 5 minutes.
+- **Boot clock.** The guest has no RTC, so systemd 252 started every boot at its build date (27 April 2026) until timesyncd synchronized. journald stamped and named files by that date. `poco-clock-epoch.timer` keeps `/usr/lib/clock-epoch` at the last synchronized minute, which systemd uses as the earliest boot time.
+- **Runner stop.** At guest poweroff the runner listener's session deletion hung until RunnerService.js killed it after 30 s; a plain service restart deleted the session in 1.4 s. The drop-in bounds the stop at 15 s and then stops the whole unit. The next boot's runner can report `A session for this runner already exists` and then connects.
+
+Opening Terminal from its system icon, or swiping its window away, still stops the VM within Terminal's 3 seconds. Prefer **Mở Terminal hiện tại** or SSH.

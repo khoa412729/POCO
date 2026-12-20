@@ -1,0 +1,15 @@
+[Unit]
+Description=POCO: flush the journal and disks as soon as shutdown starts
+Documentation=https://github.com/khoa412729/POCO/blob/main/embedded/README.md#guest-system-settings
+# Android Terminal waits 3 s after asking the guest to shut down, then stops the VM.
+# The ordered shutdown takes longer, so write out what is already buffered first.
+DefaultDependencies=no
+Before=shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=-/bin/journalctl --sync
+ExecStart=/bin/sync
+
+[Install]
+WantedBy=shutdown.target
