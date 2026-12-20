@@ -1,6 +1,19 @@
 # Rebirth engineering record
 
-## Current handoff — 19 December 2026
+## Current handoff — 20 December 2026
+
+All four releases on 20 December installed 5.2.11-poco/130 and passed the Android suite on the phone runner. The receipt, the signed artifact and the installed APK agree on each digest.
+
+| Source | Actions | Evidence |
+| --- | --- | --- |
+| 80d0e4c | [50579145809](https://github.com/khoa412729/POCO/actions/runs/50579145809) | Replaced, SHA-256 `7286f742…cf9e`, 87 tests |
+| 1ae6c1a | [50617187173](https://github.com/khoa412729/POCO/actions/runs/50617187173) | Replaced, SHA-256 `eae84b28…5b8b3b61` |
+| f987a05 | [50619568382](https://github.com/khoa412729/POCO/actions/runs/50619568382) | Replaced, SHA-256 `085da02a…664ba2a9` |
+| 216ddf9 | [50626645022](https://github.com/khoa412729/POCO/actions/runs/50626645022) | Attempt 1 stopped before install; attempt 2 running |
+
+216ddf9 ([PR #9](https://github.com/khoa412729/POCO/pull/9)) reads Terminal's resumed task from the device's `Resumed:` lines, ignores Terminal failures logged before the current POCO process and adds the [guest system settings](../embedded/README.md#guest-system-settings). Those settings were installed on the guest before the release. Its first attempt failed before installing: the guest had no ADB connection after a guest restart. `adb connect` to the cached endpoint then succeeded, and the second attempt ran.
+
+## Historical handoff — 19 December 2026
 
 [Release 130](https://github.com/khoa412729/POCO/actions/runs/50379852053) installed 5.2.11-poco from [f8f78f5](https://github.com/khoa412729/POCO/commit/f8f78f552c481ee8a2ee83ac24e7bab5e721fe5c). The installed APK and the signed outputs for f8f78f5 and a56c6ad matched the [production digest](../README.md), 88,609,824 bytes. The original install recorded an authenticated replacement. Its primary display sample was inconclusive. ADB synchronization, cache and paired serial matched on readback.
 
