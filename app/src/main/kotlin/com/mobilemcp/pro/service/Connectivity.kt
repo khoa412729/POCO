@@ -46,13 +46,22 @@ internal object Connectivity {
         val p = prefs(c)
         val (wifi, ready) = wifi(c)
         return ConnectivityPolicy(p.getBoolean("autonomous", false), p.getBoolean("reconnect", false),
-            wifi, wireless(c), p.getBoolean("wifi_return", false) || p.getInt("handled_boot", -1) != boot(c) || phase(c) == "rearming",
+            wifi, wireless(c), episodeOpen(c),
             EmbeddedShell.status()["connected"].asBoolean, ready)
     }
 
     // In memory: a restarted POCO may retry at once or confirm one tick later, which is harmless.
     @Volatile private var retryAt = 0L
     @Volatile private var seenOn = false
+    private fun episodeOpen(c: Context) = prefs(c).let {
+        it.getBoolean("wifi_return", false) || it.getInt("handled_boot", -1) != boot(c) || phase(c) == "rearming"
+    }
+    // Ends the recovery episode. Keep was_wireless after giving up so a later Wi-Fi return opens a new one.
+    private fun closeEpisode(c: Context, on: Boolean) {
+        val p = prefs(c)
+        p.edit().putInt("handled_boot", boot(c)).putBoolean("wifi_return", false).putInt("restore_attempts", 0)
+            .putBoolean("was_wireless", on || p.getBoolean("was_wireless", false)).apply()
+    }
     private fun attempts(c: Context) = prefs(c).let {
         if (it.getInt("restore_attempts_boot", -1) == boot(c)) it.getInt("restore_attempts", 0) else 0
     }
@@ -60,15 +69,19 @@ internal object Connectivity {
     @Synchronized fun prepare(c: Context, explicit: Boolean = false): ConnectivityPolicy {
         val p = prefs(c)
         val state = policy(c)
-        if (!state.enabled || !state.pairedReconnect) return state
+        if (!state.enabled || !state.pairedReconnect) {
+            seenOn = false
+            return state
+        }
         if (!state.wifi) {
             seenOn = false
             if (p.getBoolean("was_wireless", false) && !p.getBoolean("wifi_return", false))
                 p.edit().putBoolean("wifi_return", true).apply()
             return state
         }
-        // A reading from before this connection must not confirm the next episode.
-        if (state.wireless == null || !state.wifiReady) {
+        // A reading from before this connection must not confirm the next episode. An explicit
+        // restore still writes on a joining network: the owner asked, Android decides.
+        if (state.wireless == null || (!state.wifiReady && !explicit)) {
             seenOn = false
             return state
         }
@@ -87,10 +100,7 @@ internal object Connectivity {
         }
         val wasWireless = p.getBoolean("was_wireless", false)
         when {
-            // Keep was_wireless after giving up so a later Wi-Fi return opens a new episode.
-            close -> p.edit().putInt("handled_boot", boot(c)).putBoolean("wifi_return", false)
-                .putInt("restore_attempts", 0).putBoolean("was_wireless", state.wireless == true || wasWireless)
-                .apply()
+            close -> closeEpisode(c, state.wireless == true)
             d.attempts != attempts(c) -> p.edit().putInt("restore_attempts", d.attempts)
                 .putInt("restore_attempts_boot", boot(c)).apply()
             !state.pending && state.wireless != wasWireless && ConnectivityPolicy.tracksWireless(phase(c)) ->
@@ -118,8 +128,11 @@ internal object Connectivity {
         return state.enabled && state.pairedReconnect && state.wifi && state.wireless == false
     }
 
+    // An authenticated ADB connection in this boot is the strongest confirmation: close the
+    // episode, so the owner turning Wireless debugging off afterwards stays off.
     @Synchronized fun connected(c: Context) {
         if (phase(c) in setOf("requested", "refresh_requested", ConnectivityPolicy.REVERTED)) record(c, "verified")
+        if (phase(c) != "rearming" && episodeOpen(c)) closeEpisode(c, true)
     }
 
     @Synchronized fun disconnected(c: Context) {

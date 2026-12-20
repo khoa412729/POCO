@@ -74,6 +74,12 @@ class ConnectivityTest {
         assertFalse(cold.copy(wifi = false, wifiReady = false).restore)
     }
 
+    @Test fun explicitRestoreWritesOnAJoiningNetwork() {
+        val joining = cold.copy(wifiReady = false, pending = false)
+        assertEquals(RestoreDecision(request = true, phase = "requested"), joining.restoreDecision("off", 0, true, false, true))
+        assertEquals(RestoreDecision(), joining.copy(pending = true).restoreDecision("off", 0, false, true, true))
+    }
+
     @Test fun revertedWritesAreBounded() {
         val delays = mutableListOf<Long>()
         var attempts = 0
