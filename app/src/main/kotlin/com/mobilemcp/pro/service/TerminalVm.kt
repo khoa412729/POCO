@@ -1,7 +1,14 @@
 package com.mobilemcp.pro.service
 
-/** Terminal's newest task in the current activity history. */
+/** The Terminal task that holds MainActivity, the window that owns the VM. */
 internal data class TerminalTask(val id: Int, val display: Int)
+
+/**
+ * Terminal's windows in the current activity history. [task] is set only when exactly one task
+ * holds MainActivity. [unclear] means Terminal has windows but no single such task, such as a
+ * settings window alone or two MainActivity tasks: then no window is shown as the session.
+ */
+internal data class TerminalWindows(val task: TerminalTask?, val unclear: Boolean)
 
 /**
  * What Android shows about the Terminal VM. Android 16 Terminal starts its VM for every new
@@ -17,8 +24,12 @@ internal data class TerminalVmEvidence(
     /** An avf_tap interface is up. */
     val guestLink: Boolean,
     val task: TerminalTask? = null,
+    /** Terminal windows exist, but not one clear session task. */
+    val unclearTask: Boolean = false,
 ) {
     val vm: Boolean get() = vmProcess || guestLink
+    /** Any Terminal window is in the history, so a new start replaces it. */
+    val windows: Boolean get() = task != null || unclearTask
 }
 
 /** [retryAt] is the elapsed-realtime when a deferred launch becomes allowed, or 0. */
@@ -63,9 +74,15 @@ internal object TerminalVm {
     /** `ps -A -o NAME` lists a crosvm process. */
     fun hasVmProcess(ps: String): Boolean = ps.lineSequence().any { it.trim() == "crosvm" }
 
-    /** Inspect current task history only; last-focused and removed records are stale. */
-    fun task(activities: String, pkg: String): TerminalTask? {
+    /**
+     * Inspect current task history only; last-focused and removed records are stale. A task is
+     * Terminal's session only if it holds MainActivity: another Terminal window, such as its
+     * settings, can sit in a different task on another display.
+     */
+    fun windows(activities: String, pkg: String): TerminalWindows {
         var display: Int? = null
+        val sessions = mutableSetOf<TerminalTask>()
+        var any = false
         for (line in activities.lineSequence()) {
             val header = Regex("""^Display #(\d+)\b""").find(line)
             if (header != null) {
@@ -74,10 +91,14 @@ internal object TerminalVm {
             }
             val current = display ?: continue
             if (!Regex("""^\s*\* Hist\s+#\d+:""").containsMatchIn(line) || !line.contains(" $pkg/")) continue
-            val id = Regex("""\bt(\d+)\b""").find(line.substringAfter(" $pkg/"))?.groupValues?.get(1)?.toIntOrNull()
-            if (id != null) return TerminalTask(id, current)
+            any = true
+            val record = line.substringAfter(" $pkg/")
+            val activity = record.substringBefore(' ')
+            val id = Regex("""\bt(\d+)\b""").find(record)?.groupValues?.get(1)?.toIntOrNull() ?: continue
+            if (activity == ".MainActivity" || activity == "$pkg.MainActivity") sessions += TerminalTask(id, current)
         }
-        return null
+        val task = sessions.singleOrNull()
+        return TerminalWindows(task, any && task == null)
     }
 
     /**
@@ -92,7 +113,8 @@ internal object TerminalVm {
         val task = e?.task
         val action = when {
             e == null -> TerminalOpen.Keep(d.state)
-            d.launch -> TerminalOpen.Start(replace = task != null)
+            d.launch -> TerminalOpen.Start(replace = e.windows)
+            e.unclearTask -> TerminalOpen.Keep("terminal_task_unclear")
             task == null -> TerminalOpen.Keep(d.state)
             task.display == 0 -> TerminalOpen.Show(task)
             else -> TerminalOpen.Keep("terminal_on_background_display")
@@ -147,10 +169,98 @@ internal object TerminalVm {
     }
 
     /**
-     * How the launch at [launchAt] (wall clock) ended: the newest failure or found service after
-     * it, so a failure from an earlier launch is never charged to a later session.
+     * How the launch at [launchAt] (wall clock) ended: the newest failure or found service within
+     * its window, so a failure from an earlier or later launch is never charged to this one.
      */
     fun launchOutcome(events: List<Pair<String, Long>>, launchAt: Long): String? =
         if (launchAt <= 0L) null
-        else events.lastOrNull { it.second >= launchAt && (it.first in FAILURES || it.first == "terminal_service_found") }?.first
+        else events.lastOrNull { it.second in launchAt until launchAt + LAUNCH_GRACE_MS &&
+            (it.first in FAILURES || it.first == "terminal_service_found") }?.first
+
+    /** How long the launch at [launchAt] (wall clock) took to reach the guest's terminal service. */
+    fun serviceFoundAfter(events: List<Pair<String, Long>>, launchAt: Long): Long? =
+        if (launchAt <= 0L) null
+        else events.firstOrNull { it.first == "terminal_service_found" && it.second in launchAt until launchAt + LAUNCH_GRACE_MS }
+            ?.let { it.second - launchAt }
+}
+
+/**
+ * POCO's Terminal launches and what came of each. SSH answering does not make a launch good:
+ * sshd listens seconds before Android finds the guest's terminal service, and Terminal still
+ * stops the VM when that search times out after 30 s. A launch counts as good only when SSH
+ * answers once its whole window has passed, so a guest that was up only briefly keeps the
+ * backoff growing, with or without Terminal's log. Times are elapsed realtime unless named wall.
+ */
+internal class TerminalLaunches {
+    @Volatile var launchAt = 0L; private set
+    /** Launches not yet confirmed by SSH after their window, for backoff. */
+    @Volatile var launches = 0; private set
+    @Volatile var lastEvent: Pair<String, Long>? = null; private set
+    @Volatile var lastFailure: Pair<String, Long>? = null; private set
+    @Volatile var serviceFoundAfterMs: Long? = null; private set
+    @Volatile private var launchWallAt = 0L
+    @Volatile private var serviceWithoutVmSince: Long? = null
+    @Volatile private var result: String? = null
+    @Volatile private var settled = true
+
+    /**
+     * How POCO's last launch ended: a failure or `terminal_service_found` from Terminal's log,
+     * `watching` within its window, or `not_observed` when the window passed without either.
+     */
+    val outcome: String? get() = when {
+        launchWallAt == 0L -> null
+        result != null -> result
+        settled -> "not_observed"
+        else -> "watching"
+    }
+
+    /** The last launch's window is open, so Terminal's log is still read for it. */
+    fun watching(): Boolean = !settled
+
+    fun launched(now: Long, wall: Long) {
+        launchAt = now
+        launchWallAt = wall
+        launches++
+        result = null
+        serviceFoundAfterMs = null
+        settled = false
+    }
+
+    /** Terminal's events read at [now], or null when its log could not be read. */
+    fun noted(events: List<Pair<String, Long>>?, now: Long) {
+        if (events != null) {
+            events.lastOrNull()?.let { lastEvent = it }
+            events.lastOrNull { it.first in TerminalVm.FAILURES }?.let { lastFailure = it }
+            if (!settled) {
+                TerminalVm.launchOutcome(events, launchWallAt)?.let { result = it }
+                TerminalVm.serviceFoundAfter(events, launchWallAt)?.let { serviceFoundAfterMs = it }
+            }
+        }
+        // Read once more after the window so events near its end are kept.
+        if (now - launchAt >= TerminalVm.LAUNCH_GRACE_MS) settled = true
+    }
+
+    /** SSH answered at [now]. */
+    fun ready(now: Long) {
+        serviceWithoutVmSince = null
+        if (now - launchAt >= TerminalVm.LAUNCH_GRACE_MS) launches = 0
+    }
+
+    fun decide(e: TerminalVmEvidence?, now: Long): TerminalStartDecision =
+        TerminalVm.decide(e, now, launchAt, launches, track(e, now))
+
+    fun open(e: TerminalVmEvidence?, now: Long): Pair<TerminalStartDecision, TerminalOpen> =
+        TerminalVm.open(e, now, launchAt, track(e, now))
+
+    fun closed() {
+        launchAt = 0L
+        launches = 0
+        serviceWithoutVmSince = null
+    }
+
+    /** When the service was first seen without a VM, for the stale-record rule. */
+    private fun track(e: TerminalVmEvidence?, now: Long): Long? {
+        serviceWithoutVmSince = if (e != null && e.service && !e.vm) serviceWithoutVmSince ?: now else null
+        return serviceWithoutVmSince
+    }
 }

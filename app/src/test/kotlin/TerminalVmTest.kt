@@ -72,8 +72,36 @@ Display #81 (activities from top to bottom):
     * Hist  #1: ActivityRecord{def u0 com.android.virtualization.terminal/.ErrorActivity t518}
     * Hist  #0: ActivityRecord{aaaa u0 com.android.virtualization.terminal/.MainActivity t518}
         """.trimIndent()
-        assertEquals(TerminalTask(518, 81), TerminalVm.task(raw, pkg))
-        assertNull(TerminalVm.task(raw.lines().filterNot { "Hist" in it && pkg in it }.joinToString("\n"), pkg))
+        assertEquals(TerminalWindows(TerminalTask(518, 81), false), TerminalVm.windows(raw, pkg))
+        assertEquals(TerminalWindows(null, false),
+            TerminalVm.windows(raw.lines().filterNot { "Hist" in it && pkg in it }.joinToString("\n"), pkg))
+    }
+
+    @Test fun theSessionIsTheTaskThatHoldsMainActivity() {
+        val pkg = "com.android.virtualization.terminal"
+        // Terminal's settings in its own task on the main display, the session on POCO's display.
+        val raw = """
+Display #0 (activities from top to bottom):
+    * Hist  #0: ActivityRecord{s1 u0 com.android.virtualization.terminal/.SettingsActivity t700}
+Display #81 (activities from top to bottom):
+    * Hist  #0: ActivityRecord{m1 u0 com.android.virtualization.terminal/.MainActivity t600}
+        """.trimIndent()
+        val split = TerminalVm.windows(raw, pkg)
+        assertEquals(TerminalWindows(TerminalTask(600, 81), false), split)
+        assertEquals(TerminalOpen.Keep("terminal_on_background_display"),
+            TerminalVm.open(running.copy(task = split.task, unclearTask = split.unclear), 600_000L, 0L, null).second)
+        assertEquals(TerminalWindows(TerminalTask(600, 81), false),
+            TerminalVm.windows(raw.replace("terminal/.MainActivity", "terminal/com.android.virtualization.terminal.MainActivity"), pkg))
+        // Settings alone, or two sessions: no window is shown as the session.
+        val settingsOnly = TerminalVm.windows(raw.lines().filterNot { "MainActivity" in it }.joinToString("\n"), pkg)
+        val two = TerminalVm.windows(raw.replace(".SettingsActivity t700", ".MainActivity t700"), pkg)
+        for (w in listOf(settingsOnly, two)) {
+            assertEquals(TerminalWindows(null, true), w)
+            assertEquals(TerminalOpen.Keep("terminal_task_unclear"),
+                TerminalVm.open(running.copy(unclearTask = w.unclear), 600_000L, 0L, null).second)
+            // With no VM left a new start replaces them.
+            assertEquals(TerminalOpen.Start(replace = true), TerminalVm.open(none.copy(unclearTask = w.unclear), 600_000L, 0L, null).second)
+        }
     }
 
     private val timeout = """
@@ -114,6 +142,135 @@ Display #81 (activities from top to bottom):
         assertEquals("terminal_service_timeout", failure(events)?.first)
         assertNull(TerminalVm.launchOutcome(events, 1766225400000L))
         assertNull(TerminalVm.launchOutcome(events, 0L))
+        // A failure after the launch's window belongs to a later start, not to this one.
+        assertNull(TerminalVm.launchOutcome(events, 1766225200000L))
+    }
+
+    /** Elapsed realtime with its wall clock, and Terminal's log as POCO reads it. */
+    private class Device {
+        var now = 1_000_000L
+        private val wallAtZero = 1_766_224_000_000L
+        val wall get() = wallAtZero + now
+        private val log = StringBuilder()
+        fun log(level: Char, text: String) {
+            log.append(String.format(java.util.Locale.ROOT, "%d.%03d  4100  4180 %c VmTerminalApp: %s\n", wall / 1000, wall % 1000, level, text))
+        }
+        fun timeout() {
+            log('E', "Failed to start VM")
+            log('E', "java.util.concurrent.CompletionException: java.util.concurrent.TimeoutException")
+        }
+        fun events() = TerminalVm.events(log.toString())
+    }
+
+    /** What VmStartup.observe does when SSH answers. */
+    private fun sshAnswered(d: Device, t: TerminalLaunches) {
+        if (t.watching()) t.noted(d.events(), d.now)
+        t.ready(d.now)
+    }
+
+    @Test fun sshBeforeTheTerminalServiceDoesNotResetTheBackoff() {
+        val d = Device()
+        val t = TerminalLaunches()
+        val afterEach = mutableListOf<TerminalStartDecision>()
+        repeat(3) { i ->
+            val decision = t.decide(none, d.now)
+            if (!decision.launch) d.now = decision.retryAt
+            assertTrue(t.decide(none, d.now).launch)
+            val launchAt = d.now
+            t.launched(launchAt, d.wall)
+            // sshd listens at 3.67 s, before Android finds the guest's terminal service.
+            d.now = launchAt + 3_670
+            sshAnswered(d, t)
+            assertEquals(i + 1, t.launches)
+            assertEquals("watching", t.outcome)
+            d.now = launchAt + 30_000
+            d.timeout()
+            d.now = launchAt + 31_000
+            d.log('D', "VM stopped. Reason: 1")
+            // The old VM must be gone before any new start.
+            assertFalse(t.decide(none.copy(vmProcess = true), d.now).launch)
+            d.now = launchAt + 50_000
+            t.noted(d.events(), d.now)
+            assertEquals("terminal_service_timeout", t.outcome)
+            assertEquals("terminal_service_timeout", t.lastFailure?.first)
+            afterEach += t.decide(none, d.now).let { it.copy(retryAt = if (it.retryAt > 0) it.retryAt - launchAt else 0) }
+        }
+        assertEquals(listOf(TerminalStartDecision("vm_stopped", true),
+            TerminalStartDecision("vm_stopped", false, 120_000L),
+            TerminalStartDecision("vm_stopped", false, 300_000L)), afterEach)
+    }
+
+    @Test fun aBriefGuestKeepsItsLaunchCountedWithoutTerminalsLog() {
+        val t = TerminalLaunches()
+        val launchAt = 1_000_000L
+        t.launched(launchAt, 1_766_225_000_000L)
+        t.noted(null, launchAt + 4_000)
+        t.ready(launchAt + 4_000)
+        assertEquals(1, t.launches)
+        assertEquals("watching", t.outcome)
+        // SSH is gone after the window and the log could not be read.
+        t.noted(null, launchAt + 50_000)
+        assertFalse(t.watching())
+        assertEquals("not_observed", t.outcome)
+        assertTrue(t.decide(none, launchAt + 50_000).launch)
+        t.launched(launchAt + 50_000, 1_766_225_050_000L)
+        t.noted(null, launchAt + 54_000)
+        t.ready(launchAt + 54_000)
+        assertEquals(TerminalStartDecision("vm_stopped", false, launchAt + 50_000 + 120_000), t.decide(none, launchAt + 100_000))
+    }
+
+    @Test fun onlySshAfterTheWindowConfirmsALaunch() {
+        val d = Device()
+        val t = TerminalLaunches()
+        val launchAt = d.now
+        t.launched(launchAt, d.wall)
+        d.now = launchAt + 3_000
+        sshAnswered(d, t)
+        d.now = launchAt + 5_100
+        d.log('I', "Service found: name: ttyd, type: _http._tcp")
+        d.now = launchAt + 13_000
+        sshAnswered(d, t)
+        assertEquals(1, t.launches)
+        assertEquals("terminal_service_found", t.outcome)
+        assertEquals(5_100L, t.serviceFoundAfterMs)
+        d.now = launchAt + 46_000
+        sshAnswered(d, t)
+        assertEquals(0, t.launches)
+        assertFalse(t.watching())
+        assertEquals("terminal_service_found", t.outcome)
+    }
+
+    @Test fun eachLaunchReportsOnlyItsOwnServiceTime() {
+        val d = Device()
+        val t = TerminalLaunches()
+        var launchAt = d.now
+        t.launched(launchAt, d.wall)
+        d.now = launchAt + 5_100
+        d.log('I', "Service found: name: ttyd, type: _http._tcp")
+        d.now = launchAt + 6_000
+        sshAnswered(d, t)
+        d.now = launchAt + 46_000
+        sshAnswered(d, t)
+        assertEquals(5_100L, t.serviceFoundAfterMs)
+        // Much later the VM stops and POCO starts it again. SSH answers before the service.
+        d.now = launchAt + 600_000
+        d.log('D', "VM stopped. Reason: 1")
+        launchAt = d.now + 10_000
+        d.now = launchAt
+        assertTrue(t.decide(none, d.now).launch)
+        t.launched(launchAt, d.wall)
+        assertNull(t.serviceFoundAfterMs)
+        assertEquals("watching", t.outcome)
+        d.now = launchAt + 3_000
+        sshAnswered(d, t)
+        assertNull(t.serviceFoundAfterMs)
+        d.now = launchAt + 15_400
+        d.log('I', "Service found: name: ttyd, type: _http._tcp")
+        d.now = launchAt + 23_000
+        sshAnswered(d, t)
+        assertEquals(15_400L, t.serviceFoundAfterMs)
+        assertEquals("terminal_service_found", t.outcome)
+        assertEquals("terminal_service_found", t.lastEvent?.first)
     }
 
     @Test fun manualOpenKeepsTheLaunchGraceWithOrWithoutATask() {
