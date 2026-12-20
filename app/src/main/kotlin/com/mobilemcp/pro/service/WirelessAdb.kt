@@ -54,7 +54,7 @@ internal object WirelessAdb {
     private fun recoverIfIdle(c: Context, scheduled: Boolean = false) {
         if (activeStreams != 0 || !preferences(c).getBoolean("reconnect", false)) return
         if (!needsReconnect && manager?.isConnected == true) {
-            Connectivity.connected(c)
+            Connectivity.connected(c, fresh = false)
             return
         }
         RequestDeadline.checkTime()
@@ -204,7 +204,7 @@ internal object WirelessAdb {
             if (ok) needsReconnect = false
             if (ok || m.isConnected) {
                 preferences(c).edit().putBoolean("reconnect",true).apply()
-                Connectivity.connected(c)
+                Connectivity.connected(c, fresh = ok && localEndpoint != null)
             }
         }catch(_:DiscoveryTimeout){lastError=DISCOVERY_TIMEOUT
         }catch(e:Exception){lastError=e.javaClass.simpleName}

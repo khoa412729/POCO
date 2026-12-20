@@ -128,11 +128,14 @@ internal object Connectivity {
         return state.enabled && state.pairedReconnect && state.wifi && state.wireless == false
     }
 
-    // An authenticated ADB connection in this boot is the strongest confirmation: close the
-    // episode, so the owner turning Wireless debugging off afterwards stays off.
-    @Synchronized fun connected(c: Context) {
+    // [fresh]: a local ADB connection authenticated just now. Only that confirms an open episode
+    // and closes it early, so the owner turning Wireless debugging off afterwards stays off. A reused
+    // manager can still report connected after Wi-Fi loss and proves nothing about a new write.
+    @Synchronized fun connected(c: Context, fresh: Boolean) {
+        val open = episodeOpen(c)
+        if (open && !fresh) return
         if (phase(c) in setOf("requested", "refresh_requested", ConnectivityPolicy.REVERTED)) record(c, "verified")
-        if (phase(c) != "rearming" && episodeOpen(c)) closeEpisode(c, true)
+        if (open && phase(c) != "rearming") closeEpisode(c, true)
     }
 
     @Synchronized fun disconnected(c: Context) {
