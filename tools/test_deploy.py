@@ -60,6 +60,24 @@ Display #81 (activities):
             self.dev.move(20, 81, 88)
         self.assertFalse(self.commands)
 
+    def test_resumed_list_is_read_when_top_resumed_is_absent(self):
+        raw = """Display #0 (activities from top to bottom):
+    * Hist  #0: ActivityRecord{a u0 com.android.virtualization.terminal/.MainActivity t768}
+    Resumed: ActivityRecord{a u0 com.android.virtualization.terminal/.MainActivity t768}
+Display #14 (activities from top to bottom):
+    topResumedActivity=ActivityRecord{b u0 example/.App t20}
+    Resumed: ActivityRecord{c u0 other/.App t21}
+  ResumedActivity: ActivityRecord{d u0 global/.App t99}"""
+        self.assertEqual(deploy.tasks(raw), {0: (deploy.TERMINAL, 768), 14: ("example/.App", 20)})
+        # Several resumed task areas: the first entry is the top-most.
+        raw = """Display #3 (activities from top to bottom):
+    Resumed: ActivityRecord{a u0 com.android.virtualization.terminal/.MainActivity t5}
+    Resumed: ActivityRecord{b u0 lower/.App t6}
+Display #4 (activities from top to bottom):
+    Resumed: ActivityRecord{c u0 lower/.App t8}
+    topResumedActivity=ActivityRecord{d u0 example/.App t7}"""
+        self.assertEqual(deploy.tasks(raw), {3: (deploy.TERMINAL, 5), 4: ("example/.App", 7)})
+
     def test_same_digest_and_check_do_not_reinstall(self):
         with patch.object(subprocess, "run") as run:
             for check in (False, True):

@@ -1,0 +1,21 @@
+[Unit]
+Description=POCO: reconnect the guest to the paired Android ADB endpoint
+Documentation=https://github.com/khoa412729/POCO/blob/main/embedded/README.md#guest-system-settings
+# After a guest restart the adb server starts empty. Releases then stop with
+# "Paired device unavailable" until someone connects again. This uses only the
+# existing pairing and the endpoint POCO synchronizes, and checks the serial.
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+User=droid
+ExecStart=/bin/sh -c 'cd "$HOME/AI-Workspace/Runtime/POCO-Agent" && exec python3 -c "import poco_connect; poco_connect.paired_target()"'
+# Keep the adb server this starts after the unit exits.
+KillMode=process
+Restart=on-failure
+RestartSec=30s
+
+[Install]
+WantedBy=multi-user.target

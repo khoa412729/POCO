@@ -14,7 +14,9 @@ from local_vision import image_dimensions, png_to_jpeg
 
 BASE = Path(__file__).resolve().parent
 TERMINAL = ("node", str(BASE / "poco-terminal.cjs"), "-c")
-ACTIVITY_QUERY = "dumpsys activity activities | grep -E '^Display #|topResumedActivity='"
+# Some Android 16 builds print only `Resumed:` for a display whose activity is
+# resumed without holding top focus. The global `ResumedActivity:` line is not read.
+ACTIVITY_QUERY = "dumpsys activity activities | grep -E '^Display #|topResumedActivity=|^ *Resumed: ActivityRecord'"
 
 
 def shell(command, timeout=12, *, read_only=False, transport=TERMINAL, binary=False):
@@ -52,8 +54,14 @@ def resumed_tasks(raw):
     for line in raw.splitlines():
         if match := re.match(r"^\s*Display #(\d+)\b", line):
             display = int(match[1])
-        activity = re.search(r"topResumedActivity=ActivityRecord\{\S+ u\d+ (\S+) t(\d+)", line)
-        if display is not None and activity:
+        elif re.match(r"^\s*\S*ResumedActivity:", line):
+            display = None  # global focus summary, after the per-display sections
+        if display is None:
+            continue
+        if activity := re.search(r"topResumedActivity=ActivityRecord\{\S+ u\d+ (\S+) t(\d+)", line):
+            result[display] = (activity[1], int(activity[2]))
+        # The resumed list is top-first: keep its first entry, as TerminalVm does.
+        elif display not in result and (activity := re.match(r"^\s*Resumed: ActivityRecord\{\S+ u\d+ (\S+) t(\d+)", line)):
             result[display] = (activity[1], int(activity[2]))
     return result
 
