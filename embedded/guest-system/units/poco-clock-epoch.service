@@ -6,4 +6,5 @@ Documentation=https://github.com/khoa412729/POCO/blob/main/embedded/README.md#gu
 
 [Service]
 Type=oneshot
-ExecStart=/bin/sh -c 'if [ "$(timedatectl show -p NTPSynchronized --value)" = yes ]; then touch /usr/lib/clock-epoch; fi'
+# timesyncd's own flag: no D-Bus activation of timedated every minute.
+ExecStart=/bin/sh -c 'if [ -e /run/systemd/timesync/synchronized ]; then touch /usr/lib/clock-epoch; fi'
