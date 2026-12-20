@@ -1,15 +1,64 @@
 package com.mobilemcp.pro.service
 
-/** Restore once per boot or Wi-Fi return. A manual off on a live network stays off. */
+/**
+ * Restore per boot or Wi-Fi return until Android is observed to keep Wireless debugging on.
+ * A manual off on a live network, after the episode closed, stays off.
+ */
 internal data class ConnectivityPolicy(
     val enabled: Boolean, val pairedReconnect: Boolean, val wifi: Boolean,
-    val wireless: Boolean?, val pending: Boolean, val shell: Boolean
+    val wireless: Boolean?, val pending: Boolean, val shell: Boolean,
+    // Wi-Fi joined and addressed. Transport alone can precede the AP association Android checks.
+    val wifiReady: Boolean = wifi
 ) {
-    val restore get() = enabled && pairedReconnect && wifi && wireless == false && pending
+    val restore get() = enabled && pairedReconnect && wifi && wifiReady && wireless == false && pending
     // One corrective cycle per recovery episode, including a previously verified connection.
     fun shouldRefresh(phase: String, native: Boolean) =
         phase in setOf("requested", "verified") && enabled && pairedReconnect && wifi && wireless == true &&
             !shell && !native
 
     val warmShell get() = enabled && pairedReconnect && !shell
+
+    /**
+     * One recovery tick, after the opt-in, Wi-Fi and readable-setting checks.
+     * Android can turn the setting back off right after POCO writes it (Wi-Fi still
+     * settling at boot). While the episode is open that is a system revert, not the
+     * owner's choice: wait and write again, a bounded number of times. [confirmed] means
+     * the setting also read on at the previous tick: Android can flip it back within
+     * milliseconds, so one reading does not close the episode.
+     */
+    fun restoreDecision(previous: String, attempts: Int, explicit: Boolean, due: Boolean,
+                        canWrite: Boolean, confirmed: Boolean = true): RestoreDecision {
+        val rearming = previous == "rearming"
+        val on = wireless ?: return RestoreDecision()
+        if (on) return RestoreDecision(
+            phase = if (rearming) "refresh_requested" else if (explicit) "requested" else null,
+            close = pending && confirmed, attempts = if (pending && !confirmed) attempts else 0)
+        if (!restore && !explicit)
+            return RestoreDecision(phase = if (previous in OWNED) "off" else null, attempts = attempts)
+        if (!explicit && previous in WRITTEN) {
+            val reverted = attempts + 1
+            return if (reverted >= MAX_RESTORE_WRITES) RestoreDecision(phase = REVERTED, close = true)
+            else RestoreDecision(phase = REVERTED, attempts = reverted,
+                retryDelayMs = RETRY_DELAYS_MS[reverted - 1])
+        }
+        if (!explicit && previous == REVERTED && !due) return RestoreDecision(attempts = attempts)
+        // Android still owns pairing and Wi-Fi trust. Never approve a network or alter keys.
+        if (!explicit && previous == "denied" && !canWrite) return RestoreDecision(attempts = attempts)
+        return RestoreDecision(request = true, phase = if (rearming) "refresh_requested" else "requested",
+            attempts = attempts)
+    }
+
+    companion object {
+        const val REVERTED = "system_reverted"
+        const val MAX_RESTORE_WRITES = 4
+        val RETRY_DELAYS_MS = longArrayOf(10_000, 30_000, 60_000)
+        private val WRITTEN = setOf("requested", "refresh_requested")
+        private val OWNED = setOf("requested", "refresh_requested", "verified")
+    }
 }
+
+/** [close] ends the recovery episode; [attempts] counts writes Android reverted in it. */
+internal data class RestoreDecision(
+    val request: Boolean = false, val phase: String? = null, val attempts: Int = 0,
+    val close: Boolean = false, val retryDelayMs: Long = 0
+)
