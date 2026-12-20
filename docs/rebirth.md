@@ -2,16 +2,35 @@
 
 ## Current handoff — 20 December 2026
 
-All four releases on 20 December installed 5.2.11-poco/130 and passed the Android suite on the phone runner. The receipt, the signed artifact and the installed APK agree on each digest.
+POCO runs 5.2.11-poco/130 from [f3e6155](https://github.com/khoa412729/POCO/commit/f3e615591b81), installed by [50629024024](https://github.com/khoa412729/POCO/actions/runs/50629024024). Every installed release below passed the Android suite on the phone runner. Its receipt, signed artifact and installed APK agree on the digest.
 
 | Source | Actions | Evidence |
 | --- | --- | --- |
 | 80d0e4c | [50579145809](https://github.com/khoa412729/POCO/actions/runs/50579145809) | Replaced, SHA-256 `7286f742…cf9e`, 87 tests |
 | 1ae6c1a | [50617187173](https://github.com/khoa412729/POCO/actions/runs/50617187173) | Replaced, SHA-256 `eae84b28…5b8b3b61` |
 | f987a05 | [50619568382](https://github.com/khoa412729/POCO/actions/runs/50619568382) | Replaced, SHA-256 `085da02a…664ba2a9` |
-| 216ddf9 | [50626645022](https://github.com/khoa412729/POCO/actions/runs/50626645022) | Attempt 1 stopped before install; attempt 2 running |
+| 216ddf9 | [50626645022](https://github.com/khoa412729/POCO/actions/runs/50626645022) | Not installed. Attempt 1 stopped before install with no guest ADB. Attempt 2 cancelled by the owner to combine with f3e6155 |
+| f3e6155 | [50629024024](https://github.com/khoa412729/POCO/actions/runs/50629024024) | Replaced, SHA-256 `9172ed4b…507aad7e`, 113 tests. The run shows failure: the runner was lost after installation. Do not rerun |
 
-216ddf9 ([PR #9](https://github.com/khoa412729/POCO/pull/9)) reads Terminal's resumed task from the device's `Resumed:` lines, ignores Terminal failures logged before the current POCO process and adds the [guest system settings](../embedded/README.md#guest-system-settings). Those settings were installed on the guest before the release. Its first attempt failed before installing: the guest had no ADB connection after a guest restart. `adb connect` to the cached endpoint then succeeded, and the second attempt ran.
+- **216ddf9** ([PR #9](https://github.com/khoa412729/POCO/pull/9)):
+  - Reads Terminal's resumed task from the device's `Resumed:` lines.
+  - Ignores Terminal failures logged before the current POCO process.
+  - Adds the [guest system settings](../embedded/README.md#guest-system-settings), installed on the guest before the release.
+  - Live check: `vm_open` with Terminal resumed on display 0 returned `terminal_shown`.
+- **f3e6155** ([PR #12](https://github.com/khoa412729/POCO/pull/12)) adds the [PeerBridge relay](../embedded/README.md#peerbridge-relay).
+  - The owner's relay was enabled at 15:29 UTC and reported `running` on port 48765.
+  - After a kill at 15:34:23, POCO restarted the relay at 15:34:52. The delay is one 15 s check plus the backoff.
+- **Guest restart after the update:**
+  - The guest kept its VM but lost its IPv4 address, so SSH returned `EHOSTUNREACH`.
+  - With the owner's consent Codex restarted Debian only. Terminal again stopped the VM without the shutdown channel (`mShutdownRunnable is not ready`), and e2fsck repaired the file system.
+  - The following start opened the shutdown and forwarding queues and has stayed ready. Codex also restored ADB, and device connectivity tests passed.
+
+**Open**
+1. Find why the guest lost its network after the app update, and why the shutdown channel was missing although it had opened before.
+2. Accept PeerBridge after a phone restart: on Zenny run `node peer.cjs where`, then a small `put` and `get`. The phone restart needs the owner.
+3. After the next guest start, confirm the clock starts near real time and the previous boot's journal is kept.
+4. Nothing in the guest reconnects ADB after a guest restart. A release then stops with `Paired device unavailable` until `adb connect` to the cached endpoint.
+5. The Terminal 30 s timeout is still covered only by offline chain tests.
 
 ## Historical handoff — 19 December 2026
 
