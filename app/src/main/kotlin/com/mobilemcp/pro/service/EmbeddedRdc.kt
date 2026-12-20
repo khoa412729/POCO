@@ -48,6 +48,7 @@ internal object EmbeddedRdc {
         "active_remote_processes" to if (phase == "connected") (payload?.remoteProcessCount() ?: 0) else 0,
         "debian_configured" to File(c.noBackupFilesDir,"computing/home/.nova-debian/profile.json").isFile,
         "terminal" to VmStartup.status(c),
+        "peer_relay" to PeerRelay.status(c),
         "last_remote_shutdown" to shutdownReceipt(c))
 
     // The existing guest observation loop also completes a receipt whose
@@ -82,6 +83,7 @@ internal object EmbeddedRdc {
                     if (id != attachment) return@execute
                     payload = host
                     phase = "idle"
+                    PeerRelay.attach(app, host)
                     if (enabled(app) && (requested || enrolled(app))) launch(app)
                     requested = false
                 }
@@ -236,7 +238,7 @@ internal object EmbeddedRdc {
             runCatching { host?.reconcileRemoteShutdown(requestedAt) }
             return result
         } finally {
-            try { VmStartup.close(); ManagedSecondaryDisplay.closeAll() }
+            try { PeerRelay.detach(); VmStartup.close(); ManagedSecondaryDisplay.closeAll() }
             finally { payload=null }
         }
     }
@@ -246,6 +248,7 @@ internal object EmbeddedRdc {
         ++attachment
         halt(c)
         payload = null
+        PeerRelay.detach()
         VmStartup.close(false)
         ManagedSecondaryDisplay.closeAll(false)
     }
@@ -278,6 +281,7 @@ internal object EmbeddedRdc {
                 prepareDisplay = p.get("prepare_display")?.asBoolean == true)
             "vm_open" -> return VmStartup.open(app)
             "vm_resume" -> VmStartup.setResume(app,p["enabled"].asBoolean)
+            "peer_relay" -> PeerRelay.setEnabled(app,p["enabled"].asBoolean)
             else -> {
                 val host = payload ?: return NativeCapabilities.objectOf("error" to "RUNTIME_NOT_READY","rdc_phase" to phase)
                 return host.invoke(p)
