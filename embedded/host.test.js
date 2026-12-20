@@ -101,6 +101,21 @@ test('AVF route discovery uses only valid neighbors on the actual VM link',()=>{
 });
 
 
+test('AVF links put the paired guest subnet first, on any tap or address',()=>{
+ const {guestLinks}=require('./compute.cjs');
+ const v4=(address)=>({address,netmask:'255.255.255.0',family:'IPv4',internal:false});
+ const interfaces={
+  avf_tap0:[v4('10.0.2.1')],
+  wlan0:[v4('10.110.134.20')],
+  avf_tap1:[{address:'fe80::1',netmask:'ffff:ffff:ffff:ffff::',family:'IPv6',internal:false},v4('10.20.0.1'),v4('10.110.134.97')],
+ };
+ assert.deepEqual(guestLinks('10.110.134.153',interfaces).map(x=>[x.name,x.address]),
+  [['avf_tap1','10.110.134.97'],['avf_tap0','10.0.2.1'],['avf_tap1','10.20.0.1']]);
+ // No saved address on any tap keeps interface order for discovery; no tap is no route.
+ assert.deepEqual(guestLinks('192.168.1.85',interfaces).map(x=>x.address),['10.0.2.1','10.20.0.1','10.110.134.97']);
+ assert.deepEqual(guestLinks('10.110.134.153',{wlan0:[v4('10.110.134.20')]}),[]);
+});
+
 test('RDC status recognizes real lifecycle lines, ignores tool payload, and clears a recovered DNS error',t=>{
   const home=fs.mkdtempSync(path.join(os.tmpdir(),'poco-dns-'));
   t.after(()=>fs.rmSync(home,{recursive:true,force:true}));

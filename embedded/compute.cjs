@@ -50,13 +50,12 @@ function sameLink(host,local) {
   const a=ipv4Number(host), b=ipv4Number(local.address), mask=ipv4Number(local.netmask);
   return a!==b && (a&mask)===(b&mask) && (a&~mask)!==0 && ((a|mask)>>>0)!==0xffffffff;
 }
-function guestLink() {
-  const entries=Object.entries(os.networkInterfaces()).filter(([name])=>name.startsWith('avf_tap'));
-  for(const [name,addresses] of entries) {
-    const address=addresses.find(x=>x.family==='IPv4'&&!x.internal);
-    if(address)return {name,...address};
-  }
-  return null;
+// Every IPv4 address on an AVF tap. The paired guest's subnet comes first, so a second
+// tap (or a second address) cannot hide the guest that holds the pinned host key.
+function guestLinks(host,interfaces=os.networkInterfaces()) {
+  const links=Object.entries(interfaces).filter(([name])=>name.startsWith('avf_tap'))
+    .flatMap(([name,addresses])=>addresses.filter(x=>x.family==='IPv4'&&!x.internal).map(x=>({name,...x})));
+  return [...links.filter(link=>sameLink(host,link)),...links.filter(link=>!sameLink(host,link))];
 }
 function neighborHosts(output,link) {
   return [...new Set(output.split(/\r?\n/).map(line=>line.trim().split(/\s+/))
@@ -77,11 +76,11 @@ async function connect(settings) {
   if(!settings&&!fs.existsSync(profile)) throw failure('NOT_CONFIGURED');
   const config=settings??JSON.parse(fs.readFileSync(profile));
   if(config.transport!=='avf')return await connectAt(config,'127.0.0.1');
-  const link=guestLink();
-  if(!link)throw failure('GUEST_ROUTE_UNAVAILABLE');
+  const links=guestLinks(config.host);
+  if(!links.length)throw failure('GUEST_ROUTE_UNAVAILABLE');
   let last=failure('GUEST_ROUTE_UNAVAILABLE');
   const tried=new Set();
-  const attempt=async host=>{
+  const attempt=async (host,link)=>{
     if(!sameLink(host,link)||tried.has(host))return null;
     tried.add(host);
     try {
@@ -98,12 +97,15 @@ async function connect(settings) {
       return c;
     } catch(e){if(!retryable(e))throw e;last=e;return null;}
   };
-  let c=await attempt(config.host);
-  if(c)return c;
-  for(const host of await discoverGuest(link)){
-    c=await attempt(host);
+  for(const link of links){
+    const c=await attempt(config.host,link);
     if(c)return c;
   }
+  for(const link of links)
+    for(const host of await discoverGuest(link)){
+      const c=await attempt(host,link);
+      if(c)return c;
+    }
   throw last;
 }
 async function connectAt({username,port,fingerprint},host,localAddress) {
@@ -305,4 +307,4 @@ async function perform(p,stream=false,wake) {
     throw failure('UNKNOWN_ACTION');
   } finally {c.end();}
 }
-module.exports={perform,sameLink,neighborHosts};
+module.exports={perform,sameLink,neighborHosts,guestLinks};
