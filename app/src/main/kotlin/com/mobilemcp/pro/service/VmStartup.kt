@@ -21,6 +21,8 @@ internal object VmStartup {
     @Volatile private var launchWallAt = 0L
     @Volatile private var serviceWithoutVmSince: Long? = null
     @Volatile private var lastEvent: Pair<String,Long>? = null
+    @Volatile private var lastFailure: Pair<String,Long>? = null
+    @Volatile private var launchOutcome: String? = null
     @Volatile private var serviceFoundAfterMs: Long? = null
     private const val DISPLAY_KEY = "debian"
     private fun prefs(c: Context) = c.getSharedPreferences("embedded_runtime",Context.MODE_PRIVATE)
@@ -34,6 +36,8 @@ internal object VmStartup {
         "last_recovery" to lastRecovery,
         "vm_state" to vmState, "launches_since_ready" to launches,
         "last_terminal_event" to lastEvent?.first, "last_terminal_event_at_ms" to lastEvent?.second,
+        "last_terminal_failure" to lastFailure?.first, "last_terminal_failure_at_ms" to lastFailure?.second,
+        "launch_outcome" to launchOutcome,
         "terminal_service_found_after_ms" to serviceFoundAfterMs,
         "adb_endpoint_synced" to (syncedAdbEndpoint != null))
 
@@ -66,10 +70,10 @@ internal object VmStartup {
         // An SSH outage is not evidence that Android has stopped its VM. Terminal
         // starts a VM for every new window, and a second start fails while one is
         // still running or stopping; start only with evidence that none is left.
-        noteEvent(c)
+        noteEvents(c)
         val now=android.os.SystemClock.elapsedRealtime()
         val evidence=evidence(c)
-        val decision=decide(evidence,now,launchAt,launches)
+        val decision=TerminalVm.decide(evidence,now,launchAt,launches,track(evidence,now)).also { vmState=it.state }
         if (!decision.launch) {
             stage = when {
                 decision.state in setOf("vm_running","vm_stopping","vm_starting") -> "guest_service_active"
@@ -104,47 +108,68 @@ internal object VmStartup {
 
     /** Show the Terminal that owns the VM. Start one only when no VM is left. */
     @Synchronized fun open(c: Context): JsonObject {
-        noteEvent(c)
+        noteEvents(c)
         val now=android.os.SystemClock.elapsedRealtime()
         val evidence=evidence(c)
-        // A request from the owner skips POCO's launch grace and backoff, never the VM evidence.
-        val decision=decide(evidence,now,0L,0)
-        val task=evidence?.task
+        val (decision,action)=TerminalVm.open(evidence,now,launchAt,track(evidence,now))
+        vmState=decision.state
         val result = try {
-            when {
-                evidence == null -> decision.state
-                decision.launch -> {
+            when (action) {
+                is TerminalOpen.Start -> {
                     c.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                         .setComponent(ComponentName(PACKAGE,"$PACKAGE.MainActivity"))
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED or
-                            if (task != null) Intent.FLAG_ACTIVITY_CLEAR_TASK else 0))
+                            if (action.replace) Intent.FLAG_ACTIVITY_CLEAR_TASK else 0))
                     launched(now)
                     "terminal_started"
                 }
-                task != null -> {
-                    // Move the existing window; a new one would start the VM a second time.
-                    if (task.display != 0)
-                        ManagedSecondaryDisplay.shell(c,listOf("/system/bin/am","display","move-stack",task.id.toString(),"0"))
-                    c.getSystemService(ActivityManager::class.java).moveTaskToFront(task.id,0)
-                    val shown=TerminalVm.task(ManagedSecondaryDisplay.shell(c,listOf("/system/bin/dumpsys","activity","activities")),PACKAGE)
-                    if (shown?.id == task.id && shown.display == 0) "terminal_shown" else "terminal_show_unverified"
+                is TerminalOpen.Show -> {
+                    c.getSystemService(ActivityManager::class.java).moveTaskToFront(action.task.id,0)
+                    // Seen in the history is not seen on screen: wait for it to be resumed on top.
+                    val until=android.os.SystemClock.elapsedRealtime()+2000
+                    var shown=false
+                    while (!shown && android.os.SystemClock.elapsedRealtime() < until) {
+                        shown=TerminalVm.resumedTask(ManagedSecondaryDisplay.shell(c,listOf(
+                            "/system/bin/dumpsys","activity","activities")),PACKAGE,0) == action.task.id
+                        if (!shown) Thread.sleep(200)
+                    }
+                    if (shown) "terminal_shown" else "terminal_not_foreground"
                 }
-                // A VM is running or stopping without a window to show.
-                else -> decision.state
+                is TerminalOpen.Keep -> action.reason
             }
         } catch (e:Exception) { e.javaClass.simpleName }
-        return status(c).apply { addProperty("terminal_open",result) }
+        return status(c).apply {
+            addProperty("terminal_open",result)
+            addProperty("terminal_open_message",openMessage(result))
+        }
+    }
+
+    /** What the owner reads after asking to open Terminal. */
+    internal fun openMessage(result: String): String = when (result) {
+        "terminal_shown" -> "Đã đưa Terminal đang chạy lên màn hình chính."
+        "terminal_started" -> "Debian đã tắt. Đã mở Terminal để khởi động lại."
+        "terminal_not_foreground" -> "Đã yêu cầu đưa Terminal lên nhưng chưa thấy nó ở màn hình chính."
+        "terminal_on_background_display" -> "Debian đang chạy trên màn hình nền của POCO. Màn hình này có mật độ điểm ảnh khác màn hình chính. " +
+            "Chuyển sang sẽ khiến Android tạo lại cửa sổ Terminal và Terminal tắt Debian, nên POCO giữ nguyên phiên. " +
+            "Hãy dùng Debian qua POCO hoặc SSH, hoặc tắt Debian rồi mở lại Terminal."
+        "vm_starting" -> "Debian đang khởi động. Hãy thử lại sau ít giây."
+        "vm_stopping" -> "Debian đang tắt. Hãy thử lại khi đã tắt hẳn."
+        "vm_running" -> "Debian đang chạy nhưng không có cửa sổ Terminal để hiện."
+        "vm_state_unknown" -> "Không đọc được trạng thái Debian từ Android (cần Embedded Shell). POCO không mở Terminal để tránh khởi động trùng."
+        else -> "Không thực hiện được: $result"
     }
 
     private fun launched(now: Long) {
         launchAt=now
         launchWallAt=System.currentTimeMillis()
+        launchOutcome=null
         launches++
     }
 
-    private fun decide(e: TerminalVmEvidence?, now: Long, launchAt: Long, launches: Int): TerminalStartDecision {
+    /** When the service was first seen without a VM, for the stale-record rule. */
+    private fun track(e: TerminalVmEvidence?, now: Long): Long? {
         serviceWithoutVmSince = if (e != null && e.service && !e.vm) serviceWithoutVmSince ?: now else null
-        return TerminalVm.decide(e,now,launchAt,launches,serviceWithoutVmSince).also { vmState=it.state }
+        return serviceWithoutVmSince
     }
 
     /** Null when Android's state cannot be read: never a reason to start. */
@@ -157,12 +182,17 @@ internal object VmStartup {
             task = TerminalVm.task(ManagedSecondaryDisplay.shell(c,listOf("/system/bin/dumpsys","activity","activities")),PACKAGE))
     }.getOrNull()
 
-    // Diagnostic only: which Terminal failure happened last, from its own log lines.
-    private fun noteEvent(c: Context) {
-        runCatching {
-            TerminalVm.lastEvent(ManagedSecondaryDisplay.shell(c,listOf("/system/bin/logcat","-d","-v","epoch",
+    // Diagnostic only, from Terminal's own log lines: a stop follows every failure, so the
+    // newest failure is kept apart and the last launch's outcome is tied to that launch.
+    private fun noteEvents(c: Context): List<Pair<String,Long>>? {
+        val events=runCatching {
+            TerminalVm.events(ManagedSecondaryDisplay.shell(c,listOf("/system/bin/logcat","-d","-v","epoch",
                 "-b","main","-b","crash","VmTerminalApp:V","AndroidRuntime:E","*:S")))
-        }.getOrNull()?.let { lastEvent=it }
+        }.getOrNull() ?: return null
+        events.lastOrNull()?.let { lastEvent=it }
+        events.lastOrNull { it.first in TerminalVm.FAILURES }?.let { lastFailure=it }
+        TerminalVm.launchOutcome(events,launchWallAt)?.let { launchOutcome=it }
+        return events
     }
     internal fun isVmLauncherActive(raw: String): Boolean {
         val service = raw.lineSequence().dropWhile {
@@ -294,10 +324,9 @@ internal object VmStartup {
             val error=result.get("error")?.asString
             if(result.get("exit_code")?.asInt==0) {
                 stage="ready"
-                if (launches > 0) {
+                if (launches > 0 && launchWallAt > 0) {
                     // How close a POCO launch came to Terminal's 30 s service timeout.
-                    noteEvent(c)
-                    lastEvent?.takeIf { it.first == "terminal_service_found" && launchWallAt in 1..it.second }
+                    noteEvents(c)?.firstOrNull { it.first == "terminal_service_found" && it.second >= launchWallAt }
                         ?.let { serviceFoundAfterMs = it.second-launchWallAt }
                 }
                 launches=0

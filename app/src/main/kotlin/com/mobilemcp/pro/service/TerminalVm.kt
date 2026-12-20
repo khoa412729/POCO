@@ -24,6 +24,13 @@ internal data class TerminalVmEvidence(
 /** [retryAt] is the elapsed-realtime when a deferred launch becomes allowed, or 0. */
 internal data class TerminalStartDecision(val state: String, val launch: Boolean, val retryAt: Long = 0L)
 
+/** What a request to see Terminal does. */
+internal sealed interface TerminalOpen {
+    data class Start(val replace: Boolean) : TerminalOpen
+    data class Show(val task: TerminalTask) : TerminalOpen
+    data class Keep(val reason: String) : TerminalOpen
+}
+
 internal object TerminalVm {
     // Terminal waits 30 s for the guest's ttyd service, then stops the VM within a few seconds.
     const val LAUNCH_GRACE_MS = 45_000L
@@ -74,15 +81,54 @@ internal object TerminalVm {
     }
 
     /**
-     * The newest Terminal lifecycle event in `logcat -v epoch` output and its wall-clock time.
-     * Strings are AOSP android16-release TerminalApp's (tag VmTerminalApp).
+     * What a request to see Terminal may do. It keeps POCO's launch grace, so a second request
+     * cannot replace a window that is still starting, and skips only the backoff. A window with a
+     * live VM is never moved between displays: Android 16 Terminal does not handle a density change
+     * (its configChanges lack density), and a recreated window shuts its VM down.
      */
-    fun lastEvent(log: String): Pair<String, Long>? {
+    fun open(e: TerminalVmEvidence?, now: Long, launchAt: Long,
+             serviceWithoutVmSince: Long?): Pair<TerminalStartDecision, TerminalOpen> {
+        val d = decide(e, now, launchAt, 0, serviceWithoutVmSince)
+        val task = e?.task
+        val action = when {
+            e == null -> TerminalOpen.Keep(d.state)
+            d.launch -> TerminalOpen.Start(replace = task != null)
+            task == null -> TerminalOpen.Keep(d.state)
+            task.display == 0 -> TerminalOpen.Show(task)
+            else -> TerminalOpen.Keep("terminal_on_background_display")
+        }
+        return d to action
+    }
+
+    /** The task of [pkg] resumed on top of [display], or null. */
+    fun resumedTask(activities: String, pkg: String, display: Int): Int? {
+        var current: Int? = null
+        for (line in activities.lineSequence()) {
+            val header = Regex("""^Display #(\d+)\b""").find(line)
+            if (header != null) {
+                current = header.groupValues[1].toInt()
+                continue
+            }
+            if (current != display || !line.contains("topResumedActivity=")) continue
+            if (!line.contains(" $pkg/")) return null
+            return Regex("""\bt(\d+)\b""").find(line.substringAfter(" $pkg/"))?.groupValues?.get(1)?.toIntOrNull()
+        }
+        return null
+    }
+
+    val FAILURES = setOf("terminal_service_timeout", "terminal_start_failed", "vm_error", "runner_create_conflict")
+
+    /**
+     * Terminal lifecycle events in `logcat -v epoch` output, oldest first, with wall-clock times.
+     * Strings are AOSP android16-release TerminalApp's (tag VmTerminalApp). A stop follows every
+     * failure, so keep failures apart from the last event.
+     */
+    fun events(log: String): List<Pair<String, Long>> {
         val lines = log.lines()
-        var newest: Pair<String, Long>? = null
+        val result = mutableListOf<Pair<String, Long>>()
         for ((i, line) in lines.withIndex()) {
             val kind = when {
-                // A ttyd service not found within Terminal's boot timeout (30 s on devices).
+                // No ttyd service within Terminal's boot timeout (30 s on devices).
                 line.contains("VmTerminalApp: Failed to start VM") ->
                     if (lines.subList(i + 1, minOf(lines.size, i + 13)).takeWhile { it.contains(" VmTerminalApp: ") }
                             .any { it.contains("TimeoutException") }) "terminal_service_timeout"
@@ -95,8 +141,16 @@ internal object TerminalVm {
                 else -> null
             } ?: continue
             val time = Regex("""^\s*(\d+)\.(\d{3})\b""").find(line) ?: continue
-            newest = kind to time.groupValues[1].toLong() * 1000 + time.groupValues[2].toLong()
+            result += kind to time.groupValues[1].toLong() * 1000 + time.groupValues[2].toLong()
         }
-        return newest
+        return result
     }
+
+    /**
+     * How the launch at [launchAt] (wall clock) ended: the newest failure or found service after
+     * it, so a failure from an earlier launch is never charged to a later session.
+     */
+    fun launchOutcome(events: List<Pair<String, Long>>, launchAt: Long): String? =
+        if (launchAt <= 0L) null
+        else events.lastOrNull { it.second >= launchAt && (it.first in FAILURES || it.first == "terminal_service_found") }?.first
 }

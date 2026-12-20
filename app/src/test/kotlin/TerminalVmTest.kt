@@ -76,22 +76,86 @@ Display #81 (activities from top to bottom):
         assertNull(TerminalVm.task(raw.lines().filterNot { "Hist" in it && pkg in it }.joinToString("\n"), pkg))
     }
 
-    @Test fun terminalEventsSeparateTheBootTimeoutFromVmAndRunnerErrors() {
-        val timeout = """
+    private val timeout = """
 1766225220.100  4100  4100 I VmTerminalApp: onVmStart()
 1766225250.120  4100  4180 E VmTerminalApp: Failed to start VM
 1766225250.120  4100  4180 E VmTerminalApp: java.util.concurrent.CompletionException: java.util.concurrent.TimeoutException
 1766225250.121  4100  4180 E VmTerminalApp: 	at java.util.concurrent.CompletableFuture.encodeThrowable(CompletableFuture.java:332)
-        """.trimIndent()
-        assertEquals("terminal_service_timeout" to 1766225250120L, TerminalVm.lastEvent(timeout))
+    """.trimIndent()
+    private val stopped = "1766225253.400  4100  4100 D VmTerminalApp: VM stopped. Reason: 1"
+    private fun failure(events: List<Pair<String, Long>>) = events.lastOrNull { it.first in TerminalVm.FAILURES }
+
+    @Test fun terminalEventsSeparateTheBootTimeoutFromVmAndRunnerErrors() {
+        assertEquals(listOf("terminal_service_timeout" to 1766225250120L), TerminalVm.events(timeout))
         val other = timeout.replace("CompletionException: java.util.concurrent.TimeoutException", "IndexOutOfBoundsException")
-        assertEquals("terminal_start_failed", TerminalVm.lastEvent(other)?.first)
-        assertEquals("vm_error", TerminalVm.lastEvent(
-            "1766225251.000  4100  4190 E VmTerminalApp: Error from VM. code: 1 (crash)")?.first)
-        val crash = timeout + "\n1766225262.500  4300  4320 E AndroidRuntime: java.lang.RuntimeException: cannot create runner"
-        assertEquals("runner_create_conflict" to 1766225262500L, TerminalVm.lastEvent(crash))
-        assertEquals("terminal_service_found", TerminalVm.lastEvent(
-            "1766225300.250  4400  4400 I VmTerminalApp: Service found: name: ttyd")?.first)
-        assertNull(TerminalVm.lastEvent("1766225300.250  4400  4400 I OtherApp: Failed to start VM"))
+        assertEquals("terminal_start_failed", TerminalVm.events(other).single().first)
+        assertEquals("vm_error", TerminalVm.events(
+            "1766225251.000  4100  4190 E VmTerminalApp: Error from VM. code: 1 (crash)").single().first)
+        val crash = "1766225262.500  4300  4320 E AndroidRuntime: java.lang.RuntimeException: cannot create runner"
+        assertEquals(listOf("runner_create_conflict" to 1766225262500L), TerminalVm.events(crash))
+        assertTrue(TerminalVm.events("1766225300.250  4400  4400 I OtherApp: Failed to start VM").isEmpty())
+    }
+
+    @Test fun aLaterStopKeepsTheFailureThatCausedIt() {
+        val afterTimeout = TerminalVm.events(timeout + "\n" + stopped)
+        assertEquals("vm_stopped", afterTimeout.last().first)
+        assertEquals("terminal_service_timeout" to 1766225250120L, failure(afterTimeout))
+        val afterError = TerminalVm.events("1766225251.000  4100  4190 E VmTerminalApp: Error from VM. code: 1 (crash)\n" + stopped)
+        assertEquals("vm_stopped", afterError.last().first)
+        assertEquals("vm_error", failure(afterError)?.first)
+    }
+
+    @Test fun aFailureIsChargedOnlyToItsOwnLaunch() {
+        val next = timeout + "\n" + stopped + "\n1766225300.250  4400  4400 I VmTerminalApp: Service found: name: ttyd"
+        val events = TerminalVm.events(next)
+        // The failed launch, then the next launch that reached the guest's terminal service.
+        assertEquals("terminal_service_timeout", TerminalVm.launchOutcome(TerminalVm.events(timeout + "\n" + stopped), 1766225219000L))
+        assertEquals("terminal_service_found", TerminalVm.launchOutcome(events, 1766225270000L))
+        assertEquals("terminal_service_timeout", failure(events)?.first)
+        assertNull(TerminalVm.launchOutcome(events, 1766225400000L))
+        assertNull(TerminalVm.launchOutcome(events, 0L))
+    }
+
+    @Test fun manualOpenKeepsTheLaunchGraceWithOrWithoutATask() {
+        val launchAt = 100_000L
+        val task = TerminalTask(518, 81)
+        for (e in listOf(none, none.copy(task = task), none.copy(task = TerminalTask(518, 0)))) {
+            // A background launch, then the owner presses twice before the service shows.
+            val (d, action) = TerminalVm.open(e, launchAt + 2_000, launchAt, null)
+            assertFalse(d.launch)
+            assertFalse(action is TerminalOpen.Start)
+        }
+        // Past the grace the backoff does not apply to the owner's request.
+        assertEquals(TerminalOpen.Start(replace = false), TerminalVm.open(none, launchAt + 46_000, launchAt, null).second)
+        assertEquals(TerminalOpen.Start(replace = true), TerminalVm.open(none.copy(task = task), launchAt + 46_000, launchAt, null).second)
+    }
+
+    @Test fun aLiveWindowIsShownOnlyWhereItIsAndNeverMovedBetweenDisplays() {
+        assertEquals(TerminalOpen.Show(TerminalTask(518, 0)), TerminalVm.open(running.copy(task = TerminalTask(518, 0)), 600_000L, 0L, null).second)
+        assertEquals(TerminalOpen.Keep("terminal_on_background_display"),
+            TerminalVm.open(running.copy(task = TerminalTask(518, 81)), 600_000L, 0L, null).second)
+        assertEquals(TerminalOpen.Keep("vm_stopping"), TerminalVm.open(none.copy(vmProcess = true), 600_000L, 0L, null).second)
+        assertEquals(TerminalOpen.Keep("vm_state_unknown"), TerminalVm.open(null, 600_000L, 0L, null).second)
+    }
+
+    @Test fun shownMeansResumedOnTopOfTheMainDisplay() {
+        val pkg = "com.android.virtualization.terminal"
+        val raw = """
+Display #0 (activities from top to bottom):
+    topResumedActivity=ActivityRecord{abc u0 com.android.virtualization.terminal/.MainActivity t518}
+    * Hist  #0: ActivityRecord{abc u0 com.android.virtualization.terminal/.MainActivity t518}
+Display #81 (activities from top to bottom):
+    topResumedActivity=ActivityRecord{def u0 com.android.virtualization.terminal/.MainActivity t600}
+        """.trimIndent()
+        assertEquals(518, TerminalVm.resumedTask(raw, pkg, 0))
+        assertEquals(600, TerminalVm.resumedTask(raw, pkg, 81))
+        // Terminal only in the history of the main display is not shown.
+        assertNull(TerminalVm.resumedTask(raw.replaceFirst("ActivityRecord{abc u0 com.android.virtualization.terminal/.MainActivity t518}",
+            "ActivityRecord{abc u0 com.openai.chatgpt/.MainActivity t12}"), pkg, 0))
+    }
+
+    @Test fun ownerReadsWhyTheSessionWasKept() {
+        assertTrue(VmStartup.openMessage("terminal_on_background_display").contains("giữ nguyên phiên"))
+        assertTrue(VmStartup.openMessage("IllegalStateException").endsWith("IllegalStateException"))
     }
 }

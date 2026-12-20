@@ -338,7 +338,8 @@ class OperationsActivity : AppCompatActivity() {
                     } }
                     // A new Terminal window starts the VM again; show the existing one instead.
                     button("Mở Terminal hiện tại") { report("Linux Terminal") {
-                        action("vm_open").metrics("terminal_open","vm_state","last_terminal_event")
+                        val result = action("vm_open")
+                        result.field("terminal_open_message")+"\n\n"+result.metrics("terminal_open","vm_state","last_terminal_failure")
                     } }
                     val enabled = vm["resume"].asBoolean
                     button(if (enabled) "Tắt tự khởi động Debian" else "Khởi động Debian cùng POCO") {
