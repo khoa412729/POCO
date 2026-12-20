@@ -54,6 +54,8 @@ internal data class ConnectivityPolicy(
         val RETRY_DELAYS_MS = longArrayOf(10_000, 30_000, 60_000)
         private val WRITTEN = setOf("requested", "refresh_requested")
         private val OWNED = setOf("requested", "refresh_requested", "verified")
+        // After giving up, Android's off is not the owner's: keep was_wireless so a later Wi-Fi return retries.
+        fun tracksWireless(phase: String) = phase != REVERTED
     }
 }
 

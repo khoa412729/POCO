@@ -89,6 +89,9 @@ class ConnectivityTest {
         assertEquals(ConnectivityPolicy.MAX_RESTORE_WRITES - 1, attempts)
         // After giving up (episode closed) nothing more is written and the phase is not owner intent.
         assertEquals(RestoreDecision(), cold.copy(pending = false).restoreDecision("system_reverted", 0, false, true, true))
+        // Giving up ends this episode only: the next Wi-Fi return still opens one.
+        assertFalse(ConnectivityPolicy.tracksWireless("system_reverted"))
+        for (phase in listOf("off", "verified", "requested", "none")) assertTrue(ConnectivityPolicy.tracksWireless(phase))
     }
 
     @Test fun offAfterTheEpisodeClosedIsOwnerIntent() {

@@ -62,11 +62,16 @@ internal object Connectivity {
         val state = policy(c)
         if (!state.enabled || !state.pairedReconnect) return state
         if (!state.wifi) {
+            seenOn = false
             if (p.getBoolean("was_wireless", false) && !p.getBoolean("wifi_return", false))
                 p.edit().putBoolean("wifi_return", true).apply()
             return state
         }
-        if (state.wireless == null || !state.wifiReady) return state
+        // A reading from before this connection must not confirm the next episode.
+        if (state.wireless == null || !state.wifiReady) {
+            seenOn = false
+            return state
+        }
         val now = android.os.SystemClock.elapsedRealtime()
         val confirmed = seenOn && state.wireless == true
         seenOn = state.wireless == true
@@ -88,7 +93,7 @@ internal object Connectivity {
                 .apply()
             d.attempts != attempts(c) -> p.edit().putInt("restore_attempts", d.attempts)
                 .putInt("restore_attempts_boot", boot(c)).apply()
-            !state.pending && state.wireless != wasWireless ->
+            !state.pending && state.wireless != wasWireless && ConnectivityPolicy.tracksWireless(phase(c)) ->
                 p.edit().putBoolean("was_wireless", state.wireless == true).apply()
         }
         return state
