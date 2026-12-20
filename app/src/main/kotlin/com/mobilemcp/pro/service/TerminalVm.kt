@@ -19,7 +19,7 @@ internal data class TerminalWindows(val task: TerminalTask?, val unclear: Boolea
 internal data class TerminalVmEvidence(
     /** VmLauncherService is started and owned by a live Terminal process. */
     val service: Boolean,
-    /** A crosvm process exists. */
+    /** A crosvm process runs a VM. */
     val vmProcess: Boolean,
     /** An avf_tap interface is up. */
     val guestLink: Boolean,
@@ -71,8 +71,22 @@ internal object TerminalVm {
         return TerminalStartDecision(state, true)
     }
 
-    /** `ps -A -o NAME` lists a crosvm process. */
-    fun hasVmProcess(ps: String): Boolean = ps.lineSequence().any { it.trim() == "crosvm" }
+    /** The listing [hasVmProcess] reads. */
+    val VM_PROCESS_LISTING = listOf("/system/bin/ps", "-A", "-o", "NAME,ARGS")
+
+    /**
+     * [VM_PROCESS_LISTING] shows a crosvm process running a VM (`crosvm run`). Android 16 names
+     * that process after the VM (`crosvm_debian`). The virtiofs helpers run `crosvm device fs`
+     * under the plain name, and the one Terminal spawns for its own files can outlive the VM.
+     * Terminal deletes its socket and spawns a new helper at the next start, so a helper alone
+     * is no VM.
+     */
+    fun hasVmProcess(ps: String): Boolean = ps.lineSequence().any { line ->
+        val fields = line.trim().split(Regex("""\s+"""))
+        val name = fields.first()
+        (name == "crosvm" || name.startsWith("crosvm_")) &&
+            fields.drop(2).firstOrNull { it == "run" || it == "device" } == "run"
+    }
 
     /**
      * Inspect current task history only; last-focused and removed records are stale. A task is
