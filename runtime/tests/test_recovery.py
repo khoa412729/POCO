@@ -164,28 +164,31 @@ class RecoveryTests(unittest.TestCase):
 
     def test_lost_display_owner_during_input_reports_uncertain_dispatch(self):
         session = MagicMock(did=3)
-        session.tap.side_effect = [RuntimeError("Virtual session unavailable"), ValueError("coordinate")]
+        session.tap.side_effect = [ValueError("coordinate"), RuntimeError("Virtual session unavailable")]
+        session.transport = "paired_adb"
         session.needs_recreation.return_value = True
         response = io.StringIO()
-        commands = '{"op":"tap","x":12,"y":24}\n{"op":"tap","x":-1,"y":0}\n{"op":"close"}\n'
+        commands = '{"op":"tap","x":-1,"y":0}\n{"op":"tap","x":12,"y":24}\n{"op":"tap","x":12,"y":24}\n{"op":"close"}\n'
         with patch.object(vb, "VirtualSession", return_value=session), \
              patch.object(vb, "preflight_recovery", return_value=(session, None)), \
-             patch.object(vb, "displays", return_value={0}), \
+             patch.object(local, "displays", return_value={0}), \
              patch.object(sys, "stdin", io.StringIO(commands)), contextlib.redirect_stdout(response):
             runtime.serve_virtual("selected", "pkg")
         lines = list(map(json.loads, response.getvalue().splitlines()))
-        lost = lines[1]
+        lost = lines[2]
         self.assertEqual(lost["state"], "REOBSERVE_REQUIRED")
         self.assertIsNone(lost["action_dispatched"])
         self.assertTrue(lost["outcome_uncertain"])
         # A request rejected before dispatch stays a plain error.
-        self.assertEqual(lines[2], {"ok": False, "error": "coordinate"})
+        self.assertEqual(lines[1], {"ok": False, "error": "coordinate"})
+        self.assertFalse(lines[3]["action_dispatched"])
+        self.assertEqual(session.tap.call_count, 2)
 
     def test_unreadable_request_is_a_plain_error(self):
         session = MagicMock(did=3)
         response = io.StringIO()
         with patch.object(vb, "VirtualSession", return_value=session), \
-             patch.object(vb, "displays", return_value={0}), \
+             patch.object(local, "displays", return_value={0}), \
              patch.object(sys, "stdin", io.StringIO('not json\n{"op":"close"}\n')), \
              contextlib.redirect_stdout(response):
             runtime.serve_virtual("selected", "pkg")
@@ -199,7 +202,7 @@ class RecoveryTests(unittest.TestCase):
         commands = '{"op":"tap","x":12,"y":24}\n{"op":"close"}\n'
         with patch.object(vb, "VirtualSession", return_value=original), \
              patch.object(vb, "preflight_recovery", return_value=(fresh, receipt)), \
-             patch.object(vb, "displays", return_value={0}), \
+             patch.object(local, "displays", return_value={0}), \
              patch.object(sys, "stdin", io.StringIO(commands)), contextlib.redirect_stdout(response):
             runtime.serve_virtual("selected", "pkg")
         ready, result, closed = map(json.loads, response.getvalue().splitlines())
@@ -234,3 +237,120 @@ class RecoveryTests(unittest.TestCase):
                 session.call("job-status", {"job_id": "test"})
         self.assertEqual(caught.exception.status, "PARTIAL")
         self.assertEqual(caught.exception.data, data)
+
+    def running(self, *, embedded=False, auto=True):
+        s = vb.VirtualSession("paired", "pkg", sdk_controls=True, embedded=embedded, auto=auto)
+        s.serial = "paired" if embedded else "old"
+        s.argv = local.TERMINAL if embedded else vb.transport(s.serial)
+        s.did, s.seq = 7, 12
+        s.owner = Mock()
+        s.worker = s.owner.worker
+        s.worker.poll.return_value = None
+        s.display = local.SurfaceDisplay(7, 77, "pkg", s.argv)
+        return s
+
+    def test_live_display_is_revalidated_and_reused_after_adb_loss(self):
+        s = self.running()
+        with patch.object(vb, "adb", side_effect=FileNotFoundError), \
+             patch.object(vb, "embedded_serves", return_value=True), \
+             patch.object(local, "displays", return_value={0, 7}), \
+             patch.object(local.SurfaceDisplay, "check", return_value=(720, 1280)), \
+             patch.object(vb.link, "paired_target") as adb:
+            new, receipt = vb.preflight_recovery(s)
+            self.assertTrue(receipt["transport_reconnected"])
+            self.assertIs(new, s)
+            self.assertEqual((new.display.did, new.display.sid, new.seq), (7, 77, 12))
+            self.assertEqual(new.display.transport, local.TERMINAL)
+            self.assertEqual(new.owner.transport, local.TERMINAL)
+            self.assertEqual(receipt["previous_transport"], "paired_adb")
+            self.assertEqual(receipt["transport"], "embedded_local")
+            self.assertTrue(receipt["display_reused"])
+            self.assertEqual(receipt["replayed_actions"], 0)
+            self.assertEqual(vb.preflight_recovery(new), (new, None))
+            new.owner.close.assert_not_called()
+            adb.assert_not_called()
+
+    def test_dead_adb_owner_is_recreated_on_shell(self):
+        s = self.running()
+        s.worker.poll.return_value = 1
+        owner = MagicMock()
+        owner.__enter__.return_value = Mock(did=9, geometry=(720, 1280))
+        with patch.object(vb, "ensure_paired_transport", side_effect=RuntimeError("offline")), \
+             patch.object(vb, "embedded_serves", return_value=True), \
+             patch.object(local, "displays", return_value={0}) as displays, \
+             patch.object(local, "ManagedSurfaceSession", return_value=owner):
+            new, receipt = vb.preflight_recovery(s)
+            self.addCleanup(new.close)
+            s.owner.close.assert_called_once()
+            displays.assert_called_once_with(local.TERMINAL)
+            self.assertTrue(new.auto and new.embedded)
+            self.assertEqual((new.seq, new.package, new.requested), (12, "pkg", s.requested))
+            self.assertEqual((receipt["old_display"], receipt["new_display"]), (7, 9))
+            self.assertFalse(receipt.get("display_reused") or receipt["ui_state_preserved"])
+            self.assertEqual(receipt["replayed_actions"], 0)
+
+    def test_changed_target_never_adopted(self):
+        s = self.running()
+        with patch.object(vb, "ensure_paired_transport", side_effect=RuntimeError("offline")), \
+             patch.object(vb, "embedded_serves", return_value=True), \
+             patch.object(local, "displays", return_value={0, 7}), \
+             patch.object(local.SurfaceDisplay, "check", side_effect=RuntimeError("changed")):
+            with self.assertRaisesRegex(RuntimeError, "changed"):
+                vb.preflight_recovery(s)
+            self.assertEqual(s.display.transport, vb.transport("old"))
+            self.assertFalse(s.embedded)
+            s.owner.close.assert_not_called()
+
+    def test_recovery_blocks_input_until_successful_observation(self):
+        s = self.running(embedded=True)
+        s.__enter__ = Mock(return_value=s)
+        s.check = Mock(return_value={0: "home"})
+        s.tap = Mock(return_value={"actions": 1})
+        receipt = {"old_display": 5, "new_display": 7, "replayed_actions": 0}
+        output = io.StringIO()
+        ops = ["status", "tap", "observe", "tap", "observe", "tap", "close"]
+        commands = "".join(json.dumps(dict(op=op, x=5, y=9))+"\n" for op in ops)
+        with patch.object(vb, "VirtualSession", return_value=s), \
+             patch.object(vb, "preflight_recovery", side_effect=[(s, receipt)]+[(s, None)]*5), \
+             patch.object(local, "displays", return_value={0}) as displays, \
+             patch.object(rt, "Session") as session, \
+             patch.object(sys, "stdin", io.StringIO(commands)), contextlib.redirect_stdout(output):
+            session.return_value.__enter__.return_value.call.side_effect = [
+                RuntimeError("window unavailable"), {"package": "pkg", "snapshot": "new",
+                                                    "geometry": {"display_id": 7}}]
+            runtime.serve_virtual("paired", "pkg", local=True)
+        ready, status, blocked, error, again, observed, sent, closed = map(json.loads, output.getvalue().splitlines())
+        self.assertTrue(status["reobserve_required"])
+        self.assertFalse(error["ok"])
+        for item in (blocked, again):
+            self.assertFalse(item["action_dispatched"])
+            self.assertEqual(item["state"], "REOBSERVE_REQUIRED")
+        self.assertTrue(observed["ok"] and sent["ok"])
+        s.tap.assert_called_once()
+        displays.assert_called_once_with(local.TERMINAL)
+
+    def test_reassigned_explicit_endpoint_cannot_switch_phones(self):
+        for embedded in (False, True):
+            s = self.running(embedded=embedded)
+            s.selected = "192.0.2.7:41234"
+            s.identity = "original"
+            with patch.object(vb, "resolve_target", return_value=s.selected), \
+                 patch.object(vb, "local_identity", return_value="other"), \
+                 patch.object(vb, "adb_identity", return_value="other"):
+                with self.assertRaisesRegex(RuntimeError, "same device"):
+                    s.recover(embedded=not embedded)
+            s.owner.close.assert_not_called()
+
+    def test_preflight_failure_is_not_uncertain_input(self):
+        session = MagicMock(did=3)
+        output = io.StringIO()
+        with patch.object(vb, "VirtualSession", return_value=session), \
+             patch.object(vb, "preflight_recovery", side_effect=RuntimeError("offline")), \
+             patch.object(local, "displays", return_value={0}), \
+             patch.object(sys, "stdin", io.StringIO('{"op":"key","key":"KEYCODE_BACK"}\n')), \
+             contextlib.redirect_stdout(output):
+            runtime.serve_virtual("paired", "pkg")
+        error = json.loads(output.getvalue().splitlines()[1])
+        self.assertIs(error["action_dispatched"], False)
+        self.assertNotIn("outcome_uncertain", error)
+        session.key.assert_not_called()

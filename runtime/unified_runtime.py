@@ -60,12 +60,12 @@ def catalog():
             'sdk_entrypoint': '--virtual-sdk-session SERIAL PACKAGE',
             'sdk_operations': ['pinch', 'text_ascii'],
             'unicode': 'display_scoped_accessibility',
-            'automatic_routing': 'Isolated display via paired ADB or embedded shell. Explicit --physical-session for a foreground target.',
+            'automatic_routing': 'Auto paired prefers Embedded Shell, then enrolled ADB. Explicit --physical-session for a foreground target.',
             'paired_target': 'Use paired for the enrolled phone or specify its ADB target',
             'auto_entrypoint': '--auto-session SERIAL PACKAGE',
             'local_entrypoint': '--local-session SERIAL PACKAGE',
             'local_transport': 'embedded_shell_binder via authenticated terminal',
-            'automatic_recovery': 'before next request, reobserve required, no replay',
+            'automatic_recovery': 'auto switches between requests, reobserve before input, no replay',
         },
         'background_worker': False,
         'independent_bootstrap': {
@@ -453,8 +453,11 @@ def serve_virtual(serial,package,*,sdk_controls=False,auto=False,local=False,phy
                 if sess.owner.touch:commands.append("pinch")
             route["transport"]="embedded_local" if local else "paired_adb"
         print(json.dumps({"state":"READY","backend":route["backend"],"route":route,"display":sess.did,"package":package,"commands":commands,"sdk_controls":"pinch" in commands}),flush=True)
+        pending=None
+        observations=("observe","perceive","frame")
         for line in sys.stdin:
             op=None
+            dispatching=False
             try:
                 req=json.loads(line);op=req.get("op")
                 if op=="close":break
@@ -462,13 +465,17 @@ def serve_virtual(serial,package,*,sdk_controls=False,auto=False,local=False,phy
                 recovery=None
                 if not physical and op!="recover":
                     sess,recovery=vb.preflight_recovery(sess)
-                    if recovery is not None and op not in ("status","frame","perceive","observe"):
-                        print(json.dumps({"ok":False,"op":op,"state":"REOBSERVE_REQUIRED","recovery":recovery,"action_dispatched":False}),flush=True)
+                    if recovery is not None:
+                        pending=recovery
+                    if pending is not None and op in DISPATCHING:
+                        print(json.dumps({"ok":False,"op":op,"state":"REOBSERVE_REQUIRED","recovery":pending,"action_dispatched":False}),flush=True)
                         continue
+                dispatching=op in DISPATCHING
                 if op=="recover":
                     sess,out=sess.recover()
+                    pending=out
                 elif op=="status":
-                    a=sess.check();out={"display":sess.did,"package":package,"host":a.get(0),"uptime_ms":round((time.monotonic()-started)*1000)}
+                    a=sess.check();out={"transport":"physical" if physical else sess.transport,"display":sess.did,"package":package,"host":a.get(0),"uptime_ms":round((time.monotonic()-started)*1000)}
                 elif op=="frame":
                     seq,data=sess.capture();p=Path(sess.tmp.name)/"latest.png"
                     p.write_bytes(data);p.chmod(0o600)
@@ -505,20 +512,33 @@ def serve_virtual(serial,package,*,sdk_controls=False,auto=False,local=False,phy
                     sess.check()
                 else:raise ValueError("Unknown virtual operation")
                 response={"ok":True,"op":op,"result":out}
-                if recovery is not None:response["recovery"]=recovery
+                # Status, a failed read or another input cannot acknowledge a new display.
+                if pending is not None:
+                    response["recovery"]=pending
+                    if op in observations:
+                        if op=="observe" and (out.get("package")!=package or not out.get("snapshot")
+                                or out.get("geometry",{}).get("display_id")!=sess.did):
+                            raise RuntimeError("Recovery observation does not match target")
+                        pending=None
+                    else:
+                        response["reobserve_required"]=True
                 print(json.dumps(response),flush=True)
             except Exception as e:
                 response={"ok":False,"error":str(e)[:180]}
                 # Input may have reached Android before the display owner died: never claim either way.
-                if not physical and op in DISPATCHING and not isinstance(e,ValueError) and session_lost(sess):
-                    response.update(op=op,state="REOBSERVE_REQUIRED",action_dispatched=None,outcome_uncertain=True)
+                if not physical and isinstance(op,str) and op in DISPATCHING:
+                    if not dispatching:
+                        response.update(op=op,action_dispatched=False)
+                    elif not isinstance(e,ValueError) and session_lost(sess):
+                        pending={"transport":sess.transport,"replayed_actions":0,"outcome_uncertain":True}
+                        response.update(op=op,state="REOBSERVE_REQUIRED",action_dispatched=None,outcome_uncertain=True)
                 print(json.dumps(response),flush=True)
     finally:
         pool.close()
         sess.close()
     close_result={"state":"CLOSED","display":sess.did,"remaining_displays":None}
     if not physical:
-        try:close_result["remaining_displays"]=sorted(vb.surface.displays()) if local else sorted(vb.displays(sess.serial))
+        try:close_result["remaining_displays"]=sorted(vb.surface.displays(sess.argv))
         except Exception as e:close_result["cleanup_verification_error"]=str(e)[:180]
     print(json.dumps(close_result),flush=True)
 
