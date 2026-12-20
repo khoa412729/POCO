@@ -1,4 +1,4 @@
-"""End-to-end explicit virtual session recovery using a private ADB server on POCO."""
+"""End-to-end explicit and auto virtual session recovery using a private ADB server on POCO."""
 import json
 import os
 from pathlib import Path
@@ -13,7 +13,7 @@ from types import SimpleNamespace
 from device_production import CLOCK, TAB, Session, assert_geometry, matches, vb
 
 
-def exercise(serial, env, daemon, host):
+def exercise(serial, env, daemon, host, auto):
     def run(*args):
         return subprocess.run(["adb", *args], env=env, capture_output=True, timeout=10)
 
@@ -22,7 +22,8 @@ def exercise(serial, env, daemon, host):
     assert run("-s", serial, "get-state").returncode != 0
     # Startup must reconnect the selected endpoint on this server.
     program = Path(__file__).resolve().parents[1] / "unified_runtime.py"
-    client = subprocess.Popen([sys.executable, str(program), "--virtual-session", serial, CLOCK],
+    mode = "--auto-session" if auto else "--virtual-session"
+    client = subprocess.Popen([sys.executable, str(program), mode, serial, CLOCK],
                               env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                               stderr=subprocess.DEVNULL, text=True, bufsize=1)
 
@@ -54,6 +55,7 @@ def exercise(serial, env, daemon, host):
     try:
         ready = read()
         assert ready["state"] == "READY" and ready["backend"] == "virtual"
+        assert ready["route"]["transport"] == "paired_adb"
         first = ready["display"]
         l, t, r, b = clock(first)
         assert vb.activities(serial).get(0) == host
@@ -66,13 +68,21 @@ def exercise(serial, env, daemon, host):
         receipt = response["recovery"]
         assert receipt["transport_reconnected"] and receipt["replayed_actions"] == 0
         assert receipt["old_display"] == first and receipt["new_display"] != first
+        if auto:
+            assert receipt["previous_transport"] == "paired_adb"
+            assert receipt["transport"] == "embedded_local"
+            status = request("status")
+            assert status["reobserve_required"] and status["result"]["transport"] == "embedded_local"
+            again = request("tap", x=(l+r)//2, y=(t+b)//2)
+            assert again["state"] == "REOBSERVE_REQUIRED" and again["action_dispatched"] is False
         clock(receipt["new_display"])
+        assert not request("status").get("reobserve_required")
         assert vb.activities(serial).get(0) == host
         closed = request("close")
         assert closed["state"] == "CLOSED"
         assert first not in closed["remaining_displays"] and receipt["new_display"] not in closed["remaining_displays"]
         assert client.wait(timeout=10) == 0
-        print("TCP reconnect", first, "->", receipt["new_display"], "no action dispatched, fresh Clock verified")
+        print(mode, receipt["transport"], first, "->", receipt["new_display"], "no action dispatched, fresh Clock verified")
     finally:
         client.stdin.close()
         try:
@@ -83,7 +93,7 @@ def exercise(serial, env, daemon, host):
         client.stdout.close()
 
 
-def run(serial):
+def run(serial, auto=False):
     assert re.fullmatch(r"(?:[0-9]{1,3}\.){3}[0-9]{1,3}:[0-9]+", serial)
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -98,7 +108,7 @@ def run(serial):
         daemon = subprocess.Popen(["adb", "-L", address, "nodaemon", "server"], env=env,
                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
-            exercise(serial, dict(env, ADB_SERVER_SOCKET=address), daemon, host)
+            exercise(serial, dict(env, ADB_SERVER_SOCKET=address), daemon, host, auto)
         finally:
             if daemon.poll() is None:
                 daemon.terminate()
@@ -109,4 +119,4 @@ def run(serial):
 
 
 if __name__ == "__main__":
-    run(sys.argv[1])
+    run(sys.argv[1], auto="--auto" in sys.argv[2:])

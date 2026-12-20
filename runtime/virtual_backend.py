@@ -92,7 +92,8 @@ class VirtualSession:
     set_text = set_text
     frame_backend = "android_surface"
 
-    def __init__(self, serial, package, width=720, height=1280, dpi=240, *, sdk_controls=False, embedded=False):
+    def __init__(self, serial, package, width=720, height=1280, dpi=240, *, sdk_controls=False, embedded=False,
+                 auto=False):
         if not re.fullmatch(r"[a-zA-Z0-9_.]+", package):
             raise ValueError("package")
         if not embedded and (not isinstance(serial, str) or not serial):
@@ -105,6 +106,9 @@ class VirtualSession:
         self.requested = self.width, self.height, self.dpi
         self.transport = "embedded_local" if embedded else "paired_adb"
         self.embedded = embedded
+        # An auto session may change transport between requests; explicit modes never do.
+        self.auto = bool(auto)
+        self.identity = None
         self.sdk_controls = bool(sdk_controls or embedded)
         self.did = self.owner = self.tmp = self.worker = None
         self.closed = False
@@ -113,6 +117,13 @@ class VirtualSession:
     def __enter__(self):
         if not self.embedded:
             self.serial = resolve_target(self.serial)
+        if self.auto and self.selected != "paired":
+            # Pin an explicit endpoint to the phone we actually reached. A cached
+            # IP:port by itself is not evidence after a network change.
+            actual = local_identity() if self.embedded else adb_identity(self.serial)
+            if self.identity and actual != self.identity:
+                raise RuntimeError("Selected device identity changed")
+            self.identity = actual
         self.argv = surface.TERMINAL if self.embedded else transport(self.serial)
         try:
             self.owner = surface.ManagedSurfaceSession(self.package, *self.requested,
@@ -244,19 +255,49 @@ class VirtualSession:
         return (self.closed or self.did is None or self.worker.poll() is not None or
                 self.did not in surface.displays(self.argv))
 
-    def recover(self):
-        old = self.did
+    def recover(self, embedded=None):
+        """Retain an attested live display on a switch, otherwise recreate without replay."""
+        embedded = self.embedded if embedded is None else bool(embedded)
+        old, previous = self.did, self.transport
+        argv = self.argv
+        if embedded != self.embedded:
+            target = self.selected if embedded else resolve_target(self.selected)
+            if self.selected != "paired":
+                actual = local_identity() if embedded else adb_identity(target)
+                if not self.identity or actual != self.identity:
+                    raise RuntimeError("Cannot verify the same device on the new transport")
+            argv = surface.TERMINAL if embedded else transport(target)
+            # A live owner still holds the display. Revalidate it through the new
+            # command channel before swapping, keeping its original control pipe.
+            if (not self.closed and self.worker is not None and self.worker.poll() is None
+                    and old in surface.displays(argv)):
+                probe = surface.SurfaceDisplay(old, self.display.sid, self.package, argv)
+                geometry = probe.check()
+                if self.worker.poll() is None:
+                    self.display = self.owner.display = probe
+                    self.owner.transport = self.argv = argv
+                    self.width, self.height = geometry
+                    self.serial, self.embedded = target, embedded
+                    self.transport = "embedded_local" if embedded else "paired_adb"
+                    return self, {"old_display": old, "new_display": old, "replayed_actions": 0,
+                                  "display_reused": True, "ui_state_preserved": False,
+                                  "previous_transport": previous, "transport": self.transport}
         self.close()
         until = time.monotonic() + 8
-        while old is not None and old in surface.displays(self.argv):
+        while old is not None and old in surface.displays(argv):
             if time.monotonic() >= until:
                 raise RuntimeError("Previous owned display still present")
             time.sleep(.2)
         new = VirtualSession(self.selected, self.package, *self.requested, sdk_controls=self.sdk_controls,
-                             embedded=self.embedded)
+                             embedded=embedded, auto=self.auto)
+        new.identity = self.identity
         new.__enter__()
-        return new, {"old_display": old, "new_display": new.did, "replayed_actions": 0,
-                     "ui_state_preserved": False, "transport": self.transport}
+        new.seq = self.seq
+        receipt = {"old_display": old, "new_display": new.did, "replayed_actions": 0,
+                   "ui_state_preserved": False, "transport": new.transport}
+        if new.transport != self.transport:
+            receipt["previous_transport"] = self.transport
+        return new, receipt
 
     def close(self):
         if self.closed:
@@ -281,6 +322,48 @@ def physical_foreground(call=None):
     return package
 
 
+def enrolled_serial():
+    try:
+        return (link.config_dir() / "device.serial").read_text().strip() or None
+    except OSError:
+        return None
+
+
+def expected_identity(serial):
+    """The device a target names: the enrolled phone for the alias or its cached endpoint."""
+    enrolled = enrolled_serial()
+    if serial == "paired":
+        return enrolled
+    try:
+        cached = link.endpoint((link.config_dir() / "device.endpoint").read_text().strip())
+    except OSError:
+        cached = None
+    return enrolled if enrolled and serial == cached else serial
+
+
+def local_identity():
+    try:
+        return surface.shell("getprop ro.serialno", timeout=4, read_only=True) or None
+    except (OSError, RuntimeError, subprocess.TimeoutExpired):
+        return None
+
+
+def adb_identity(serial):
+    try:
+        return adb(serial, "shell", "getprop", "ro.serialno", timeout=4).strip() or None
+    except (OSError, RuntimeError, subprocess.TimeoutExpired):
+        return None
+
+
+def embedded_serves(serial):
+    """The embedded shell always runs on this phone. Use it only for a target that is this phone."""
+    if not surface.available():
+        return False
+    expected = expected_identity(serial)
+    # Without an enrollment the alias can only mean this phone.
+    return (serial == "paired" and expected is None) or (expected is not None and local_identity() == expected)
+
+
 def choose_backend(serial, package):
     try:
         current = physical_foreground()
@@ -291,11 +374,14 @@ def choose_backend(serial, package):
     if current == package:
         raise RuntimeError("Target is active on the physical display; use explicit physical mode if intended")
     route = {"backend": "virtual", "package": package, "reason": "preserve_physical_foreground"}
+    # The enrolled phone prefers its own embedded shell; paired ADB is the fallback.
+    if serial == "paired" and embedded_serves(serial):
+        return dict(route, transport="embedded_local")
     try:
         resolve_target(serial)
         return dict(route, transport="paired_adb")
-    except (OSError, RuntimeError, subprocess.TimeoutExpired):
-        if surface.available():
+    except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired):
+        if serial != "paired" and embedded_serves(serial):
             return dict(route, transport="embedded_local")
         raise RuntimeError("Neither paired ADB nor embedded shell is available") from None
 
@@ -345,18 +431,41 @@ def ensure_paired_transport(serial):
 
 
 def preflight_recovery(session):
-    reconnected = False
+    """Before a request: restore the transport, or switch an auto session to the other one."""
+    reconnected, embedded = False, session.embedded
+    previous = session.embedded
     if not session.embedded:
         try:
             reconnected = ensure_paired_transport(session.serial)
-        except (OSError, RuntimeError, subprocess.TimeoutExpired):
-            if session.selected != "paired":
+            if reconnected and session.auto and embedded_serves(session.selected):
+                embedded = True
+        except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired):
+            if session.auto and embedded_serves(session.selected):
+                embedded = True
+            elif session.selected == "paired":
+                session.serial = link.paired_target()
+                session.argv = transport(session.serial)
+                reconnected = True
+            else:
                 raise
-            session.serial = link.paired_target()
-            session.argv = transport(session.serial)
-            reconnected = True
-    if not reconnected and not session.needs_recreation():
-        return session, None
-    replacement, receipt = session.recover()
-    receipt["transport_reconnected"] = reconnected
+    if embedded == session.embedded:
+        switchable = session.auto and session.embedded
+        try:
+            if not reconnected and not session.needs_recreation():
+                return session, None
+            # A worker that died with its shell reports recreation without an error.
+            lost = switchable and not surface.available()
+        except (OSError, RuntimeError, subprocess.TimeoutExpired):
+            if switchable:
+                lost = True
+            elif session.auto and embedded_serves(session.selected):
+                embedded, lost = True, False
+            else:
+                raise
+        if lost:
+            # Embedded shell lost: paired ADB, if it reaches the same target, takes over.
+            resolve_target(session.selected)
+            embedded = False
+    replacement, receipt = session.recover(embedded=embedded)
+    receipt["transport_reconnected"] = reconnected or embedded != previous
     return replacement, receipt
