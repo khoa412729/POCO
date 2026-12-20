@@ -336,7 +336,10 @@ class OperationsActivity : AppCompatActivity() {
                     button("Khởi động Debian trong nền") { report("Linux Terminal") {
                         action("vm_start").metrics("launch","stdout","error")
                     } }
-                    button("Mở Linux Terminal") { startActivity(com.mobilemcp.pro.service.VmStartup.intent()) }
+                    // A new Terminal window starts the VM again; show the existing one instead.
+                    button("Mở Terminal hiện tại") { report("Linux Terminal") {
+                        action("vm_open").metrics("terminal_open","vm_state","last_terminal_event")
+                    } }
                     val enabled = vm["resume"].asBoolean
                     button(if (enabled) "Tắt tự khởi động Debian" else "Khởi động Debian cùng POCO") {
                         request({ cap("computing","action" to "vm_resume","enabled" to !enabled) }) { load() }

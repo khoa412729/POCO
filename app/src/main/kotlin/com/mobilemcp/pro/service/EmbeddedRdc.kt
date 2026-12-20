@@ -276,6 +276,7 @@ internal object EmbeddedRdc {
             }
             "vm_start" -> return VmStartup.start(app, p.get("foreground")?.asBoolean == true,
                 prepareDisplay = p.get("prepare_display")?.asBoolean == true)
+            "vm_open" -> return VmStartup.open(app)
             "vm_resume" -> VmStartup.setResume(app,p["enabled"].asBoolean)
             else -> {
                 val host = payload ?: return NativeCapabilities.objectOf("error" to "RUNTIME_NOT_READY","rdc_phase" to phase)
