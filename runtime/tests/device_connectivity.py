@@ -22,6 +22,14 @@ def verify(previous_boot, embedded):
             assert state["bootstrap_event"] == "boot"
         if not embedded:
             assert status["native_adb"] and capability("adb_probe")["outcome_verified"]
+            if previous_boot is not None:
+                assert status["adb_endpoint_synced"], "Debian ADB endpoint is not synchronized"
+                config = poco.config_dir()
+                cached = poco.endpoint((config / "device.endpoint").read_text().strip())
+                native = poco.local_target(capability("adb_status"))
+                assert cached and cached == native, "Cached Debian ADB endpoint differs from the native connection"
+                serial = (config / "device.serial").read_text().strip()
+                assert poco.matched(cached, serial), "Debian ADB did not verify the enrolled device"
         assert status["embedded_shell"] and capability("embedded_shell_probe")["outcome_verified"]
         uid = subprocess.check_output(["node", str(poco.BASE / "poco-terminal.cjs"),
                                        "-c", "id -u"], stdin=subprocess.DEVNULL, timeout=20, text=True)
