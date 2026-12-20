@@ -418,6 +418,12 @@ def uhci_context(full=False):
             result[key]=(folder/rel).read_text(encoding="utf8")
     return result
 
+DISPATCHING={"set_text","act","job-run","tap","key","swipe","pinch","text_ascii"}
+
+def session_lost(sess):
+    try:return sess.needs_recreation()
+    except Exception:return True
+
 def serve_virtual(serial,package,*,sdk_controls=False,auto=False,local=False,physical=False):
     # Explicit backend selection; the physical gateway is unchanged.
     import virtual_backend as vb
@@ -436,7 +442,7 @@ def serve_virtual(serial,package,*,sdk_controls=False,auto=False,local=False,phy
     if local:
         route["transport"]="embedded_local"
     sess=(vb.PhysicalSession(serial,package,call=invoke) if physical else
-          vb.VirtualSession(serial,package,sdk_controls=sdk_controls,embedded=local))
+          vb.VirtualSession(serial,package,sdk_controls=sdk_controls,embedded=local,auto=auto))
     try:
         sess.__enter__()
         commands=["status","set_text","observe","act","job-run","close"]
@@ -448,6 +454,7 @@ def serve_virtual(serial,package,*,sdk_controls=False,auto=False,local=False,phy
             route["transport"]="embedded_local" if local else "paired_adb"
         print(json.dumps({"state":"READY","backend":route["backend"],"route":route,"display":sess.did,"package":package,"commands":commands,"sdk_controls":"pinch" in commands}),flush=True)
         for line in sys.stdin:
+            op=None
             try:
                 req=json.loads(line);op=req.get("op")
                 if op=="close":break
@@ -500,7 +507,12 @@ def serve_virtual(serial,package,*,sdk_controls=False,auto=False,local=False,phy
                 response={"ok":True,"op":op,"result":out}
                 if recovery is not None:response["recovery"]=recovery
                 print(json.dumps(response),flush=True)
-            except Exception as e:print(json.dumps({"ok":False,"error":str(e)[:180]}),flush=True)
+            except Exception as e:
+                response={"ok":False,"error":str(e)[:180]}
+                # Input may have reached Android before the display owner died: never claim either way.
+                if not physical and op in DISPATCHING and not isinstance(e,ValueError) and session_lost(sess):
+                    response.update(op=op,state="REOBSERVE_REQUIRED",action_dispatched=None,outcome_uncertain=True)
+                print(json.dumps(response),flush=True)
     finally:
         pool.close()
         sess.close()
