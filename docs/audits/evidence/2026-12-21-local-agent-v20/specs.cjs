@@ -10,15 +10,20 @@ const PREAMBLE='You control a phone only through the provided tools. The phone U
 async function mk(ctx,files={}){const sb=ctx.state.sandbox;await ctx.sh('rm -rf '+quote(sb)+' && mkdir -p '+quote(sb));
   for(const [n,c] of Object.entries(files)){await ctx.sh('cd '+quote(sb)+' && printf %s '+quote(Buffer.from(c).toString('base64'))+' | base64 -d > '+quote(n))}}
 const cat=async(ctx,rel)=>{const o=await ctx.sh('cat '+quote(ctx.state.sandbox+'/'+rel)+' 2>/dev/null; echo "[rc=$?]"');const m=o.match(/\[rc=(\d+)\]$/);return {ok:m&&m[1]==='0',text:o.replace(/\n?\[rc=\d+\]$/,'')}};
+// Post-hoc grounding metric (evaluation only, never shown to the model): did the needle appear in any non-file tool observation?
+const seen=(ctx,needle)=>ctx.receipts.some(r=>!/file/.test(r.request.op)&&r.request.op!=='verify_goal'&&JSON.stringify(r.result||{}).includes(String(needle)));
 const truth=async ctx=>{const g=p=>ctx.sh('getprop '+p);return {android:await g('ro.build.version.release'),marketname:await g('ro.product.marketname'),model:await g('ro.product.model'),device_name:await ctx.sh('settings get global device_name'),hyperos:await g('ro.mi.os.version.name')}};
 const base=(run,extra)=>{const sb=sandboxOf(run);return {sandbox:sb,tools:[...screenTools,...fileTools(sb),...registryTools],...extra}};
 
 // T0: control — the old Calculator task expressed with the generic tool set (no task-specific tools).
-exports.t0_calc=(run)=>({...base(run),name:'t0_calc_generic',
-  goal:()=>PREAMBLE+'Task: use the Calculator app (package com.miui.calculator) to compute 17+28, entering the digits one tap at a time and reading the result from the screen. Clear the calculator first if it shows an earlier expression. Then write the result into the file result.txt in the task folder as exactly: calculation=17+28=<result> . Read result.txt back to verify and then finish.',
-  setup:async ctx=>{ctx.state.sandbox=sandboxOf(run);await mk(ctx)},
-  verify:async ctx=>{const f=await cat(ctx,'result.txt');const un=[];if(!f.ok)un.push('result.txt not found');else if(!/^calculation=17\+28=\d+\s*$/.test(f.text))un.push('result.txt format is not calculation=17+28=<result>: '+JSON.stringify(f.text));return {complete:un.length===0,unmet:un.join(' | '),observed_file:f.ok?f.text:null}},
-  oracle:async ctx=>{const f=await cat(ctx,'result.txt');return {pass:f.ok&&f.text.trim()==='calculation=17+28=45',file:f.text}}});
+// Operands are derived from the run id so the answer cannot be read from the Calculator history left by earlier runs
+// (t0a, 21:57 ICT, passed the oracle by copying "17+28= 45" from that history after its own attempt showed an error).
+const operands=run=>{const h=crypto.createHash('sha256').update(run).digest();return [23+h[0]%70,14+h[1]%80]};
+exports.t0_calc=(run)=>{const [a,b]=operands(run),expr=a+'+'+b,re=new RegExp('^calculation='+a+'\\+'+b+'=\\d+\\s*$');return {...base(run),name:'t0_calc_generic',
+  goal:()=>PREAMBLE+'Task: use the Calculator app (package com.miui.calculator) to compute '+expr+', entering the digits one tap at a time and reading the result from the screen. Clear the calculator first if it shows an earlier expression. Then write the result into the file result.txt in the task folder as exactly: calculation='+expr+'=<result> . Read result.txt back to verify and then finish.',
+  setup:async ctx=>{ctx.state.sandbox=sandboxOf(run);ctx.state.expr=expr;await mk(ctx)},
+  verify:async ctx=>{const f=await cat(ctx,'result.txt');const un=[];if(!f.ok)un.push('result.txt not found');else if(!re.test(f.text))un.push('result.txt format is not calculation='+expr+'=<result>: '+JSON.stringify(f.text));return {complete:un.length===0,unmet:un.join(' | '),observed_file:f.ok?f.text:null}},
+  oracle:async ctx=>{const f=await cat(ctx,'result.txt');return {pass:f.ok&&f.text.trim()==='calculation='+expr+'='+(a+b),expected:'calculation='+expr+'='+(a+b),answer_seen_in_observation:seen(ctx,a+b),file:f.text}}}};
 
 // T1: Settings navigation — unseen app, Vietnamese UI.
 exports.t1_settings=(run)=>({...base(run),name:'t1_settings_about',
@@ -47,8 +52,9 @@ exports.t3_browser=(run)=>({...base(run),name:'t3_browser_read',
   oracle:async ctx=>{const f=await cat(ctx,'web.txt');const h=(f.text.match(/^heading=(.*)$/m)||[])[1]||'',s=(f.text.match(/^sentence=(.*)$/m)||[])[1]||'';return {pass:/^example domain$/i.test(h.trim())&&/this domain is for use in (illustrative|documentation)/i.test(s)||/this domain is for use in/i.test(s)&&/^example domain$/i.test(h.trim()),heading:h,sentence:s,file:f.text}}});
 
 // T4: multi-app, dependent state: Settings -> Calculator -> file.
-exports.t4_multiapp=(run)=>({...base(run),name:'t4_settings_calc_file',
-  goal:()=>PREAMBLE+'Task: (1) Read the Android version number from the About phone page of the Settings app. (2) Use the Calculator app to compute (version*12+7), entering digits and operators one tap at a time; clear the calculator first if it shows an earlier expression. (3) Write result.txt in the task folder as exactly: version=<version>; result=<calculator result> . Read result.txt back to verify and then finish.',
-  setup:async ctx=>{ctx.state.sandbox=sandboxOf(run);await mk(ctx)},
+// Multiplier and addend are derived from the run id (see operands() above) so the result is not already in the Calculator history.
+exports.t4_multiapp=(run)=>{const h=crypto.createHash('sha256').update('t4'+run).digest(),mul=11+h[0]%20,add=3+h[1]%9;return {...base(run),name:'t4_settings_calc_file',
+  goal:()=>PREAMBLE+'Task: (1) Read the Android version number from the About phone page of the Settings app. (2) Use the Calculator app to compute (version*'+mul+'+'+add+'), entering digits and operators one tap at a time; clear the calculator first if it shows an earlier expression. (3) Write result.txt in the task folder as exactly: version=<version>; result=<calculator result> . Read result.txt back to verify and then finish.',
+  setup:async ctx=>{ctx.state.sandbox=sandboxOf(run);ctx.state.formula='version*'+mul+'+'+add;await mk(ctx)},
   verify:async ctx=>{const f=await cat(ctx,'result.txt');const un=[];if(!f.ok)un.push('result.txt not found');else if(!/^version=\d+(\.\d+)*; result=-?\d+\s*$/.test(f.text))un.push('format must be version=<number>; result=<number>; got '+JSON.stringify(f.text));return {complete:un.length===0,unmet:un.join(' | '),observed_file:f.ok?f.text:null}},
-  oracle:async ctx=>{const t=await truth(ctx);const v=parseInt(t.android,10);const f=await cat(ctx,'result.txt');const m=f.text.trim().match(/^version=(\d+(?:\.\d+)*); result=(-?\d+)$/);return {pass:!!m&&parseInt(m[1],10)===v&&Number(m[2])===v*12+7,expected:'version='+v+'; result='+(v*12+7),file:f.text,truth:t}}});
+  oracle:async ctx=>{const t=await truth(ctx);const v=parseInt(t.android,10);const f=await cat(ctx,'result.txt');const m=f.text.trim().match(/^version=(\d+(?:\.\d+)*); result=(-?\d+)$/);return {pass:!!m&&parseInt(m[1],10)===v&&Number(m[2])===v*mul+add,expected:'version='+v+'; result='+(v*mul+add),formula:ctx.state.formula,version_seen_in_observation:seen(ctx,'Android '+t.android)||seen(ctx,t.android),result_seen_in_observation:seen(ctx,v*mul+add),file:f.text,truth:t}}}};

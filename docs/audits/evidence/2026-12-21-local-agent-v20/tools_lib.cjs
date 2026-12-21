@@ -1,6 +1,7 @@
 // Generic, task-agnostic tools for the v20 agent loop (research). Each tool returns {result, detail}. No task-specific action chains.
-// Perception = framebuffer capture of the task-owned virtual display + native ML Kit OCR (works while the device is locked; POCO's
-// accessibility path refuses when isDeviceLocked). Input = shell `input` on that display.
+// Perception (opts.perception): 'a11y' (default) = POCO accessibility tree of the task-owned virtual display, which works while the
+// device is locked since the runtime's own lock guard was removed (rebirth efa9c6e); 'ocr' = framebuffer capture + native ML Kit OCR.
+// If the accessibility read fails, the tool falls back to OCR and says so in detail.meta. Input = shell `input` on that display.
 const fs=require('fs'),path=require('path'),crypto=require('crypto');
 const {clip,sleep,quote,sha}=require('./agent_run.cjs');
 const strip=s=>String(s||'').replace(/\p{Cf}/gu,'').replace(/\s+/g,' ').trim();
@@ -20,15 +21,21 @@ async function ocrPng(ctx,png){
   const b=await ctx.cap('file_begin',{transfer_id:id,name:nm,size:png.length,sha256:h});
   if(b.state==='READY'){for(let off=b.offset;off<png.length;off+=32000){const c=png.subarray(off,Math.min(png.length,off+32000));const r=await ctx.cap('file_chunk',{transfer_id:id,offset:off,data_b64:c.toString('base64')});if(!r.accepted)throw Error('chunk rejected')}await ctx.cap('file_finish',{transfer_id:id})}
   const r=await ctx.cap('image_ocr',{name:nm});
-  try{await ctx.cap('file_remove',{name:nm,sha256:h,confirmed:true})}catch{}
+  try{await ctx.cap('file_remove',{name:nm})}catch{}
   // group OCR words into lines (block,line) with union bounds
   const lines=new Map();for(const w of r.words||[]){if(!w.bounds)continue;const k=(w.line||[0,0]).join(':');const L=lines.get(k)||{words:[],b:[1e9,1e9,0,0]};L.words.push(w.text);L.b=[Math.min(L.b[0],w.bounds[0]),Math.min(L.b[1],w.bounds[1]),Math.max(L.b[2],w.bounds[2]),Math.max(L.b[3],w.bounds[3])];lines.set(k,L)}
   const items=[...lines.values()].map(L=>({label:clip(strip(L.words.join(' ')),90),bounds:L.b,flags:[]})).filter(x=>x.label).sort((a,b)=>a.bounds[1]-b.bounds[1]||a.bounds[0]-b.bounds[0]);
   return {items,ms:Date.now()-t,ocr_ms:r.elapsed_ms,raw_chars:(r.text||'').length}}
-function render(items,extra={}){const lines=items.slice(0,60).map((it,i)=>'#'+i+' '+it.label);return {items:Math.min(items.length,60),screen:lines.join('\n'),...extra}}
+async function lookA11y(ctx){
+  const D=await ensureDisplay(ctx);const t=Date.now();const r=await ctx.android('observe',{display_id:D,include_text:true});
+  const items=(r.nodes||[]).filter(n=>Array.isArray(n.bounds)&&strip(n.text||n.description||n.hint)).map(n=>({label:clip(strip(n.text||n.description||n.hint),90),bounds:n.bounds,flags:[n.clickable&&'clickable',n.editable&&'editable',n.checked&&'checked',n.selected&&'selected'].filter(Boolean)})).sort((a,b)=>a.bounds[1]-b.bounds[1]||a.bounds[0]-b.bounds[0]);
+  return {items,ms:Date.now()-t,package:r.package,truncated:r.truncated}}
+function render(items,extra={}){const lines=items.slice(0,60).map((it,i)=>'#'+i+' '+it.label+(it.flags&&it.flags.length?' ['+it.flags.join(',')+']':''));return {items:Math.min(items.length,60),screen:lines.join('\n'),...extra}}
 async function look(ctx){
-  try{const c=await capture(ctx);const o=await ocrPng(ctx,c.png);const items=o.items.slice(0,60);ctx.state.screen={items,at:Date.now()};
-    ctx.state.last_png=c.png;ctx.state.perf={capture_ms:c.ms,ocr_total_ms:o.ms,ocr_ms:o.ocr_ms};return {out:render(items),meta:{capture_ms:c.ms,ocr_total_ms:o.ms,ocr_ms:o.ocr_ms,png_bytes:c.png.length}}}
+  try{let items=null,meta;
+    if(((ctx.opts&&ctx.opts.perception)||'a11y')==='a11y'){try{const o=await lookA11y(ctx);if(o.items.length){items=o.items;meta={perception:'a11y',observe_ms:o.ms,package:o.package,truncated:o.truncated}}else ctx.state.a11y_error='empty tree'}catch(e){ctx.state.a11y_error=clip(e.stdout||e.message,160)}}
+    if(!items){const c=await capture(ctx);const o=await ocrPng(ctx,c.png);items=o.items;ctx.state.last_png=c.png;meta={perception:'ocr',capture_ms:c.ms,ocr_total_ms:o.ms,ocr_ms:o.ocr_ms,png_bytes:c.png.length,a11y_error:ctx.state.a11y_error}}
+    items=items.slice(0,60);ctx.state.screen={items,at:Date.now()};ctx.state.perf=meta;return {out:render(items),meta}}
   catch(e){return {error:'screen read failed: '+clip(e.stderr||e.message,200)}}}
 const inp=(ctx,src,rest)=>ctx.sh('input '+src+' -d '+ctx.displays.app+' '+rest);
 async function tapXY(ctx,x,y){const o=await inp(ctx,'touchscreen','tap '+Math.round(x)+' '+Math.round(y));if(/Unknown command|Error:|Exception|Usage:/i.test(o))throw Error('input failed: '+clip(o,200));return o}

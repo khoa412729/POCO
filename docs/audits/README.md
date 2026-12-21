@@ -45,3 +45,5 @@ Research-only checkpoint; continued experiments do not imply adopting any backen
 - [Local agent long-horizon v18/v19 (2026-12-21)](2026-12-21-POCO-Local-Agent-Long-Horizon-Research.md) — real goal recovery PASS once, replication FAIL; all evidence archived.
 
 - [Native Android agent and receipt learning (2026-12-21)](2026-12-21-POCO-Native-Receipt-Learning-Research.md) — native no-ADB loop, goal recovery, automatically extracted structured experience, resource evidence; final-outcome versus sequence compliance distinguished.
+
+- [Open runtime guards, locked-screen execution and generic-tool agent v20 (2026-12-21)](2026-12-21-POCO-Generic-Agent-v20-Research.md) — runtime guards removed (Android's kept), device-wide offline Nano run, observe/act under keyguard, one generic tool set on unseen tasks: Settings PASS, files/browser/multi-app FAIL by repetition and drift; private surfaces reached, evidence redacted.
