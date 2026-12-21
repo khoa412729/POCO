@@ -18,14 +18,22 @@ POCO runs 5.2.11-poco/130 from [08d3a24](https://github.com/khoa412729/POCO/comm
   - `systemctl restart ttyd` at 08:42:31: Terminal reconnected in about 0.15 s, on the same boot, and Android logged no Terminal finish.
   - After the install, POCO's `computing status` read `vm_running`, RDC `connected`, the relay `running` and the ADB endpoint synchronized.
 - **Companion:** synced at 08:58:55 after comparing blobs. It took `surface_display.py` from [PR #14](https://github.com/khoa412729/POCO/pull/14) and two tests added on 19 December. All 70 tracked runtime files now match 08d3a24. `test_guest_restore` and `test_vm_startup_sync` read the Kotlin sources, so they pass only in a checkout.
+- **Phone restart** (the owner, about 09:05):
+  - POCO restarted the PeerBridge relay at 09:06:43 and opened Terminal in the background. It found Terminal's service 15.8 s later and read `vm_running`, with the ADB endpoint synchronized.
+  - The new guest boot started at the last synchronized minute and kept the previous boot's journal. NTP synchronized, `poco-adb-connect` connected the paired device, the runner was active and no unit failed.
+  - The previous boot's journal ends at 09:04:43 with no shutdown sequence. ext4 mounted without recovery.
+- **PeerBridge after the restart** (on Zenny):
+  - `where` answered at 09:08:27. `put` at 09:08:36 timed out in the SSH banner exchange.
+  - The restart had moved the tap subnet, and the relay had cached the phone's own tap address, so it connected to itself; see [PeerBridge relay](../embedded/README.md#peerbridge-relay).
+  - The fixed relay, now tracked as `embedded/peerbridge-relay/relay.cjs` (SHA-256 `2dda9019…`), was copied to the app's home at 09:10:50. POCO restarted it at 09:11:14.
+  - `put` at 09:11:38 and `get` at 09:11:45 both returned `PASS` for 64 KiB, with SHA-256 `321eea8e…` matching both ways. The test files were removed from both ends.
 
 **Open**
 1. Find what drops ttyd's WebSocket. During the 20 December stops the phone's load average was about 20 with 4.2 GB of swap in use; it read 21 on 21 December.
-2. On 20 December the VM was killed about 100 ms after Terminal's `onDestroy`, without the 3 s graceful shutdown.
-3. Show PeerBridge recovering after a phone restart: on Zenny run `node peer.cjs where`, then a small `put` and `get`. The phone has not restarted since 20 December. This needs the owner, and Zenny was offline on 21 December.
-4. The guest lost its network after the 20 December app update. This did not recur with 08d3a24. The cause is unknown.
-5. Input from the IME on the secondary display.
-6. The Terminal 30 s timeout is still covered only by offline chain tests.
+2. On 20 December the VM was killed about 100 ms after Terminal's `onDestroy`, without the 3 s graceful shutdown. The phone restart on 21 December also left no shutdown sequence in the guest's journal.
+3. The guest lost its network after the 20 December app update. This did not recur with 08d3a24. The cause is unknown.
+4. Input from the IME on the secondary display.
+5. The Terminal 30 s timeout is still covered only by offline chain tests.
 
 ## Historical handoff — 20 December 2026
 

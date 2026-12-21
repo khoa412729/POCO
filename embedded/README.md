@@ -109,6 +109,8 @@ PeerBridge reaches the guest's restricted `peerbridge-sshd.service` through a sm
 - A relay that exits is restarted after 1, 2, 4 … 60 s. Its output goes to `relay.log`, rotated once past 1 MiB.
 - `computing status` shows the relay as `peer_relay`. `enabled=false` stops POCO's own relay.
 - The relay never starts Debian.
+- Its source is [peerbridge-relay/relay.cjs](peerbridge-relay/relay.cjs). To update it, copy the file to the app's home and stop the running relay: POCO starts the new file at its next check. Test it with `node --test peerbridge-relay/relay.test.js`.
+- When the cached guest address stops answering, the relay scans the tap subnet for the port. It skips its own addresses, because it listens on `0.0.0.0` and its own tap address answers too. On 21 December a phone restart moved the tap subnet from 10.149.246.0/24 to 10.74.125.0/24. The relay cached the phone's own address and connected to itself, so `put` timed out in the SSH banner exchange. The fixed copy found the guest at the next connection.
 
 ## Guest system settings
 
