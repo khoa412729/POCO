@@ -154,6 +154,48 @@ At 22:37:02 I started t0, t1 and t2, three times each and interleaved. I held ba
   - `c1_settings_patch`: security patch and OS version from About phone, checked against system properties.
   - `c2_files_ext`: sort files by extension and write counts.
 
+## 7. Baseline n=3 result, t2 re-score and the overnight outage (23:22 ICT 21 Dec – 06:52 ICT 22 Dec)
+
+**Baseline n=3 (finished 23:22:08 ICT, `v20-n3-final.json`).** One agent at a time; the killed run is excluded.
+
+| Task | Oracle pass | Grounded pass | Median calls | Median time | Max identical repeats per run |
+|---|---|---|---|---|---|
+| t0 Calculator (generic tools) | 3/3 (Wilson 95% 0.44–1) | **0/3** | 13 | 127 s | 2, 2, 2 |
+| t1 Settings, About phone | 3/3 (0.44–1) | not applicable | 10 | 96 s | 4, 2, 1 |
+| t2 file organisation | 0/3 (0–0.56) | not applicable | 40 (call limit) | 299 s | 33, 35, 36 |
+
+- **t0.** None of the three answers appeared in any observation. The screen showed `= 383`, `= 0,3` and a different value; the model wrote its own correct arithmetic each time. The oracle passes measure Nano's arithmetic, not phone control. Use the grounded pass for t0 and c0.
+- **t1.** Stable: three passes with 7–15 calls.
+- **t2 after the `cat` fix (`rescore_t2.cjs`, `v20-t2-rescore.json`).** All four t2 runs (batch A and r1–r3) still fail, so the bug did not change any verdict. It only hid that `report.txt` had been moved correctly.
+  - The same error recurs in 4/4 runs: `mv todo.txt other/`, against the rule that `.txt` files go to `text/`. The other three files stay loose.
+  - The model then repeats `ls -R` until the 40-call limit.
+  - In r1 the model also copied a SHA-256 into `index.txt` with 8 characters missing from the middle.
+
+**Memory for C frozen (`memory_c.json`, SHA-256 `2e239e6a…`).**
+- It was built from the 13 finished t0–t2 runs. t3 and t4 are left out because they touched private and outward-facing screens.
+- Sizes: textual 1,344 characters, structured 1,106, and the generic control lengthened to 1,079.
+- Scan for SSID, account, e-mail, LAN address and password strings: no hits.
+- **Its known weakness.** "Tap sequences in runs that verify accepted" include ungrounded Calculator runs (for example `0 > cộng > , > bằng`), because `verify_goal` checks format, not truth. Experience memory derived only from agent-visible signals can carry wrong lessons. C measures that as it is.
+
+**Overnight outage (no research process was running).**
+- **00:35:58.** POCO recorded a completed remote shutdown of its runtime. The guest went down with it.
+- **06:43:18.** The runtime came back. Wi-Fi was off, so wireless debugging, native ADB and the Embedded Shell were unavailable and the guest state was unreadable. The owner reconnected Wi-Fi at about 06:46, and POCO restored wireless debugging by itself (`last_restore: verified`).
+- **Failed guest restarts.** A Terminal process alive since about 02:40 started VMs 2055 (06:43:27), 2056 (06:46:02) and 2057 (06:46:51). Each ended after 30 s with `TimeoutException` (`terminal_service_timeout`), the same pattern as 22:42–22:45.
+  - `e2fsck` on the guest disk completed before each start.
+  - With no VM, no `avf_tap` and no VM service left, I applied the documented recovery: at 06:49:03 I force-stopped Terminal and requested POCO's `vm_start`.
+  - POCO then held the next launch in its unconfirmed-launch backoff (`launch_deferred`, `launches_since_ready=3`). The next launch will use a fresh Terminal process.
+- **Long queue.** The research harness needs no guest, so the long queue (`long_queue.sh`) started at 06:50:40 with 5.1 GB available.
+
+**Runner check, n=1 (`t1_settings-x1`, agent_run2, stuck stop off).**
+
+| Run | Result | Calls | Elapsed | Inference | Tool time | Other harness time |
+|---|---|---|---|---|---|---|
+| x1 (agent_run2) | PASS | 7 | 40.5 s | 15.1 s | 8.5 s | 16.9 s |
+| r2 (old runner) | PASS | 7 | 81.8 s | 34.1 s (`turns_fix`) | 14.0 s | 21.5 s |
+
+- Harness time per call fell from 5.1 s to 3.6 s.
+- Inference was also faster in the morning run, so the total speed-up is not all due to the runner.
+
 ## Evidence classification
 
 | Claim | Class |
@@ -166,13 +208,16 @@ At 22:37:02 I started t0, t1 and t2, three times each and interleaved. I held ba
 | Repetition and drift as the dominant failure | Observed in 3/3 failures; untested remedies need the owner's decision |
 | Device-wide offline task success | Feasible but untested (E1 was blocked by the old guard; not re-run after PR #23) |
 | Cross-process checkpoint/resume (`--respawn`) | Feasible but untested in v20 |
-| Oracle PASS without grounding (t0_calc-r1: entered 383, wrote 172) | Executed; 2 of 3 Calculator passes so far were not grounded |
+| Oracle PASS without grounding (t0_calc-r1: entered 383, wrote 172) | Executed; 0/3 grounded in the n=3 baseline (oracle 3/3) |
+| t1 Settings with generic tools | Executed, 3/3 PASS at n=3 (Wilson 95% 0.44–1) |
+| t2 file organisation with generic tools | Executed, 0/4 under the fixed oracle; the same misfiling in 4/4 |
+| Stale Terminal process blocks guest restart; force-stop plus `vm_start` is the documented recovery | Observed twice (22:42–22:55 and 06:43–06:49) |
 | Memory-pressure kill of POCO and then the guest VM during research load plus heavy owner use | Observed (logcat, 22:41 ICT) |
 | Tap by visible text (v20b) | Unit-tested offline; not yet run on the phone |
 
 ## Next
 
-1. Repeat t0–t2 with n≥3 and fresh operands (`batch_n3.sh`) while the phone is otherwise idle, then compare v20b. t3 and t4 wait for the owner's decision on private and outward-facing surfaces.
+1. Done: baseline n=3 (§7). Running since 06:50 ICT 22 Dec: v20b t0 ×3, then C (3 tasks × 4 conditions × 3) through `long_queue.sh`. Compare v20b with the baseline by grounded pass, and C by condition. t3 and t4 wait for the owner's decision on private and outward-facing surfaces.
 2. Re-run E1 offline after PR #23, when the owner agrees to cut the network.
-3. Run the controlled memory comparison (none / generic / textual / structured) on the repeat-prone tasks.
+3. Confirm that the guest comes back on POCO's next launch from a fresh Terminal process (§7).
 4. Decide with the owner whether the loop should report repeated identical calls back to the model. That is a behaviour change, not a guard, but it still needs the owner's yes.
