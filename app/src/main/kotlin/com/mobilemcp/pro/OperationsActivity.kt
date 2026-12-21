@@ -305,7 +305,7 @@ class OperationsActivity : AppCompatActivity() {
         }
         val connectivity = catalog.getAsJsonObject("connectivity")
         fun link(name: String) = if (connectivity[name]?.asBoolean == true) "đã kết nối" else "chưa kết nối"
-        card("Kết nối nền", "ADB trong POCO: " + link("native_adb") +
+        card("Kết nối nền", "ADB trong "+getString(R.string.app_name)+": " + link("native_adb") +
             "\nEmbedded Shell: " + link("embedded_shell")) {
             button("Kiểm tra lại") { report("Kiểm tra kết nối") {
                 val check = cap("embedded_shell_probe")
@@ -319,7 +319,7 @@ class OperationsActivity : AppCompatActivity() {
             val vm = compute.getAsJsonObject("terminal")
             val account = if (compute["enrollment_present"].asBoolean) "Đã lưu phiên" else "Chưa liên kết"
             val linux = if (compute["debian_configured"].asBoolean) "Đã cấu hình SSH" else "Chưa cấu hình SSH"
-            card("POCO RDC", account+" · "+compute.field("rdc_phase")+"\nChạy trong ứng dụng POCO") {
+            card("Remote Desktop Commander", account+" · "+compute.field("rdc_phase")+"\nChạy trong ứng dụng "+getString(R.string.app_name)) {
                 button(if (compute["enabled"].asBoolean) "Dừng RDC" else "Bật RDC") {
                     request({ action(if (compute["enabled"].asBoolean) "stop" else "start") }) { load() }
                 }
@@ -342,7 +342,7 @@ class OperationsActivity : AppCompatActivity() {
                         result.field("terminal_open_message")+"\n\n"+result.metrics("terminal_open","vm_state","last_terminal_failure")
                     } }
                     val enabled = vm["resume"].asBoolean
-                    button(if (enabled) "Tắt tự khởi động Debian" else "Khởi động Debian cùng POCO") {
+                    button(if (enabled) "Tắt tự khởi động Debian" else "Khởi động Debian cùng "+getString(R.string.app_name)) {
                         request({ cap("computing","action" to "vm_resume","enabled" to !enabled) }) { load() }
                     }
                 }

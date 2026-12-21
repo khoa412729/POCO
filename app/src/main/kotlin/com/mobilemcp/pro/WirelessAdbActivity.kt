@@ -35,7 +35,7 @@ class WirelessAdbActivity:AppCompatActivity(){
                 append(if(connected)"Connected" else "Not connected")
                 endpoint?.let{append("\nEndpoint: ");append(it)}
                 if(r.has("paired"))append(if(r.get("paired").asBoolean)"\nPairing successful — connect using the connection address." else "\nPairing failed")
-                error?.let{append("\n");append(if(it=="AdbPairingRequiredException")"Pair this POCO client with Android first." else it)}
+                error?.let{append("\n");append(if(it=="AdbPairingRequiredException")"Pair "+getString(R.string.app_name)+" with Android first." else it)}
             }
         }
         fun update(){render(WirelessAdb.status(this))}

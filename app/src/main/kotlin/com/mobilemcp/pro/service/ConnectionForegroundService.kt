@@ -200,7 +200,7 @@ class ConnectionForegroundService : Service() {
 
         val (title, detail) = summary(this)
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("POCO · $title")
+            .setContentTitle(getString(R.string.app_name) + " · " + title)
             .setContentText(detail)
             .setStyle(NotificationCompat.BigTextStyle().bigText(detail))
             .setOnlyAlertOnce(true)

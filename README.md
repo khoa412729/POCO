@@ -1,6 +1,6 @@
 # POCO
 
-POCO (formerly NOVA) brings Android device interaction, application management, perception and job execution into one project. The Android app provides the on-device tools and authenticated local service. The migrated Debian ARM64 workspace adds typed plans, file exchange and virtual displays without a Termux installation.
+POCO (formerly NOVA) brings Android device interaction, application management, perception and job execution into one project. The Android app provides the on-device tools and authenticated local service. On the phone it is labelled **AI Connector**; POCO names the phone, this repository and the system as a whole. The rename changed only the displayed name: package ID, CLI and environment names (`$POCO`, `POCO_*`), the Remote Desktop Commander device name and protocol fields such as `"agent": "POCO"` are unchanged. The migrated Debian ARM64 workspace adds typed plans, file exchange and virtual displays without a Termux installation.
 
 ## Production checkpoint
 
@@ -12,7 +12,7 @@ Sharp PNG creation, resize and JPEG readback passed on 129. On 130 the Android A
 
 ## Use the Android app
 
-Open **Workspace** in POCO. The existing package and update identity are preserved.
+Open **Workspace** in AI Connector. The existing package and update identity are preserved.
 
 | Task | Where to go |
 | --- | --- |
@@ -37,7 +37,7 @@ node "$POCO" exec 'python3 --version && git --version'
 node "$POCO" pty 'bash -i'
 ```
 
-**Device & tools → POCO RDC** controls the app's remote client. **Debian · Linux Terminal** controls VM startup and provides an SSH check. Use the POCO Debian guest for the migrated workspace, typed plans, models and Android builds. The old POCO Termux enrollment is historical.
+**Device & tools → Remote Desktop Commander** controls the app's remote client. **Debian · Linux Terminal** controls VM startup and provides an SSH check. Use the POCO Debian guest for the migrated workspace, typed plans, models and Android builds. The old POCO Termux enrollment is historical.
 
 ## Connectivity on POCO
 
