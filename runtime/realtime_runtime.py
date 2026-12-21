@@ -452,11 +452,12 @@ def production_status(c, *, core=None, ping=None):
     for key,name in (("bound","accessibility_bound"),("window_available","window_available")):
         if key in access:checks[name]=access[key] is True
     if "locked" in access:checks["unlocked"]=access["locked"] is False
-    semantic=all(value for key,value in checks.items() if key not in {"window_screenshot","verified_edit"})
+    # "unlocked" is reported only. A locked screen no longer withholds capabilities; Android decides.
+    semantic=all(value for key,value in checks.items() if key not in {"window_screenshot","verified_edit","unlocked"})
     available={"transport":checks["protocol"] and checks["ping"],"semantic":semantic,
                "visual":semantic and checks["window_screenshot"],"edit":semantic and checks["verified_edit"]}
     return {"backend":"production_runtime","scope":"current_capability_readiness",
-        "verified":all(checks.values()),"available":available,"checks":checks,"live_projection":active,
+        "verified":all(v for k,v in checks.items() if k!="unlocked"),"available":available,"checks":checks,"live_projection":active,
         "lab_state":state,"production_projection_state":projection_state,"production_streaming_verified":False,
         "vision_backend":"request_scoped_window_screenshot"}
 def main():

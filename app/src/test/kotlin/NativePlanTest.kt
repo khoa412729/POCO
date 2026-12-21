@@ -40,6 +40,15 @@ class NativePlanTest {
         assertEquals(1,jobValidate(plan).size)
     }
 
+    @Test fun aSendClickNeedsNoSeparateConfirmation() {
+        val plan=obj("""{"job_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","steps":[
+            {"action":"click","effect":"send",
+             "target":{"package":"example.app","label":"Send"},
+             "post":{"package":"example.app","label":"Sent"}}
+        ]}""")
+        assertEquals(1,jobValidate(plan).size)
+    }
+
     @Test fun onlyAMovedTargetIsReobservedBeforeDispatch() {
         fun rejected(data: String?) = com.mobilemcp.pro.model.CommandResponse(
             null, false, data?.let { obj(it) }, "Node changed")

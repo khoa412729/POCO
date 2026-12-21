@@ -30,9 +30,6 @@ def run(serial, *, virtual=False, timeout=45):
             display.check()
             did = display.did
         else:
-            raw = vb.adb(target, "shell", "dumpsys window policy; dumpsys power")
-            if "mWakefulness=Awake" not in raw or "showing=false" not in raw or "showing=true" in raw:
-                raise RuntimeError("Physical bootstrap requires an awake, unlocked device")
             output = vb.adb(target, "shell", "am start -W -n " + PKG + "/.MainActivity", timeout=20)
             if "Error:" in output or vb.activities(target).get(0) != PKG:
                 raise RuntimeError("POCO activity launch unverified")

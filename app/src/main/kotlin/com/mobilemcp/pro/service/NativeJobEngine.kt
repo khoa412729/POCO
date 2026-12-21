@@ -38,18 +38,14 @@ internal class NativeEventClock {
 internal class NativeJobEngine private constructor(
     private val folder: File,
     private val events: NativeEventClock,
-    private val app: android.content.Context,
-    private val deviceUnlocked: () -> Boolean
+    private val app: android.content.Context
 ) {
     companion object {
         val clock=NativeEventClock()
         @Volatile private var instance:NativeJobEngine?=null
         fun get(context:android.content.Context):NativeJobEngine = instance ?: synchronized(this) {
             val app=context.applicationContext
-            instance ?: NativeJobEngine(File(app.filesDir,"native-job-journal"),clock,
-                app,
-                { app.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceLocked!=true }
-            ).also { instance=it }
+            instance ?: NativeJobEngine(File(app.filesDir,"native-job-journal"),clock,app).also { instance=it }
         }
     }
     private val monitor=Any()
@@ -196,7 +192,6 @@ internal class NativeJobEngine private constructor(
                 val stats=Stats(); val t=SystemClock.elapsedRealtime(); stepStats=stats
                 check(id,until)
                 r.addProperty("phase","PREPARED"); r.addProperty("active_step",i);save(id,r)
-                if(!deviceUnlocked()) throw Stop("ANDROID_LOCKED")
                 // A pre-dispatch rejection of a target that moved after its observation
                 // (e.g. an opening transition) is re-observed within the step deadline.
                 while(kind!="assert") {
@@ -223,7 +218,6 @@ internal class NativeJobEngine private constructor(
                     // Every mutating job step requires a verified UI postcondition.
                     // Never start a mutation while its observer is unavailable.
                     val ui=awaitUi(id,until)
-                    if(!deviceUnlocked()) throw Stop("ANDROID_LOCKED")
                     // Cancellation and transition to DISPATCHING have a single ordering.
                     synchronized(monitor) {
                         check(id,until)
