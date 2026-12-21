@@ -9,7 +9,9 @@ const PREAMBLE='You control a phone only through the provided tools. The phone U
 
 async function mk(ctx,files={}){const sb=ctx.state.sandbox;await ctx.sh('rm -rf '+quote(sb)+' && mkdir -p '+quote(sb));
   for(const [n,c] of Object.entries(files)){await ctx.sh('cd '+quote(sb)+' && printf %s '+quote(Buffer.from(c).toString('base64'))+' | base64 -d > '+quote(n))}}
-const cat=async(ctx,rel)=>{const o=await ctx.sh('cat '+quote(ctx.state.sandbox+'/'+rel)+' 2>/dev/null; echo "[rc=$?]"');const m=o.match(/\[rc=(\d+)\]$/);return {ok:m&&m[1]==='0',text:o.replace(/\n?\[rc=\d+\]$/,'')}};
+// Exact file read: ctx.sh() trims stdout, so the content travels as base64 (the earlier cat+marker form dropped the file's own
+// trailing newline, which made the t2 oracle mark byte-identical files absent; found by review on PR #24).
+const cat=async(ctx,rel)=>{const o=await ctx.sh('f='+quote(ctx.state.sandbox+'/'+rel)+'; if [ -f "$f" ]; then echo CAT_OK; base64 "$f"; else echo CAT_MISSING; fi');const ok=/^CAT_OK/.test(o);return {ok,text:ok?Buffer.from(o.replace(/^CAT_OK/,'').replace(/\s+/g,''),'base64').toString('utf8'):''}};
 // Post-hoc grounding metric (evaluation only, never shown to the model): did the needle appear in any non-file tool observation?
 const seen=(ctx,needle)=>ctx.receipts.some(r=>!/file/.test(r.request.op)&&r.request.op!=='verify_goal'&&JSON.stringify(r.result||{}).includes(String(needle)));
 const truth=async ctx=>{const g=p=>ctx.sh('getprop '+p);return {android:await g('ro.build.version.release'),marketname:await g('ro.product.marketname'),model:await g('ro.product.model'),device_name:await ctx.sh('settings get global device_name'),hyperos:await g('ro.mi.os.version.name')}};

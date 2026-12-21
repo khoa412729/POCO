@@ -127,6 +127,33 @@ At 22:37:02 I started t0, t1 and t2, three times each and interleaved. I held ba
 - It is a tool capability, not a guard. It runs as a separate condition after the baseline n=3, so the two can be compared.
 - It passed an offline unit test with a mocked context, covering exact, substring, ambiguous, missing and index paths.
 
+## 6. Harness corrections and a faster runner (prepared 23:00–23:20 ICT)
+
+**t2 oracle bug (found by review on PR #24, confirmed).**
+- `ctx.sh()` trims stdout, and the old `cat` helper also removed `\n?[rc=N]` at the end. Together they dropped each file's own trailing newline.
+- So t2's `files_ok` could never be true, even for byte-identical files. Every t2 FAIL verdict recorded so far is therefore unreliable.
+- The fix sends file content as base64 and decodes it exactly. It changes only the `cat` helper in `specs.cjs` and `specs_b.cjs`.
+- The runs in §4 and §5 used `specs.cjs` with SHA-256 `14242ee6…` (commit `61e133c`); the fixed file is `0721e70f…`.
+- Offline check against a correct t2 sandbox: PASS. With one trailing newline removed from `todo.txt`: FAIL. t0 still accepts a trailing newline.
+- The t2 runs will be re-scored against their kept sandboxes; the original verdicts stay in their `summary.json`.
+
+**Runner `agent_run2.cjs` (same agent, less harness time).**
+- It polls with one shell call per tick (`ls`, `pidof` and `logcat -d -T <run start>`) instead of three. Harness time was about 30–40% of each run.
+- It can stop a run once the same call with the same result has repeated N times (`--stuck N`, default 6, `0` turns it off). It sends no feedback to the model. This is an experiment time budget in the research harness, not a runtime guard, and the stop is recorded as the run's failure reason.
+- A stopped run counts as a FAIL. v20b runs with `--stuck 0`, so it stays comparable with the baseline.
+
+**Controlled memory comparison (C) prepared.**
+- `memory_extract.cjs` derives facts only from earlier runs' receipts and the agent-visible `verify_goal` feedback, never from the hidden oracle:
+  - labels seen on screen;
+  - tap sequences from accepted runs;
+  - failed calls;
+  - calls repeated with an identical result.
+- It renders the same facts as `textual` (sentences) and `structured` (JSON), plus a `generic` control of similar length.
+- `specs_c.cjs` defines three new tasks × four conditions (none / generic / textual / structured), with the memory frozen by SHA-256:
+  - `c0_calc_mul`: run-specific operands, and the answer must appear on screen.
+  - `c1_settings_patch`: security patch and OS version from About phone, checked against system properties.
+  - `c2_files_ext`: sort files by extension and write counts.
+
 ## Evidence classification
 
 | Claim | Class |
