@@ -2,9 +2,9 @@
 
 POCO (formerly NOVA) brings Android device interaction, application management, perception and job execution into one project. The Android app provides the on-device tools and authenticated local service. The migrated Debian ARM64 workspace adds typed plans, file exchange and virtual displays without a Termux installation.
 
-## Production checkpoint — 19 December 2026
+## Production checkpoint
 
-Start with [AGENTS.md](AGENTS.md) and [release recovery](docs/poco-continuous-release.md). [Release 50629024024](https://github.com/khoa412729/POCO/actions/runs/50629024024) installed 5.2.11-poco/130 from f3e6155. The receipt, the signed APK and the installed bytes matched SHA-256 `9172ed4bff42640c0e71ad634060ab0fa848e111dc4e7492f32b8384507aad7e` on 20 December. The run reports failure only because the runner was lost after installation. See [receipt reconciliation](docs/rebirth.md) before any retry. Check device state afresh.
+Start with [AGENTS.md](AGENTS.md) and [release recovery](docs/poco-continuous-release.md). The installed release and open items are in the [current handoff](docs/rebirth.md#current-handoff), and status and next step in the Master Plan's [Current state](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md#current-state). Check device state afresh.
 
 The package ID, signing identity, existing enrollment and private data paths are preserved for in-place upgrades. The canonical embedded CLI is `poco.cjs` / `$POCO`; older NOVA command and environment names remain compatible during migration. Historical receipts and native library identifiers are not rewritten. Identifiers deliberately kept for continuity: the device-admin receiver component, notification channel `nova_rdc_pairing`, private state and key files (`.nova-debian/`, `.nova-rdc-*`, `.nova-checkpoint.key`), the guest's legacy `nova-debian-bridge.service`, the signing reference APK and `NOVA_*` environment and `novaEmbeddedDir` fallbacks behind their `POCO_*` names. Renaming persisted state needs a reader that migrates existing files on the device; do not rename them by string replacement. The current Debian workspace is `~/AI-Workspace/Runtime/POCO-Agent`.
 
