@@ -1,0 +1,11 @@
+#!/bin/sh
+# POCO: start ttyd with POCO's copy of its page (embedded/ttyd_index.py) while that copy was
+# made from this very binary; otherwise start ttyd exactly as Debian's unit does.
+# Arguments: Debian's ttyd command line, binary first.
+page=/var/lib/poco/ttyd/index.html
+if [ -s "$page" ] && [ "$(sha256sum "$1" | cut -d' ' -f1)" = "$(cat "$page.source" 2>/dev/null)" ]; then
+  bin=$1
+  shift
+  exec "$bin" -I "$page" "$@"
+fi
+exec "$@"

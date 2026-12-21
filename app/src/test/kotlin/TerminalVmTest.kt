@@ -56,9 +56,32 @@ class TerminalVmTest {
         assertEquals(listOf("--activity-exclude-from-recents","--activity-clear-task")+main, VmStartup.launchArgs(replace = true))
     }
 
-    @Test fun vmProcessIsTheExactName() {
-        assertTrue(TerminalVm.hasVmProcess("NAME\nvirtmgr\ncrosvm\n"))
-        assertFalse(TerminalVm.hasVmProcess("NAME\nvirtmgr\ncrosvm_helper\n"))
+    // `ps -A -o NAME,ARGS` on POCO, 20 December 2026. The VM is named after its config; the
+    // virtiofs helpers keep the plain name. Args are shortened.
+    private val psVm = """
+NAME                        ARGS
+virtmgr                     virtmgr --rpc-server-fd 283 --ready-fd 262
+crosvm                      crosvm device fs --socket=/data/user/0/com.android.virtualization.terminal/files/internal.virtiofs --tag=internal --shared-dir=/data/user/0/com.android.virtualization.terminal/files
+crosvm                      crosvm device fs --socket=/data/misc/virtualizationservice/2065/android --tag=android --shared-dir=/storage/emulated/0/Download --cfg ugid_map='1000 100 10275 10275 7 /' --disable-sandbox --skip-pivot-root=true
+crosvm_debian               crosvm_debian --extended-status --log-level info,disk=warn run --name crosvm_debian --disable-sandbox --cid 2065 --no-balloon --vhost-user-fs /data/misc/virtualizationservice/2065/android,tag=android
+"""
+
+    @Test fun vmProcessIsCrosvmRunningAVm() {
+        assertEquals(listOf("NAME","ARGS"), TerminalVm.VM_PROCESS_LISTING.last().split(","))
+        assertTrue(TerminalVm.hasVmProcess(psVm))
+        // An older build without a VM name.
+        assertTrue(TerminalVm.hasVmProcess("NAME ARGS\ncrosvm /apex/com.android.virt/bin/crosvm --log-level info run --cid 2063\n"))
+        assertFalse(TerminalVm.hasVmProcess("NAME ARGS\nvirtmgr virtmgr --rpc-server-fd 3\nzygote64 zygote64 --run\n"))
+        assertFalse(TerminalVm.hasVmProcess("NAME ARGS\ncrosvm_helper crosvm_helper --tag=run\n"))
+    }
+
+    @Test fun leftoverVirtiofsHelperIsNoVm() {
+        // At 16:00:16 Terminal stopped its VM, but the helper it had spawned for its own files
+        // stayed. Counting it held POCO at vm_stopping until Terminal was force-stopped, although
+        // Terminal deletes that socket and spawns a new helper at the next start.
+        val leftover = psVm.lineSequence().filterNot { it.startsWith("crosvm_debian") }.joinToString("\n")
+        assertFalse(TerminalVm.hasVmProcess(leftover))
+        assertFalse(TerminalVm.hasVmProcess(leftover.lineSequence().take(3).joinToString("\n")))
     }
 
     @Test fun terminalTaskComesFromCurrentHistoryOnly() {

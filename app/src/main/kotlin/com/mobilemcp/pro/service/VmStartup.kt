@@ -159,7 +159,7 @@ internal object VmStartup {
         TerminalVmEvidence(
             service = isVmLauncherActive(ManagedSecondaryDisplay.shell(c,listOf(
                 "/system/bin/dumpsys","activity","services","$PACKAGE/.VmLauncherService"))),
-            vmProcess = TerminalVm.hasVmProcess(ManagedSecondaryDisplay.shell(c,listOf("/system/bin/ps","-A","-o","NAME"))),
+            vmProcess = TerminalVm.hasVmProcess(ManagedSecondaryDisplay.shell(c,TerminalVm.VM_PROCESS_LISTING)),
             guestLink = hasGuestLink(),
             task = windows.task,
             unclearTask = windows.unclear)
