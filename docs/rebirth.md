@@ -5,11 +5,17 @@
 POCO runs 5.2.11-poco/130 from [08d3a24](https://github.com/khoa412729/POCO/commit/08d3a24c44b3), installed by [50709402765](https://github.com/khoa412729/POCO/actions/runs/50709402765) on 21 December 2026. Status, checklist and next step are in the Master Plan's [Current state](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md#current-state); release, guest and companion detail is in the [handoff archive](archive/rebirth-handoffs.md). At each handoff replace this section, keep only the installed release and open items, and move the old detail to the archive. Write times in Vietnam time (ICT, UTC+7).
 
 **Open**
-1. Find what drops ttyd's WebSocket. During the 20 December stops the phone's load average was about 20 with 4.2 GB of swap in use; it read 21 on 21 December.
-2. On 20 December the VM was killed about 100 ms after Terminal's `onDestroy`, without the 3 s graceful shutdown. The phone restart on 21 December also left no shutdown sequence in the guest's journal.
-3. The guest lost its network after the 20 December app update. This did not recur with 08d3a24. The cause is unknown.
-4. Input from the IME on the secondary display.
-5. The Terminal 30 s timeout is still covered only by offline chain tests.
+
+None. The owner directed on 21 December that an issue that has not recurred for a while moves to monitoring instead of further fixing.
+
+**Monitor** (reopen if it recurs)
+1. ttyd's WebSocket drops. Since 08d3a24 a drop no longer stops Debian, and the cause is unknown. A recurrence shows as a closed connection in ttyd's journal or Terminal finishing while Debian ran.
+2. VM stops without the guest's shutdown sequence: on 20 December after a dropped WebSocket, and at the phone restart on 21 December. ext4 mounted without recovery after the restart. Watch for e2fsck or ext4 recovery at a guest boot.
+3. On 20 December the guest froze and lost its network after an app update, and the runner was lost after the install. Neither recurred with the 08d3a24 install.
+4. Terminal's 30 s wait for ttyd is covered by offline tests only. After the phone restart Terminal found ttyd in 15.8 s with a load average of 43. A timeout shows as `terminal_service_timeout` in `computing status`.
+
+**Known limitation**
+- Android binds the IME to the top-focused display, which is the owner's. On POCO's own displays use Accessibility `set_text` or the SDK's `text_ascii`, both verified on 19 December. A native `commit_input` there would take the owner's keyboard focus.
 
 Use [Debian](../embedded/README.md) and [continuous release](poco-continuous-release.md) for current operations. The Termux builder, source locations, acceptance scripts and test counts below describe the earlier installation.
 
