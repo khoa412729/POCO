@@ -72,7 +72,7 @@ Model metrics come from `turns_fix.cjs`, which keeps only the `TURN` lines that 
 - **Generic perception and action work on an unseen app.** In t1 the model opened Settings, tapped "Giới thiệu điện thoại", read "Tên thiết bị: X8 Pro" and "Phiên bản Android: 16" from the accessibility tree, and wrote and read back `android=16; device=X8 Pro` in 7 calls and 50 s. It had no app-specific tool, hint or memory.
 - **An oracle pass is not proof of perception.**
   - t0a wrote 45 after its own input showed "Lỗi". The Calculator history still held `17+28= 45` from earlier test runs.
-  - In t0b, with fresh operands, the oracle passed, but "144" never appeared in any observation: Calculator's accessibility tree showed only "0" after `=`. The model did the sum itself.
+  - In t0b, with fresh operands, the oracle passed, but "144" never appeared in any observation: Calculator's accessibility tree showed only "0" after `=`. The model did the sum itself. (Correction, §5: the tree can show Calculator's live result. In t0_calc-r1 it listed `= 383`, so this describes t0b's screen, not a general limit.)
   - The specs now take operands from the run id and report `answer_seen_in_observation` (evaluation only; the model never sees it).
 - **The main failure mode is repeating the same call with no new information.**
   - t2: the model misfiled `todo.txt`. Its heredoc failed in mksh ("here document unclosed") and it then issued `ls -R` 34 times.
@@ -84,6 +84,44 @@ Model metrics come from `turns_fix.cjs`, which keeps only the `TURN` lines that 
   - **No guard or filter was added.** Whether to add any mechanism is the owner's decision.
   - The committed evidence has these screens removed (t3 receipts 11–40; see `redaction` in the JSON). The unredacted archive stays on the phone only (`v20_batch_a_full.tgz`, SHA-256 `4edd9fe8…3c4d`).
 - **Resources.** Prompt size, not tool time, drives latency. Accessibility observations took 0.32–0.35 s. OCR fallback took 1.2 s to capture and 0.37 s for OCR, 4.8 s end to end. Available RAM never fell below 0.89 GB with the guest VM running. Every run ran on Wi-Fi with the screen on.
+
+## 5. n=3 repeat attempt and a memory-pressure incident (22:37–22:53 ICT)
+
+At 22:37:02 I started t0, t1 and t2, three times each and interleaved. I held back t3 and t4 because they reached Password Manager and a live Send button (§4) and the owner has not yet decided. That holds back my own experiment and adds nothing to the runtime.
+
+**t0_calc-r1 (22:37–22:39): oracle PASS, not grounded.**
+- For 84+88 the model tapped `3`, `8`, `3`, `+` and `=`. The accessibility tree then listed `= 383`, and the model wrote `calculation=84+88=172` from its own arithmetic. 172 never appeared on screen.
+- One observation fell back to OCR (15 lines, no clickable flags). OCR and accessibility number their lines differently, so a line number changed meaning between two consecutive screens.
+- Metrics: 13 calls, 6 model turns, median inference 3.1 s, max prompt 4,123 tokens, minimum available RAM 0.96 GB.
+
+**t1_settings-r1 (from 22:39:11): stopped after one call.**
+- Its Node process died at 22:40:06.
+- The batch shell died without writing its end line.
+
+**What logcat shows** (filtered extract `incident-2241-oom-filtered.txt`; the 857-line source, SHA-256 prefix `7def1635`, stays on the phone):
+
+| Time (ICT) | Event |
+|---|---|
+| 22:39:30–22:41:07 | lmkd and ActivityManager kill background apps: 18 `critical_mem_pressure` and 10 `normal_mem_pressure` lines, 367 lmkd `killinfo` lines |
+| 22:41:07.970 | lmkd kills POCO's own app process (`com.mobilemcp.pro`, foreground service, adj 200) |
+| 22:41:08–09 | Four shell-owned virtual displays are removed: two research displays plus POCO's displays 38 and 40 |
+| 22:41:11 | Terminal's `MainActivity` on display 38 stops |
+| 22:41:17 | `crosvm_debian` (cid 2048) receives SIGKILL; the Debian guest is down |
+| 22:42:23, 22:42:55, 22:44:58 | POCO restarts Terminal on its managed display. VMs 2049, 2050 and 2051 each receive SIGKILL about 30 s after start, and Terminal shows `ErrorActivity` |
+| 22:49:59 | VM 2052 starts. At 22:53:36 it is still running (crosvm RSS 0.77 GB), but the guest does not answer ARP on `avf_tap_fixed` and the SSH probe returns `ETIMEDOUT` |
+
+- **Load at the time.** The owner was using a heavy foreground app. On top of it ran the guest VM, AICore Nano inference, research virtual displays and Settings. My research load added to the memory pressure; the logs do not single out one cause.
+- **What I did.** Every research process was already dead. I force-stopped `local.poco.research` and started nothing on the phone after 22:44. I made no change to POCO, Android settings, Terminal or the VM; recovery was left to POCO's existing VM start path.
+- **What it means for the research.**
+  - Under heavy owner use, Nano plus virtual displays can push lmkd far enough to kill POCO itself and, through its displays, the guest.
+  - The earlier minimum of 0.89 GB available RAM was close to that point.
+  - Repeats should run only while the phone is otherwise idle, through `batch_n3.sh`. It runs one agent at a time, logs PIDs and available RAM, and skips runs that already have `summary.json`.
+
+**Prepared but not run: tool variant v20b.**
+- `tools_lib_b.cjs` lets `tap` also take an element's visible text: exact match first, otherwise a unique substring match, with the candidates listed when the text is ambiguous. `specs_b.cjs` is `specs.cjs` pointing at it.
+- It targets the wrong-line taps seen in t0_calc-r1.
+- It is a tool capability, not a guard. It runs as a separate condition after the baseline n=3, so the two can be compared.
+- It passed an offline unit test with a mocked context, covering exact, substring, ambiguous, missing and index paths.
 
 ## Evidence classification
 
@@ -97,10 +135,13 @@ Model metrics come from `turns_fix.cjs`, which keeps only the `TURN` lines that 
 | Repetition and drift as the dominant failure | Observed in 3/3 failures; untested remedies need the owner's decision |
 | Device-wide offline task success | Feasible but untested (E1 was blocked by the old guard; not re-run after PR #23) |
 | Cross-process checkpoint/resume (`--respawn`) | Feasible but untested in v20 |
+| Oracle PASS without grounding (t0_calc-r1: entered 383, wrote 172) | Executed; 2 of 3 Calculator passes so far were not grounded |
+| Memory-pressure kill of POCO and then the guest VM during research load plus heavy owner use | Observed (logcat, 22:41 ICT) |
+| Tap by visible text (v20b) | Unit-tested offline; not yet run on the phone |
 
 ## Next
 
-1. Repeat t1–t4 with n≥3 and fresh operands.
+1. Repeat t0–t2 with n≥3 and fresh operands (`batch_n3.sh`) while the phone is otherwise idle, then compare v20b. t3 and t4 wait for the owner's decision on private and outward-facing surfaces.
 2. Re-run E1 offline after PR #23, when the owner agrees to cut the network.
 3. Run the controlled memory comparison (none / generic / textual / structured) on the repeat-prone tasks.
 4. Decide with the owner whether the loop should report repeated identical calls back to the model. That is a behaviour change, not a guard, but it still needs the owner's yes.
