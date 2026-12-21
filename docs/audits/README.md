@@ -43,3 +43,5 @@ Research-only checkpoint; continued experiments do not imply adopting any backen
 - [LiteRT-LM v17: no-network-entitlement and NPU-request probe](2026-12-19-POCO-LiteRT-LM-v17-Research.md) — empirical native CPU/GPU; NPU LLM not established.
 
 - [Local agent long-horizon v18/v19 (2026-12-21)](2026-12-21-POCO-Local-Agent-Long-Horizon-Research.md) — real goal recovery PASS once, replication FAIL; all evidence archived.
+
+- [Native Android agent and receipt learning (2026-12-21)](2026-12-21-POCO-Native-Receipt-Learning-Research.md) — native no-ADB loop, goal recovery, automatically extracted structured experience, resource evidence; final-outcome versus sequence compliance distinguished.
