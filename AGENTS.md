@@ -6,7 +6,7 @@ Before editing, inspect HEAD, upstream, `git status -sb -uall`, staged and unsta
 
 ## Resume Clean Foundation
 
-Read the [Master Plan](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md) on Fundamentals main. It owns A–H, open evidence and the next action. Keep accepted work and ADB recovery. No UX/UI overhaul in this phase. Historical NOVA, Termux and audit instructions describe earlier deployments.
+On Fundamentals main, read the [Current state](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md#current-state) of the [Master Plan](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md) first, and read the rest of the plan only when needed. The plan owns A–H, open evidence and the next action. Keep accepted work and ADB recovery. No UX/UI overhaul in this phase. Historical NOVA, Termux and audit instructions describe earlier deployments.
 
 - [README](README.md) covers the app, runtime, tests and build. [Embedded Debian](embedded/README.md) distinguishes Android shell, guest and the authenticated companion. Compare tracked runtime blobs with the deployed files before any sync. Preserve local keys, journals, enrollment, workflow locks and in-flight work.
 - [Release and recovery](docs/poco-continuous-release.md) covers the self-hosted runner, signing and installed evidence. Check `git ls-remote origin refs/heads/main refs/heads/rebirth` and `gh run list -R khoa412729/POCO`. **A push to rebirth can install on the phone.** Keep documentation on main. The current filter skips docs-only paths on rebirth. Mixed changes or a manual dispatch can still deploy. Reconcile an existing release by its actual SHA even if main has moved.
