@@ -109,13 +109,17 @@ At 22:37:02 I started t0, t1 and t2, three times each and interleaved. I held ba
 | 22:41:17 | `crosvm_debian` (cid 2048) receives SIGKILL; the Debian guest is down |
 | 22:42:23, 22:42:55, 22:44:58 | POCO restarts Terminal on its managed display. VMs 2049, 2050 and 2051 each receive SIGKILL about 30 s after start, and Terminal shows `ErrorActivity` |
 | 22:49:59 | VM 2052 starts. At 22:53:36 it is still running (crosvm RSS 0.77 GB), but the guest does not answer ARP on `avf_tap_fixed` and the SSH probe returns `ETIMEDOUT` |
+| about 22:55 | The owner closes most running apps. Terminal shows "Trang web hiện không khả dụng" (its console cannot reach the guest) |
+| 22:55:50, 22:55:54 | The old Terminal process starts VM 2053 and a new Terminal process starts VM 2054. The old process then disappears, so by 22:56:29 only one `crosvm_debian` (2054) remains. The two VMs overlapped for at most 4 s |
+| 22:57:20 | The guest is back: probe exit 0 (`droid`, aarch64, boot `bd576e26…`, ssh active); ext4 mounted cleanly with no errors; no failed units; `ssh`, `ttyd` and the Actions runner are active; wireless ADB is connected; research files are intact |
 
 - **Load at the time.** The owner was using a heavy foreground app. On top of it ran the guest VM, AICore Nano inference, research virtual displays and Settings. My research load added to the memory pressure; the logs do not single out one cause.
-- **What I did.** Every research process was already dead. I force-stopped `local.poco.research` and started nothing on the phone after 22:44. I made no change to POCO, Android settings, Terminal or the VM; recovery was left to POCO's existing VM start path.
+- **What I did.** Every research process was already dead. I force-stopped `local.poco.research` and started nothing on the phone after 22:44. I made no change to POCO, Android settings, Terminal or the VM. Recovery came from POCO's existing VM start path once memory was freed.
 - **What it means for the research.**
   - Under heavy owner use, Nano plus virtual displays can push lmkd far enough to kill POCO itself and, through its displays, the guest.
   - The earlier minimum of 0.89 GB available RAM was close to that point.
   - Repeats should run only while the phone is otherwise idle, through `batch_n3.sh`. It runs one agent at a time, logs PIDs and available RAM, and skips runs that already have `summary.json`.
+  - The repeats resumed at 22:58:00 under `setsid` (own process group), with 4.7 GB available. The killed t1 run was renamed `killed-2240-…` and is excluded from the statistics.
 
 **Prepared but not run: tool variant v20b.**
 - `tools_lib_b.cjs` lets `tap` also take an element's visible text: exact match first, otherwise a unique substring match, with the candidates listed when the text is ambiguous. `specs_b.cjs` is `specs.cjs` pointing at it.
