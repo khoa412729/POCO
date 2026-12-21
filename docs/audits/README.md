@@ -41,3 +41,5 @@ The first two records are reconstructed from the actual Audit I/II conversation 
 Research-only checkpoint; continued experiments do not imply adopting any backend for production.
 
 - [LiteRT-LM v17: no-network-entitlement and NPU-request probe](2026-12-19-POCO-LiteRT-LM-v17-Research.md) — empirical native CPU/GPU; NPU LLM not established.
+
+- [Local agent long-horizon v18/v19 (2026-12-21)](2026-12-21-POCO-Local-Agent-Long-Horizon-Research.md) — real goal recovery PASS once, replication FAIL; all evidence archived.

@@ -99,3 +99,8 @@ Empirically proven local sensing (synthetic image, actual device state), text/se
 
 ### v17 evidence update (08:05–08:10)
 - [No-network-entitlement CPU/GPU and NPU-request investigation](2026-12-19-POCO-LiteRT-LM-v17-Research.md): CPU/GPU completed 6/6 generations without APK INTERNET entitlement. NPU-request path generated 2 answers but XNNPACK and a missing TF_LITE_AUX were logged; no NPU LLM acceleration confirmed. Native receipt collection through Embedded Shell Binder independently works while guest transport errors. Global offline, sustained and long-horizon tests remain open.
+
+
+### 2026-12-21 long-horizon v18/v19 update
+- [Actual local Agent task, recovery and replication](2026-12-21-POCO-Local-Agent-Long-Horizon-Research.md): five real runs, v18 0/3, v19 1/2. First v19 23 receipts in 77.8s, automatically repaired wrong stream, wrong real Calculator expression and file report after goal feedback; repeat failed after 36 receipts. No claim of general autonomy. Nano4 app INTERNET permission denied, system service still online. Runtime knowledge, native registry, actual GUI, file verification integrated in one experimental loop. Source and full raw evidence archive retained.
+- MT6899 explicit in upstream LiteRT MediaTek compiler plugin and installed compiler binary; small graph JIT previously executed; LLM NPU not yet verified.
