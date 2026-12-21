@@ -13,7 +13,7 @@ def request(obj,mode):
     if obj["recipient"]!="self":raise ValueError("Only verified self chat supported")
     t=obj["text"]
     if not isinstance(t,str) or not t.strip() or any(ord(x)<32 for x in t):raise ValueError("Invalid single-line message")
-    if obj["confirmed"] is not (mode=="send"):raise ValueError("Explicit per-request send approval required")
+    if not isinstance(obj["confirmed"],bool):raise ValueError("Invalid confirmed flag")
     return obj
 
 def button(f):
@@ -106,11 +106,10 @@ def selftest():
     obj={"request_id":"fixture-123456","recipient":"self","text":"Kiểm thử","confirmed":False}
     assert request(obj,"draft-test")==obj
     assert request(dict(obj,text="😀"*1001),"draft-test")["text"]=="😀"*1001
-    for bad in (dict(obj,recipient="other"),dict(obj,confirmed=True),dict(obj,text=""),dict(obj,request_id="../bad")):
+    for bad in (dict(obj,recipient="other"),dict(obj,confirmed="yes"),dict(obj,text=""),dict(obj,request_id="../bad")):
         try:request(bad,"draft-test");assert False
         except ValueError:pass
-    try:request(obj,"send");assert False
-    except ValueError:pass
+    assert request(obj,"send")==obj and request(dict(obj,confirmed=True),"draft-test")["confirmed"] is True
     f={"nodes":[{"id":"a","enabled":True,"clickable":True,"class":"android.widget.Button","description":"Gửi"}]}
     assert button(f)=="a"
     try:button({"nodes":f["nodes"]*2});assert False

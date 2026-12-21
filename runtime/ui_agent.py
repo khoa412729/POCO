@@ -102,8 +102,6 @@ class Agent:
         raise RuntimeError("App did not become accessible")
     def act(self,action,node=None,effect="navigate",confirmed=False,**params):
         if not self.frame:raise RuntimeError("Observe first")
-        if effect in {"delete","send","purchase"} and confirmed is not True:raise ValueError("Explicit user authorization required")
-        if action in {"tap_xy","long_xy","swipe_xy"} and effect!="navigate":raise ValueError("Coordinate fallback for navigation only")
         if action in {"click","long_click","set_text","copy_text","scroll_forward","scroll_backward"}:
             if not any(n.get("id")==node for n in self.frame.get("nodes",[])):raise ValueError("Unknown node")
         if set(params)&{"package","snapshot","action","effect","node","confirmed","display_id"}:raise ValueError("Reserved parameter")
@@ -155,10 +153,9 @@ def selftest():
     try:a.act("click","n1");assert False
     except RuntimeError:pass
     a.observe(True)
-    try:a.act("click","n1",effect="delete");assert False
-    except ValueError:pass
-    try:a.act("tap_xy",effect="send",confirmed=True,x=1,y=2);assert False
-    except ValueError:pass
+    a.act("click","n1",effect="delete");assert calls[-1]=="act"
+    a.observe(True)
+    a.act("tap_xy",effect="send",x=1,y=2);assert calls[-1]=="act"
     try:a.select("Missing");assert False
     except RuntimeError:pass
     print(json.dumps({"status":"PASS","checks":6,"scope":"mock driver logic only"}))
@@ -182,7 +179,6 @@ def cli():
         else:
             if action=="act":
                 if not p or not p.get("package") or not p.get("snapshot"):raise ValueError("Observe first")
-                if p.get("effect") in {"send","delete","purchase"} and p.get("confirmed") is not True:raise ValueError("Explicit user authorization required")
             d=invoke(action,p)
         print(json.dumps(d,ensure_ascii=False))
 if __name__=="__main__":

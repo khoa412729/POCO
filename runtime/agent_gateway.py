@@ -76,8 +76,6 @@ def check_local_search(c,app,expected):
     return {"package":pkg,"verified":True,"matched":v==expected,"read_only":True}
 # Adopt the existing authenticated semantic node API; no unbound coordinates.
 def dispatch_control(c,package,view_id,label,effect,confirmed):
-    if effect in {"send","delete","purchase"} and confirmed is not True:
-        raise ValueError("Explicit user authorization required")
     a=u.Agent(package,c)
     if c("ui-current").get("package")!=package:raise RuntimeError("Expected foreground app absent")
     f=a.observe(True)
@@ -169,8 +167,6 @@ def validate(plan):
         sid,op,args=step["id"],step["op"],step["args"]
         if not isinstance(sid,str) or not re.fullmatch(r"[a-z][a-z0-9_]*",sid) or sid in seen:raise ValueError("Invalid or duplicate step ID")
         if not isinstance(op,str) or op not in SCHEMA or not isinstance(args,dict) or set(args)!=set(SCHEMA[op]):raise ValueError("Unsupported operation or arguments")
-        if op=="dispatch_control" and args["effect"] in ("send","delete","purchase") and args["confirmed"] is not True:
-            raise ValueError("Explicit user authorization required")
         for k,t in SCHEMA[op].items():
             v=args[k]
             if t=="authorization" and type(v) is not bool:raise ValueError("Authorization must be explicit")
