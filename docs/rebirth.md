@@ -2,7 +2,7 @@
 
 ## Current handoff
 
-POCO runs 5.2.11-poco/130 from [08d3a24](https://github.com/khoa412729/POCO/commit/08d3a24c44b3), installed by [50709402765](https://github.com/khoa412729/POCO/actions/runs/50709402765) on 21 December 2026. Status, checklist and next step are in the Master Plan's [Current state](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md#current-state); release, guest and companion detail is in the [handoff archive](archive/rebirth-handoffs.md). At each handoff replace this section, keep only the installed release and open items, and move the old detail to the archive. Write times in Vietnam time (ICT, UTC+7).
+The phone runs AI Connector 5.2.11-poco/130 from [a7b5e7c](https://github.com/khoa412729/POCO/commit/a7b5e7c1415c), installed by [50715430154](https://github.com/khoa412729/POCO/actions/runs/50715430154) at 09:46:27 on 21 December 2026. AI Connector is the app's displayed name since that release; POCO names the phone, the repository and the system. Status, checklist and next step are in the Master Plan's [Current state](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md#current-state); release, guest and companion detail is in the [handoff archive](archive/rebirth-handoffs.md). At each handoff replace this section, keep only the installed release and open items, and move the old detail to the archive. Write times in Vietnam time (ICT, UTC+7).
 
 **Open**
 

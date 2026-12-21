@@ -2,6 +2,15 @@
 
 Handoffs moved verbatim from [rebirth.md](../rebirth.md) on 21 December 2026, newest first. Relative links were adjusted for this folder, and each section keeps the time zone it was written in. "The current handoff" means the Current handoff in rebirth.md, which also keeps the 21 December open items. This is evidence, not current instructions: start from the Master Plan's [Current state](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md#current-state).
 
+## Handoff — 21 December 2026, AI Connector label
+
+The phone runs AI Connector 5.2.11-poco/130 from [a7b5e7c](https://github.com/khoa412729/POCO/commit/a7b5e7c1415c) ([PR #21](https://github.com/khoa412729/POCO/pull/21)), installed by [50715430154](https://github.com/khoa412729/POCO/actions/runs/50715430154) at 09:46:27. Times in this section are ICT (UTC+7).
+
+- **Release:** the build took 6 min 48 s and reported `OK (114 tests)`. `POCO_INSTALL=replaced`, installed SHA-256 `a3c323e9…7069a4c` equals the signed artifact, `POCO_TERMINAL_HANDOFF=returned`, `POCO_PRIMARY_SAMPLE=unchanged`. Version name and code stayed 5.2.11-poco/130.
+- **Label:** `aapt2 dump badging` of the signed artifact reads `application-label:'AI Connector'`, and the foreground notification reads "AI Connector · Ready". The Accessibility and notification-access grants were kept.
+- **After the install:** `computing status` read RDC `connected`, `vm_running` and launch `ready`. Debian kept boot `e62eda00`. The PeerBridge relay restarted at 09:46:18 with `relay.cjs` `2dda9019…`, and port 48765 answered.
+- **Companion:** no `runtime/` file changed since 08d3a24, so the companion needed no sync.
+
 ## Handoff — 21 December 2026
 
 POCO runs 5.2.11-poco/130 from [08d3a24](https://github.com/khoa412729/POCO/commit/08d3a24c44b3), installed by [50709402765](https://github.com/khoa412729/POCO/actions/runs/50709402765) at 08:54:38. Times in this section are ICT (UTC+7).
