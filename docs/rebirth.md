@@ -1,6 +1,33 @@
 # Rebirth engineering record
 
-## Current handoff — 20 December 2026
+## Current handoff — 21 December 2026
+
+POCO runs 5.2.11-poco/130 from [08d3a24](https://github.com/khoa412729/POCO/commit/08d3a24c44b3), installed by [50709402765](https://github.com/khoa412729/POCO/actions/runs/50709402765) at 08:54:38. Times in this section are ICT (UTC+7).
+
+| Source | Actions | Evidence |
+| --- | --- | --- |
+| 08d3a24 | [50709402765](https://github.com/khoa412729/POCO/actions/runs/50709402765) | Replaced, SHA-256 `40cf159d…9b5b0ec7`, 114 tests, `POCO_TERMINAL_HANDOFF=returned`, `POCO_PRIMARY_SAMPLE=unchanged`. Receipt, signed artifact and installed APK agree. Debian kept boot `d0b4d98f` through the install |
+
+- **08d3a24** ([PR #16](https://github.com/khoa412729/POCO/pull/16)):
+  - Keeps Debian running when ttyd's WebSocket drops. This caused the stops at 22:50:38, 22:58:39 and 23:00:16 on 20 December; see [Terminal's connection to ttyd](../embedded/README.md#guest-system-settings).
+  - Counts a VM only for a crosvm `run` process. Android 16 names the VM `crosvm_debian`, and the `crosvm` that POCO matched was a virtiofs helper. An orphaned helper had held POCO at `vm_stopping` after the 23:00:16 stop.
+- **Guest checks:**
+  - The guest system from PR #16 was installed at 08:41 from its branch head fbf7cac.
+  - Clock and journal: the guest shut down at 23:50 on 20 December and started the next morning at the last synchronized minute, 23:50. The previous boot's journal was kept, and NTP synchronized.
+  - ADB after a guest restart: guest poweroff at 08:41:33, POCO reopened Terminal at 08:41:42, and `poco-adb-connect` connected the paired device.
+  - `systemctl restart ttyd` at 08:42:31: Terminal reconnected in about 0.15 s, on the same boot, and Android logged no Terminal finish.
+  - After the install, POCO's `computing status` read `vm_running`, RDC `connected`, the relay `running` and the ADB endpoint synchronized.
+- **Companion:** synced at 08:58:55 after comparing blobs. It took `surface_display.py` from [PR #14](https://github.com/khoa412729/POCO/pull/14) and two tests added on 19 December. All 70 tracked runtime files now match 08d3a24. `test_guest_restore` and `test_vm_startup_sync` read the Kotlin sources, so they pass only in a checkout.
+
+**Open**
+1. Find what drops ttyd's WebSocket. During the 20 December stops the phone's load average was about 20 with 4.2 GB of swap in use; it read 21 on 21 December.
+2. On 20 December the VM was killed about 100 ms after Terminal's `onDestroy`, without the 3 s graceful shutdown.
+3. Show PeerBridge recovering after a phone restart: on Zenny run `node peer.cjs where`, then a small `put` and `get`. The phone has not restarted since 20 December. This needs the owner, and Zenny was offline on 21 December.
+4. The guest lost its network after the 20 December app update. This did not recur with 08d3a24. The cause is unknown.
+5. Input from the IME on the secondary display.
+6. The Terminal 30 s timeout is still covered only by offline chain tests.
+
+## Historical handoff — 20 December 2026
 
 POCO runs 5.2.11-poco/130 from [f3e6155](https://github.com/khoa412729/POCO/commit/f3e615591b81), installed by [50629024024](https://github.com/khoa412729/POCO/actions/runs/50629024024). Every installed release below passed the Android suite on the phone runner. Its receipt, signed artifact and installed APK agree on the digest.
 
@@ -26,7 +53,7 @@ POCO runs 5.2.11-poco/130 from [f3e6155](https://github.com/khoa412729/POCO/comm
   - With the owner's consent Codex restarted Debian only. Terminal again stopped the VM without the shutdown channel (`mShutdownRunnable is not ready`), and e2fsck repaired the file system.
   - The following start opened the shutdown and forwarding queues and has stayed ready. Codex also restored ADB, and device connectivity tests passed.
 
-**Open**
+**Open at that time** (see the current handoff for what remains)
 1. Find why the guest lost its network after the app update, and why the shutdown channel was missing although it had opened before.
 2. Show PeerBridge recovering after a phone restart: on Zenny run `node peer.cjs where`, then a small `put` and `get`. The phone restart needs the owner.
 3. After the next guest start, confirm the clock starts near real time and the previous boot's journal is kept.
