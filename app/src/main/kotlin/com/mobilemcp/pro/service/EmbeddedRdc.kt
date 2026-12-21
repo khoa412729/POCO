@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import com.google.gson.JsonObject
+import com.mobilemcp.pro.R
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -111,11 +112,11 @@ internal object EmbeddedRdc {
         pairing = url
         phase = "authorization"
         val mgr = c.getSystemService(NotificationManager::class.java)
-        mgr.createNotificationChannel(NotificationChannel(CHANNEL,"POCO RDC",NotificationManager.IMPORTANCE_HIGH))
+        mgr.createNotificationChannel(NotificationChannel(CHANNEL,"Remote Desktop Commander",NotificationManager.IMPORTANCE_HIGH))
         val pending = PendingIntent.getActivity(c,NOTIFICATION,Intent(Intent.ACTION_VIEW,url),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val message = Notification.Builder(c,CHANNEL).setSmallIcon(android.R.drawable.ic_menu_share)
-            .setContentTitle("POCO · Desktop Commander").setContentText("Chạm để liên kết thiết bị POCO với tài khoản của bạn.")
+            .setContentTitle(c.getString(R.string.app_name)+" · Desktop Commander").setContentText("Chạm để liên kết thiết bị POCO với tài khoản của bạn.")
             .setContentIntent(pending).setAutoCancel(true).build()
         runCatching { mgr.notify(NOTIFICATION,message) }
     }

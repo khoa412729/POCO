@@ -147,7 +147,7 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
         RandomAccessFile(f,"r").use{r->r.seek(off);val b=ByteArray(minOf(len,f.length()-off).toInt());r.readFully(b)
             return objectOf("offset" to off,"length" to b.size,"next" to off+b.size,"eof" to (off+b.size==f.length()),"data_b64" to Base64.encodeToString(b,Base64.NO_WRAP))}
     }
-    private fun tree():Uri=treeUri(context)?:throw SecurityException("Select a folder in POCO first")
+    private fun tree():Uri=treeUri(context)?:throw SecurityException("Select a folder in AI Connector first")
     private data class Doc(val id:String,val name:String,val mime:String,val size:Long)
     private fun children(u:Uri):List<Doc>{
         val cr=context.contentResolver;val id=DocumentsContract.getTreeDocumentId(u)

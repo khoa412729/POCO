@@ -142,14 +142,14 @@ internal object VmStartup {
         "terminal_shown" -> "Đã đưa Terminal đang chạy lên màn hình chính."
         "terminal_started" -> "Debian đã tắt. Đã mở Terminal để khởi động lại."
         "terminal_not_foreground" -> "Đã yêu cầu đưa Terminal lên nhưng chưa thấy nó ở màn hình chính."
-        "terminal_task_unclear" -> "Không xác định được cửa sổ Terminal đang giữ phiên Debian. POCO giữ nguyên phiên và không đưa cửa sổ nào lên."
-        "terminal_on_background_display" -> "Debian đang chạy trên màn hình nền của POCO. Màn hình này có mật độ điểm ảnh khác màn hình chính. " +
-            "Chuyển sang sẽ khiến Android tạo lại cửa sổ Terminal và Terminal tắt Debian, nên POCO giữ nguyên phiên. " +
-            "Hãy dùng Debian qua POCO hoặc SSH, hoặc tắt Debian rồi mở lại Terminal."
+        "terminal_task_unclear" -> "Không xác định được cửa sổ Terminal đang giữ phiên Debian. AI Connector giữ nguyên phiên và không đưa cửa sổ nào lên."
+        "terminal_on_background_display" -> "Debian đang chạy trên màn hình nền của AI Connector. Màn hình này có mật độ điểm ảnh khác màn hình chính. " +
+            "Chuyển sang sẽ khiến Android tạo lại cửa sổ Terminal và Terminal tắt Debian, nên AI Connector giữ nguyên phiên. " +
+            "Hãy dùng Debian qua AI Connector hoặc SSH, hoặc tắt Debian rồi mở lại Terminal."
         "vm_starting" -> "Debian đang khởi động. Hãy thử lại sau ít giây."
         "vm_stopping" -> "Debian đang tắt. Hãy thử lại khi đã tắt hẳn."
         "vm_running" -> "Debian đang chạy nhưng không có cửa sổ Terminal để hiện."
-        "vm_state_unknown" -> "Không đọc được trạng thái Debian từ Android (cần Embedded Shell). POCO không mở Terminal để tránh khởi động trùng."
+        "vm_state_unknown" -> "Không đọc được trạng thái Debian từ Android (cần Embedded Shell). AI Connector không mở Terminal để tránh khởi động trùng."
         else -> "Không thực hiện được: $result"
     }
 
