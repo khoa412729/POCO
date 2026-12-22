@@ -27,6 +27,8 @@ The first two records are reconstructed from the actual Audit I/II conversation 
 
 ## POCO Local Intelligence research (living evidence index)
 
+- **Start here: [summary for the next agent (17–22 December 2026)](2026-12-22-POCO-Local-Intelligence-Summary.md)** — goal, results, lessons, traps, open questions and where everything is.
+
 - [Local Intelligence evidence map — 19 Dec 2026](2026-12-19-POCO-Local-Intelligence-Evidence-Map.md): hardware capability map, on-device services, model/backend compatibility, empirical benchmark, resource observations, integration alternatives, blockers and autonomy evidence.
 - [Native accelerator execution](2026-12-19-POCO-Native-Acceleration-Research.md)
 - [AICore empirical followup](2026-12-17-POCO-AICore-Empirical-Followup.md)
