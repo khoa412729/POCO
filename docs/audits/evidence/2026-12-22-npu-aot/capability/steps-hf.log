@@ -1,0 +1,73 @@
+NUM BAD want 7 Bluetooth got '#1' 1 s
+SHORT ok  want 7 Bluetooth got ' mật  \nTắt Bluetooth bằng cách nhấn vào mục "Bluetooth" trên màn hình.' 3 s
+VI BAD want 7 Bluetooth got '1' 1 s
+NUM BAD want 6 Giới thiệu điện thoại got '12' 1 s
+SHORT BAD want 6 Giới thiệu điện thoại got 'screen leads to this goal and why: #1 Màn hình [clickable]  \nAnswer: 1' 3 s
+VI BAD want 6 Giới thiệu điện thoại got '1' 0 s
+NUM BAD want 8 Hình nền got '#1' 1 s
+SHORT BAD want 8 Hình nền got ' hình chính  \n- Why: Màn hình chính là nơi để đổi ảnh nền.  \nAnswer: 6' 3 s
+VI BAD want 8 Hình nền got '1' 0 s
+NUM BAD want 5 Bộ nhớ got '11' 1 s
+SHORT BAD want 5 Bộ nhớ got 'Reason: Màn hình chính cho phép xem dung lượng còn trống.  \n\nAnswer: 1' 3 s
+VI BAD want 5 Bộ nhớ got '1' 0 s
+NUM BAD want 13 Âm thanh & rung got '10' 1 s
+SHORT BAD want 13 Âm thanh & rung got '#12 Ngôn ngữ & bàn phím** leads to this goal and why.  \n**Answer:** 12' 3 s
+VI BAD want 13 Âm thanh & rung got '1' 0 s
+NUM BAD want 8 Wi-Fi got '16' 1 s
+SHORT ok  want 8 Wi-Fi got '- **#8 Wi-Fi** leads to this goal and why.  \n**Answer:** 8' 2 s
+VI BAD want 8 Wi-Fi got '1' 0 s
+NUM BAD want 2 Ứng dụng got '13' 1 s
+SHORT ok  want 2 Ứng dụng got ' 2 Ứng dụng  \n- Why: To find an application to install.  \n\nAnswer: 2 1' 2 s
+VI BAD want 2 Ứng dụng got '1' 1 s
+NUM BAD want 14 Ngôn ngữ & bàn phím got '15' 1 s
+SHORT BAD want 14 Ngôn ngữ & bàn phím got 'creen leads to this goal and why: #15 Mật khẩu & bảo mật.  \nAnswer: 15' 3 s
+VI BAD want 14 Ngôn ngữ & bàn phím got '1' 1 s
+NUM BAD want 3 Bluetooth got '#1' 1 s
+SHORT ok  want 3 Bluetooth got '- **#3 Bluetooth**  \n- Tắt Bluetooth để kết nối với thiết bị khác.' 2 s
+VI BAD want 3 Bluetooth got '1' 1 s
+NUM BAD want 2 Giới thiệu điện thoại got '15' 1 s
+SHORT BAD want 2 Giới thiệu điện thoại got 'tem on the screen leads to this goal and why?  \n#3 Vị trí  \n\nAnswer: 3' 3 s
+VI BAD want 2 Giới thiệu điện thoại got '1' 1 s
+NUM BAD want 11 Hình nền got '#1' 1 s
+SHORT ok  want 11 Hình nền got '- **#11 Hình nền** leads to this goal and why.  \n**Answer:** 11' 2 s
+VI BAD want 11 Hình nền got '1' 0 s
+NUM BAD want 9 Bộ nhớ got '17' 1 s
+SHORT ok  want 9 Bộ nhớ got 'creen leads to this goal and why?  \n#9 Bộ nhớ [clickable]  \n\nAnswer: 9' 3 s
+VI BAD want 9 Bộ nhớ got '1' 0 s
+NUM BAD want 16 Âm thanh & rung got '#1' 1 s
+SHORT BAD want 16 Âm thanh & rung got ' **#9 Mật khẩu & bảo mật** leads to this goal and why.  \n**Answer:** 9' 2 s
+VI BAD want 16 Âm thanh & rung got '1' 0 s
+NUM BAD want 8 Wi-Fi got '12' 1 s
+SHORT ok  want 8 Wi-Fi got 'm allows the phone to connect to a new Wi-Fi network.  \n\n**Answer:** 8' 3 s
+VI BAD want 8 Wi-Fi got '1' 0 s
+NUM BAD want 3 Ứng dụng got '13' 1 s
+SHORT ok  want 3 Ứng dụng got ' Item #3: Ứng dụng  \n  This item leads to the goal of gỡ một ứng dụng.' 2 s
+VI BAD want 3 Ứng dụng got '1' 0 s
+NUM BAD want 6 Ngôn ngữ & bàn phím got '14' 1 s
+SHORT BAD want 6 Ngôn ngữ & bàn phím got 'creen leads to this goal and why: #14 Mật khẩu & bảo mật.  \nAnswer: 14' 3 s
+VI BAD want 6 Ngôn ngữ & bàn phím got '1' 0 s
+NUM BAD want 6 Bluetooth got '#1' 1 s
+SHORT ok  want 6 Bluetooth got 'oth** leads to the goal of **tắt Bluetooth** and why.  \n**Answer:** #6' 2 s
+VI BAD want 6 Bluetooth got '1' 0 s
+NUM BAD want 8 Giới thiệu điện thoại got '13' 1 s
+SHORT BAD want 8 Giới thiệu điện thoại got 'nhật hệ thống: Cập nhật hệ thống để xem phiên bản Android.  \nAnswer: 2' 3 s
+VI BAD want 8 Giới thiệu điện thoại got '1' 0 s
+NUM BAD want 4 Hình nền got '12' 1 s
+SHORT ok  want 4 Hình nền got 'is item allows you to change the background of the phone.  \n\nAnswer: 4' 2 s
+VI BAD want 4 Hình nền got '1' 0 s
+NUM BAD want 5 Bộ nhớ got '11' 1 s
+SHORT ok  want 5 Bộ nhớ got 'e screen leads to this goal and why: #5 Bộ nhớ [clickable]  \nAnswer: 1' 2 s
+VI BAD want 5 Bộ nhớ got '1' 0 s
+NUM BAD want 15 Âm thanh & rung got '17' 1 s
+SHORT ok  want 15 Âm thanh & rung got " rung  \n- Why: To reduce the sound of the phone's alarm.  \n\nAnswer: 15" 3 s
+VI BAD want 15 Âm thanh & rung got '1' 0 s
+NUM BAD want 8 Wi-Fi got '11' 1 s
+SHORT ok  want 8 Wi-Fi got ' Wi-Fi [clickable]**  \n- **why**: To connect to the new Wi-Fi network.' 5 s
+VI BAD want 8 Wi-Fi got '1' 1 s
+NUM BAD want 14 Ứng dụng got '11' 1 s
+SHORT ok  want 14 Ứng dụng got 'ứng dụng, bạn cần tìm vào mục 14.  \n- ANSWER: 14  \n- Number of line: 1' 4 s
+VI BAD want 14 Ứng dụng got '1' 0 s
+NUM ok  want 10 Ngôn ngữ & bàn phím got '#10' 1 s
+SHORT ok  want 10 Ngôn ngữ & bàn phím got 'reen leads to this goal and why: #10 Ngôn ngữ & bàn phím.  \nAnswer: 10' 3 s
+VI BAD want 10 Ngôn ngữ & bàn phím got '1' 0 s
+SUM hf {'NUM': [1, 24], 'SHORT': [15, 24], 'VI': [0, 24]}

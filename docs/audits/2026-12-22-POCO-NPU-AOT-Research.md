@@ -162,14 +162,27 @@ Before building a larger model for the NPU, the original weights were tested on 
 |---|---|---|---|
 | Ten short questions | 6/10 | 8/10 | 9/10 |
 | Find the line number of one item in a list of 20, 45, 72 or 150 lines | 3/12 | 8/12 | **12/12** |
-| Next tap on an 18-line Vietnamese settings screen, answer with the line number | 0/8 | 2/8 | 4/8 |
-| The same eight screens, answer with the item's text | 1/8 | 4/8 | 3/8 |
 
-- **The 0.6B model cannot choose the next step.** Its wrong lookups on the NPU come from the model: the original weights also get 0 of 9 on lists of 45 lines and more.
-- Qwen3.5-2B finds every item, also in the 150-line list, so reading a long screen is no longer the limit. Choosing the right item for a goal is.
-- Answering with the item's text is not reliably better than answering with a number.
-- 18 of the 24 layers of Qwen3.5-2B use linear attention, which works through the prompt step by step. Whether the NPU compiler takes these layers is open.
-- Its own thinking mode is too slow for single taps: 400 tokens were not enough to finish the one screen tried, and at about 30 tokens/s on the phone that is over 13 s.
+**Choosing the next tap** depends strongly on how the question is asked. The first version marked every line `[clickable]` and asked in English. Later versions list plain lines.
+
+| Test (right / asked) | Qwen3-0.6B | Qwen3-1.7B | Qwen3.5-2B |
+|---|---|---|---|
+| First 8 goals, 3 shuffles, `[clickable]` lines, English | 1/24 | 5/24 | 9/24 |
+| The same, plain lines, Vietnamese | 0/24 | **18/24** | 10/24 |
+| 16 new goals, 2 shuffles, plain lines, English | 5/32 | **22/32** | not run |
+| The same, Vietnamese | 0/32 | **22/32** | not run |
+| The same, Vietnamese, one sentence before the answer | 12/32 | 5/32 | not run |
+
+- **Qwen3-1.7B is the best candidate for the NPU.** It picks the right line in 22 of 32 new cases in one short answer, and it has the same architecture as the 0.6B model, whose operators the NPU takes completely.
+- The 0.6B model fails when it answers at once. Writing one sentence first lifts it to 12/32, still too low.
+- Qwen3.5-2B reads long lists best (12/12), and picks steps worse than the 1.7B model once the lines are plain. 18 of its 24 layers use linear attention, which the exporter unrolls into a 128-step loop, so it is also the riskier build.
+- Scoring: an answer counts only if its final number is the right line. An earlier scorer also accepted answers that merely repeated the item's name, which made the 0.6B model look far better in one test (15/24 instead of 1/24 on the text that was logged). Those numbers are not used here.
+- Its own thinking mode is too slow for single taps: Qwen3.5-2B did not finish one screen in 400 tokens, over 13 s at the 30 tokens/s seen on the phone.
+- These screens are made up and have 18 lines. Real screens and whole tasks are not tested.
+
+### Exporting the 1.7B model
+
+- The default exporter needs more than the container's 15 GB and was killed. The V2 converter with `delete_in_memory_params` reads the weights from disk: 511 s, 9.6 GB peak, a 2,056,917,840-byte model with a 4,096-token context. It needs a newer TensorFlow (`tf-nightly` 2.23.0.dev20261203).
 
 ## Not established
 
@@ -180,7 +193,7 @@ Before building a larger model for the NPU, the original weights were tested on 
 
 ## Next
 
-1. Build Qwen3.5-2B for the NPU with a context of 4,096 tokens. Two risks: its linear-attention layers, and memory while compiling (0.6B already needs 4.1 GB on the phone).
+1. Calibrate, quantize and compile the Qwen3-1.7B export for the NPU. The main risk is memory while compiling on the phone (0.6B already needs 4.1 GB).
 2. Load the compiled model from the research APK instead of the shell.
 3. Measure power on battery against Gemini Nano and the CPU.
 
