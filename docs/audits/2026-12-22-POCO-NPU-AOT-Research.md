@@ -1,6 +1,8 @@
 # POCO Local Intelligence — compiling an LLM for the MT6899 NPU (research branch A)
 
-Research only, 22 Dec 2026. All export, quantization, compilation and quality checks ran in a Linux x86-64 container. Nothing in this file has run on the phone yet.
+Research only, 22 Dec 2026. Export, quantization and calibration ran in a Linux x86-64 container. The final model is rebuilt, compiled and run on the phone.
+
+**Result: an LLM runs fully on the phone's NPU.** Every prefill and decode operator of an own Qwen3-0.6B build runs there. Compared with the public 4-bit model on the CPU it reads a 678-token prompt about 4 times faster, writes at about half the speed, and uses about 1/50 of the CPU time. Details are in "On the phone's NPU".
 
 ## Question
 
@@ -83,14 +85,76 @@ Compiling needs 3.6 GB of peak memory on x86. Two compilations of the same input
 
 LiteRT applies the plugin only if its environment names a compiler plugin directory (`compiled_model.cc`, v2.5.0). The log shows no plugin being loaded in this run, although the library was in the dispatch directory. The model therefore has to be compiled first. `npu_jit.c` does that on the phone with LiteRT 2.5.0 and writes a bundle with the compiled model.
 
+## On the phone's NPU (08:19–08:58 ICT 22 Dec)
+
+`npu_run` and `npu_jit` ran in the Android shell. No APK was installed. The research queue was paused between runs or already finished, so no agent run overlapped with these measurements. The phone was charging, with thermal status 0.
+
+### What it took
+
+1. **The newer adapter.** The phone's default `libneuronusdk_adapter.mtk.so` reports version 8.2.26. It rejected 110 prefill operators and split the model into 111 and 114 partitions, so I stopped it. `libneuronusdk_adapter.9.mtk.so` (9.2.1) takes them all. `npu_jit` finds it through a symbolic link under the default name in a private directory that comes first in `LD_LIBRARY_PATH`. No system file was changed.
+2. **The output layer inside the NPU.** With one operator left out (the 151,936-wide output layer, INT16/INT8), decode ran at 1.2 tokens/s with one CPU thread busy. Keeping that layer in float made the compiler reject the whole decode part ("Bias should be floating point type"). Splitting it into four layers plus a concatenation (`split_head.py`) works: 1,616 of 1,616 prefill and 1,578 of 1,578 decode operators, one partition each, in the container and on the phone.
+3. **Calibration with long prompts** (below).
+
+| Build | Decode operators on the NPU | First token | Decode |
+|---|---|---:|---:|
+| Output layer on the CPU (`run_n3`) | 1,573 of 1,574 | 1.05 s | 1.2 tokens/s |
+| Output layer split in four (`run_n5`) | 1,578 of 1,578 | 0.16 s | 30 tokens/s |
+
+Medians over the same 13 short prompts (20–41 tokens). Compiling on the phone takes 106 s, 150 CPU-seconds and 4.1 GB of peak memory. It is needed once per model and phone software version. The compiled bundle is 1.20 GB.
+
+### NPU, CPU and GPU
+
+CPU and GPU ran the public generic `Qwen3-0.6B` (`dynamic_wi4b32_afp32`, INT4 weights, 343 MB) with the same runtime, LiteRT-LM 0.21.0. The weights therefore differ: the table compares the routes that are available on this phone, not the same file on three processors. Medians of 4 rounds.
+
+| | NPU | CPU | GPU |
+|---|---:|---:|---:|
+| First token, 206-token prompt | 0.32 s | 1.06 s | 0.59 s |
+| First token, 433-token prompt | 0.61 s | 2.40 s | 1.18 s |
+| First token, 678-token prompt | 0.95 s | 4.10 s | 1.63 s |
+| Prefill, 678-token prompt | 744 tokens/s | 166 tokens/s | 424 tokens/s |
+| Decode, 64 tokens | 30 tokens/s | 60 tokens/s | 36 tokens/s |
+| CPU time per round (4 prompts) | 1.0 s | 51 s | 1.6 s |
+| Peak resident memory | 1.82 GB | 0.81 GB | 0.85 GB |
+
+- CPU time per round is the difference between a 4-round and a 1-round process, divided by 3, so loading is excluded.
+- An agent reads long screens and writes short tool calls. In the v20 runs the largest prompts were 2–16 thousand tokens. That is the NPU's strong side. This build has a context of 1,024 tokens, so agent-sized prompts are not tested.
+- Resident memory does not include memory held by the NPU or GPU drivers. Power was not measured because the phone was charging.
+
+### Prompts over 128 tokens failed at first, because of the calibration
+
+These speeds were measured with the first calibration, and its answers to the three long prompts were wrong: chat text in two cases and only blank lines in the third. The CPU gave 13, 32 and 58 where 13, 31 and 57 were expected, and the GPU 13, 32 and 68.
+
+- **Not the NPU.** On the container's CPU the integer model answered a similar prompt with 8 lines (5, correct) and failed on the 206-token one (chat text instead of 13). Its float version gave a number each time: 5, 3 and 31 where 5, 13 and 31 were expected (`long-*.log`).
+- **Cause.** All 16 calibration prompts were shorter than one prefill block of 128 tokens. The prefill graph therefore never saw a filled KV cache, and 110 tensors in the transformer and 61 in the auxiliary model were calibrated with a range of exactly zero.
+- **Fix.** Six more prompts of 178–861 tokens (`longcal.py`, 80 s in three parallel parts), merged by taking the wider range (`merge.py`). No tensor has a zero range any more.
+
+**After the fix.**
+
+| Prompt (expected) | Container CPU, integer model | Phone NPU |
+|---|---|---|
+| 8 lines (5) | started a sentence, cut at 8 tokens | not run |
+| 20 lines (13) | 13 | 5 |
+| 45 lines (31) | 31 | 32 |
+| 72 lines (57) | not run | 65 |
+
+The phone prompts end with `/no_think` and the container prompts do not, so the two columns are not the same test.
+
+- The garbage is gone: the NPU now answers every long prompt with a number, the same one in 3 of 3 rounds.
+- **The numbers are still wrong, 0 of 3.** The 4-bit model gets 1 of 3 on the CPU and on the GPU. A 0.6B model is too weak for this lookup on every processor, and three prompts cannot show whether the integer build is weaker still.
+- Speed did not change: 0.95 s for the 678-token prompt, 26–31 tokens/s decode on the long prompts.
+- The ten short questions give 6 of 10 on the NPU, before and after the fix. The original model also gets 6.
+
 ## Not established
 
-- That the compiled model loads and runs on the phone, or how fast it is there. A successful compilation does not show that.
-- That the integer version keeps the quality of the original beyond the ten questions above.
+- That the integer version keeps the quality of the original beyond the ten short questions and three long prompts above.
+- Context over 1,024 tokens, tool calling, and a model large enough to be useful for the agent.
+- Power use, and speed when the phone is hot or on battery.
+- Use from an app. All runs were in the Android shell (uid 2000). Whether an app may load the 9.2.1 adapter is not tested.
 
 ## Next
 
-1. After the v20 queue: on the phone, download the public checkpoint (1.5 GB), rebuild, compile for the NPU, and run. Compare speed, memory and answers with the CPU and GPU results of v16.
-2. If the NPU run works, repeat the pipeline with a larger model and a larger calibration set.
+1. Repeat with a larger model (about 1.7B–4B) and a context of 4,096 tokens. Memory while compiling is the first risk: 0.6B already needs 4.1 GB.
+2. Load the compiled model from the research APK instead of the shell.
+3. Measure power on battery against Gemini Nano and the CPU.
 
 Evidence: [`evidence/2026-12-22-npu-aot/`](evidence/2026-12-22-npu-aot/) (compiler logs, wrapper, operator lister). `$WORK` in the logs replaces the working directory. The "MVPU" and OpenCL errors in the logs also appear in the compilations that succeeded.

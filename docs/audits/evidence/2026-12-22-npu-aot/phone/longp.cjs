@@ -1,0 +1,4 @@
+// Agent-like long prompts: a numbered screen list and one lookup question. Three sizes, answer = one line number.
+const w=['Network','Bluetooth','Display','Sound','Storage','Privacy','Security','Accounts','Language','Keyboard','Backup','Updates','Printing','Location','Wallpaper','Fonts','Timers','Contacts','Calendar','Camera','Gallery','Music','Files','Notes','Clock','Weather','Maps','Recorder','Compass','Browser'];
+const mk=(n,k)=>{let s=[];for(let i=0;i<n;i++)s.push('#'+i+' '+(i===k?'Battery saver':w[(i*7)%30]+' '+w[(i*11+3)%30])+' [clickable]');return '8\tScreen list: '+s.join(' ')+' Question: what is the line number of Battery saver? Reply with only the number. /no_think'};
+console.log(mk(20,13));console.log(mk(45,31));console.log(mk(72,57));console.log('64\tWrite one long paragraph about how rivers form. /no_think');
