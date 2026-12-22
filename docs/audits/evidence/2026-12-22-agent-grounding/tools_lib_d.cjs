@@ -5,7 +5,7 @@
 // - launch_app and open_url say so when Android did not open the app. tools_lib_b answered started:true with the previous app's
 //   screen, because a failed `am start` comes back as "ERR Command failed" and only "Error" was looked for.
 const fs=require('fs'),path=require('path');const near=f=>[process.env.S2,process.cwd(),path.join(__dirname,'../2026-12-21-local-agent-v20')].filter(Boolean).map(d=>path.join(d,f)).find(fs.existsSync);
-const b=require(near('tools_lib_b.cjs'));const old=n=>b.screenTools.find(t=>t.name===n);const low=s=>b.strip(s).toLowerCase();
+const build=b=>{const old=n=>b.screenTools.find(t=>t.name===n);const low=s=>b.strip(s).toLowerCase();
 const names=items=>[...new Set(items.map(x=>x.label))].slice(0,45).join(', ');
 function resolve(text,items){const q=low(text),all=items.map((it,i)=>({it,i}));const best=l=>{const c=l.filter(x=>(x.it.flags||[]).includes('clickable'));return c.length?c:l};
   const exact=all.filter(x=>low(x.it.label)===q);if(exact.length)return {i:best(exact)[0].i};
@@ -21,4 +21,5 @@ const launch_app={...old('launch_app'),async impl(a,ctx){const r=await old('laun
   return {result:{started:false,error:'App '+pkg+' was not opened; the screen still shows the previous app.'+await similar(pkg,ctx)},detail:r.detail}}};
 const open_url={...old('open_url'),async impl(a,ctx){const r=await old('open_url').impl(a,ctx);if(r.error||opened(r))return r;return {result:{started:false,error:'The page was not opened; the screen still shows the previous app.'},detail:r.detail}}};
 const mine={tap,launch_app,open_url};
-module.exports={...b,resolve,screenTools:b.screenTools.map(t=>mine[t.name]||t)};
+return {...b,resolve,screenTools:b.screenTools.map(t=>mine[t.name]||t)}};
+module.exports={...build(require(near('tools_lib_b.cjs'))),build}; // build(base) puts the same tools on another base (tools_lib_e.cjs)

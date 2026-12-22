@@ -16,14 +16,17 @@ const B=P.stubs(true),hex=i=>require('crypto').createHash('sha1').update('case '
 const declared=(v,screen,folder)=>d1.tools.map(t=>({name:t.name,params:(v==='H'||v==='HO')&&t.name==='tap'?F:t.params,
   description:(v==='O'||v==='HO'||v==='GO')&&t.name==='observe'?B.find(x=>x.name==='observe').description:folder?t.description.replace(/poco-research-[0-9a-f]+/,folder):t.description,
   impl:/file|shell|capab/.test(t.name)?async()=>({result:{note:'recorded screen only'}}):async()=>({result:screen})}));
-const make=(v,i)=>{if(v==='exact')return {screen:screens[1],goal:d1.goal,tools:declared('G',screens[1]),options:{verify_on_stop:false}};
+// E: tool texts of tools_lib_e as a real run gets them (no folder name, looking_for)   Ex: the same with the goal of t4-d1
+const ofE=screen=>{const E=require('./tools_lib_e.cjs');return [...E.screenTools,...E.fileTools('/data/local/tmp/none'),...E.registryTools].map(t=>({name:t.name,description:t.description,params:t.params,impl:/file|shell|capab/.test(t.name)?async()=>({result:{note:'recorded screen only'}}):async()=>({result:screen})}))};
+const make=(v,i)=>{if(v==='E'||v==='Ex'){const screen=v==='Ex'?screens[1]:screens[i%2];return {screen,goal:v==='Ex'?d1.goal:L.vary(goal,i),tools:ofE(screen),options:{verify_on_stop:false}}}
+  if(v==='exact')return {screen:screens[1],goal:d1.goal,tools:declared('G',screens[1]),options:{verify_on_stop:false}};
   if(/^(G|H|GO|HO|K|O)$/.test(v)){const one=v==='K'||v==='O',screen=one?screens[1]:screens[i%2]; // K and O: the failed prompt with one difference taken away
     return {screen,goal:one?d1.goal:L.vary(goal,i),tools:declared(v,screen,v==='K'?'none':one||i===0?null:'poco-research-'+hex(i)),options:{verify_on_stop:false}}}
   const screen=screens[i%2];return {screen,goal:v==='C'?P.goal1:L.vary(goal,i),tools:tools(v,screen),options:{verify_on_stop:false,...(v==='T'?{thinking:true}:{})}}};
 const tokens=(out,run)=>{try{const d=fs.readdirSync(out).find(x=>x.endsWith(run));return [...fs.readFileSync(path.join(out,d,'model.log'),'utf8').matchAll(/"prompt_tokens":(\d+)/g)].map(m=>+m[1])}catch{return null}};
 module.exports={make};
 if(require.main===module)(async()=>{const [out,n,...vs]=process.argv.slice(2);fs.mkdirSync(out,{recursive:true});const file=path.join(out,'steps2.json'),rows=[];
- for(let i=Number(process.env.FROM||0);i<Number(n);i++)for(const v of vs){if(v==='C'&&i>1||/^(exact|K|O)$/.test(v)&&i>0)continue; // C has no formula, so it has only two different prompts
+ for(let i=Number(process.env.FROM||0);i<Number(n);i++)for(const v of vs){if(v==='C'&&i>1||/^(exact|K|O|Ex)$/.test(v)&&i>0)continue; // C has no formula, so it has only two different prompts
   const j=make(v,i);const {summary,ctx}=await runTask(()=>({name:'step2_'+v,goal:j.goal,tools:j.tools,max_turns:2,verify_on_stop:false,timeout_ms:120000,options:j.options}),{tag:'step2-'+v,outRoot:out,stuck:0});
   const raw=L.firstTap(ctx.receipts),hit=raw?L.tapped(raw,j.screen.screen):null;rows.push({variant:v,round:i,target:'About phone',args:raw,hit,ok:hit==='Giới thiệu điện thoại',calls:summary.sequence,infer_ms:summary.inference_ms_sum,prompt_tokens:tokens(out,summary.run),failure:summary.failure,s:summary.elapsed_s});
   fs.writeFileSync(file,JSON.stringify(rows,null,1));console.log('STEP',v,i,'ok='+(hit==='Giới thiệu điện thoại'),JSON.stringify(raw),hit,summary.inference_ms_sum+'ms')}
