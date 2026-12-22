@@ -259,7 +259,15 @@ The owner agreed to a second load (17:33:50–17:34:28 ICT, 13 prompts, `phone-l
 - **Speed is below what the single blocks suggested** (10–13 tokens/s). The cause is not known.
 - The 0.6B build writes about 30 tokens/s on the same NPU. At 8 tokens/s a 60-token tool call takes about 7 s, before reading the screen.
 
-One set of weights for reading and writing would save roughly another 1.4 GB. That is an estimate.
+**One set of weights is probably not worth it.** One graph with a small token window could both read and write, and would save roughly another 1.4 GB. A straight line between the measured block times (11 ms for 1 token, 74 ms for 128) gives this estimate; no such graph was built:
+
+| | Decode | Prefill |
+|---|---:|---:|
+| Two graphs, as now | 11 tokens/s | 250 tokens/s |
+| One graph, window of 16 tokens | 7 tokens/s | 115 tokens/s |
+| One graph, window of 32 tokens | 5 tokens/s | 165 tokens/s |
+
+These figures add up single blocks, and the whole model decodes about 30 % more slowly than that. An agent reads prompts of 2,000 tokens and more, so slower reading costs more than the memory gains.
 
 ## Not established
 
@@ -272,7 +280,7 @@ One set of weights for reading and writing would save roughly another 1.4 GB. Th
 
 ## Next
 
-1. Try one graph for reading and writing, so that the 1.7B model needs only one set of weights.
+1. Decide whether the 1.7B model is worth more work as a second local model beside Gemini Nano. It fits in memory now, but it is slow for an agent and answered 8 of ten short questions.
 2. Load the compiled model from the research APK instead of the shell.
 3. Measure power on battery against Gemini Nano and the CPU.
 
