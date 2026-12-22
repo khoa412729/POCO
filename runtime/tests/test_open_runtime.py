@@ -125,4 +125,30 @@ class Editors(unittest.TestCase):
     def test_any_character_can_be_typed(self):
         self.assertEqual(ir.edit_payload("","a\rb\u0007","all")[0],"a\rb\u0007")
 
+class Settings(unittest.TestCase):
+    """Settings may be open anywhere; navigation starts from there."""
+    PAGES={"home":["Cài đặt","Giới thiệu điện thoại","Wi-Fi","Bluetooth"],"wifi":["Wi-Fi","Tăng tốc mạng","Mạng đã lưu"],
+           "saved":["Mạng đã lưu","Quán cà phê"],"tips":["Mẹo"]}
+    def go(self,stack,goal):
+        import graph_runner as gr
+        sent=[]
+        def call(action,params=None):
+            if action=="ui-open":stack[:]=["home"];return {}
+            if not stack:raise u.CommandError({"code":"WINDOW_UNAVAILABLE","error":"none"})
+            if action=="ui-current":return {"package":gr.settings_graph()["package"]}
+            if action=="act":
+                sent.append(params["action"])
+                stack.pop() if params["action"]=="back" else stack.append("wifi")
+                return {}
+            return dict(frame(*[node(i+1,text=x,clickable=True) for i,x in enumerate(self.PAGES[stack[-1]])]),package=gr.settings_graph()["package"])
+        clock=iter(i/10 for i in range(10**6))
+        a=u.Agent(gr.settings_graph()["package"],call,sleep=lambda _:None)
+        with patch.object(time,"sleep"),patch.object(time,"monotonic",lambda:next(clock)):
+            a.observe(True);return gr.run(gr.settings_graph(),a,goal,sleep=lambda _:None),sent
+    def test_a_wifi_page_without_new_networks_is_known(self):
+        result,sent=self.go(["home","wifi"],"home");self.assertEqual((result["status"],sent),("PASS",["back"]))
+    def test_an_unknown_page_is_left_behind(self):
+        result,sent=self.go(["home","wifi","saved"],"home");self.assertEqual((result["state"],sent),("home",["back","back"]))
+        result,_=self.go(["tips"],"wifi");self.assertEqual((result["status"],result["state"]),("PASS","wifi"))
+
 if __name__=="__main__":unittest.main()
