@@ -136,4 +136,10 @@ This run found two faults in the file search behind `open_text_file`, used when 
 - **Enter went to the wrong display.** `input keyevent 66` had no display number, so Android sent the key to the app the owner was using, and the search never ran. The line dates from 17 December, before the consolidation. The key now names the display of the file manager. Android's log since 08:00 shows two such stray keys, both from this test and both received by the launcher.
 - **The result was clicked while the page still slid in.** The app rejected the click with `Node changed` in three of four attempts and dispatched nothing. The row is now read from a settled page.
 
-With both fixes loaded for the test, `open_text_file` found, opened and read back a temporary file in five of five runs, about 5.5 s each. The file was removed. The unit test in `test_agent_gateway.py` failed on each fault before its fix. The fixed code still has to be copied to the companion; it needs no app release, because the app does not package the Python runtime.
+Both fixes were merged in [#28](https://github.com/khoa412729/POCO/pull/28) and copied to the companion at 09:41:31; the backup is `companion-0e07350-20261222T024130.tar.gz` in the guest's Checkpoints folder. No app release was needed, because the app does not package the Python runtime.
+
+### Third run, with the installed code
+
+`open_text_file` passed on the first call and stopped on the next two with `Unknown File Manager page`. It leaves the file's viewer open, and the route back to Downloads did not know that page. The five passes recorded before the merge had hidden this, because the test script pressed Back after each file.
+
+`downloads()` now leaves the viewer with Back when nobody is typing in it. With that change loaded for the test, four calls in a row on two files passed (6.4 to 6.6 s each), then the return to Downloads and one more file. All Enter keys went to the file manager. With an unsaved edit in the viewer, Back opened File Manager's own "Save / Don't save" dialog and the file stayed unchanged, so leaving the viewer does not discard text. This change still has to be copied to the companion.

@@ -20,6 +20,24 @@ class AgentGatewayTests(unittest.TestCase):
              patch.object(gw.rt,"geometry_valid",lambda f:True),patch("surface_display.shell",lambda command,**kw:sent.append(command)):
             self.assertEqual(gw.search_download_row(lambda *_:{"package":pkg},name),(a,"row"))
         self.assertEqual(sent,["input -d 143 keyevent 66"])
+    def test_downloads_leaves_the_text_viewer(self):
+        """open_text_file leaves its viewer open; the next file has to start from there."""
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        import agent_gateway as gw
+        pkg="com.alphainventor.filemanager"
+        def page(title,*extra):
+            return {"package":pkg,"window":1,"geometry":{},"nodes":[{"view_id":pkg+":id/title","text":title},*extra]}
+        def viewer(focused):
+            return {"package":pkg,"window":1,"geometry":{},"nodes":[{"class":"android.widget.TextView","text":"a.txt"},{"view_id":pkg+":id/menu_save","clickable":True},{"view_id":pkg+":id/edit_line","editable":True,"focused":focused,"text":"x"}]}
+        def run(*pages):
+            pages=list(pages);sent=[]
+            a=SimpleNamespace(observe=lambda _:pages[0],act=lambda action,node=None:(sent.append(action),pages.pop(0)))
+            with patch.object(gw.rt,"open_app",lambda *_,**k:a),patch.object(gw.rt,"geometry_valid",lambda f:True):
+                return gw.downloads(None),sent
+        self.assertEqual(run(viewer(False),page("Search: Downloads"),page("Downloads")),({"status":"PASS","actions":2},["back","back"]))
+        self.assertEqual(run(viewer(False),page("Downloads")),({"status":"PASS","actions":1},["back"]))
+        with self.assertRaisesRegex(RuntimeError,"Unknown File Manager page"):run(viewer(True),page("Downloads"))
     def test_contract(self):
         a={"id":"find","op":"find_file","args":{"name":"a.txt"}}
         b={"id":"hash","op":"verify_file","args":{"name":{"from":"find","field":"name"},"sha256":"a"*64}}
