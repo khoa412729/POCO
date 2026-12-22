@@ -1,0 +1,13 @@
+80	Return exactly the number 42, with no extra text. /no_think
+80	Trả lời bằng một từ: thủ đô Việt Nam là gì? /no_think
+80	Write three short sentences about the benefits of exercise. /no_think
+24	What is 23 + 19? Reply with only the number.
+24	What is the capital of Japan? Reply with one word.
+24	Thủ đô của Pháp là thành phố nào? Trả lời một từ.
+24	Translate to English: con mèo. Reply with only the translation.
+24	Which is larger, 91 or 19? Reply with only the number.
+24	Từ các tệp a.txt, b.png, c.txt, có bao nhiêu tệp .txt? Chỉ trả lời bằng số.
+24	What colour is a ripe banana? One word.
+24	Return JSON with key \"app\" and value \"settings\". Only JSON.
+24	What is 12 * 12? Reply with only the number.
+24	Spell the word 'phone' backwards.
