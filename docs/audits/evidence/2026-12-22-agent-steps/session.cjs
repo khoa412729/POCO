@@ -13,13 +13,14 @@ module.exports=function session(ctx,{research,log=()=>{}}){
   async function stop(){await ctx.sh('am force-stop '+PKG+"; for i in $(dumpsys activity recents | grep -oE 'Task\\{[0-9a-f]+ #[0-9]+ type=standard A=[0-9]+:"+PKG+"' | grep -oE '#[0-9]+' | tr -d '#' | sort -u); do am stack remove $i; done")}
   async function model({goal,tools,turns=25,same=4,timeout=300000,nested=false,options={}}){
     const id=crypto.randomUUID().replace(/-/g,''),byName=new Map(tools.map(t=>[t.name,t])),calls=[],reps={};const t0=Date.now();stats.runs++;
-    const since=(await ctx.sh('date +%m-%d\\ %H:%M:%S.000')).trim();first=first||since;
+    const since=(await ctx.sh('date +%m-%d\\ %H:%M:%S.000')).trim();if(!first){first=since;for(const f of (await as('ls files')).split(/\s+/))seen.add(f)} // thousands of files of earlier runs lie there
+    
     await push(id,{run:id,goal,system:'',tools:tools.map(({name,description,params})=>({name,description,params:params||[]})),max_turns:turns,verify_on_stop:false,...options});
     await ctx.sh('am start -W -f '+FLAGS+' --display '+research+' -n '+PKG+'/'+ACT+' --es run '+id);
     let end=null,logs='';
     while(!end){if(Date.now()-t0>timeout){end='timeout';break}
       const [ls,pid,lg]=(await ctx.sh('run-as '+PKG+' ls files; echo @@@; pidof '+PKG+'; echo @@@; logcat -d -T '+quote(since)+' -s POCO_AGENT20:I')).split('@@@');logs=lg||'';
-      for(const f of String(ls).split(/\s+/)){if(!/^req20_[a-f0-9-]{36}\.json$/.test(f)||seen.has(f))continue;let q;try{q=JSON.parse(await as('cat files/'+f))}catch{continue}if(q.run!==id)continue;seen.add(f);
+      for(const f of String(ls).split(/\s+/)){if(!/^req20_[a-f0-9-]{36}\.json$/.test(f)||seen.has(f))continue;seen.add(f);let q;try{q=JSON.parse(await as('cat files/'+f))}catch{continue}if(q.run!==id)continue;
         const t=Date.now(),tool=byName.get(q.op);let r;try{r=tool?await tool.impl(q.args||{},ctx):{error:'Unknown tool '+q.op+'. Available: '+[...byName.keys()].join(', ')}}catch(e){r={error:String(e.message||e).slice(0,300)}}
         const result=r&&r.result!==undefined?r.result:r;calls.push({op:q.op,args:q.args||{},result});if(!nested){ctx.receipts.push({request:q,result,detail:r&&r.detail||{},ms:Date.now()-t});ctx.save('receipts.json',ctx.receipts)}
         log((nested?'   ? ':'  ')+q.op+' '+JSON.stringify(q.args||{})+' => '+JSON.stringify(result).slice(0,260));
