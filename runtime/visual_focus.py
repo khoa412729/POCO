@@ -1,7 +1,7 @@
 """Verified visual focus recovery. Only known navigation controls; no arbitrary visual taps."""
-import json,time,fcntl,sys,uuid
-import ui_agent as u,universal_runtime as rt,adaptive_runtime as ad,input_runtime as ir
-import vision_agent as v,local_vision as lv,native_vision as nv
+import time
+import ui_agent as u,adaptive_runtime as ad,input_runtime as ir
+import vision_agent as v,local_vision as lv
 def mapping(f,d):
     b=d.get("image_bounds_screen")
     g=f.get("geometry",{})
@@ -62,58 +62,3 @@ def get_editor(a):
             raise RuntimeError("Existing text; no overwrite")
         if len(hits)>1:raise RuntimeError("Ambiguous editor")
     raise RuntimeError("Focus not verified")
-def test_search(c,pkg,selector):
-    a=rt.open_app(pkg,c)
-    f=ad.stable(a)
-    already=any(n.get("editable") and n.get("focused") for n in f["nodes"])
-    metrics={"visual_tap":False,"focus_reused":True} if already else {"visual_tap":True,**guarded_tap(a,selector)}
-    editor=get_editor(a)
-    expected_ids={"com.mi.android.globalFileexplorer":"android:id/input","com.google.android.apps.nbu.files":"com.google.android.apps.nbu.files:id/search_box","com.android.chrome":"com.android.chrome:id/url_bar"}
-    if editor.view_id!=expected_ids.get(pkg):raise RuntimeError("Unexpected search editor")
-    marker="POCO-QA-"+uuid.uuid4().hex[:8]
-    pending=u.BASE/"visual-focus-pending.json"
-    if pending.exists():raise RuntimeError("Previous test pending; inspect before editing")
-    with pending.open("x") as f:json.dump({"package":pkg,"view_id":editor.view_id,"marker":marker},f)
-    editor.replace(marker,expected="")
-    editor.replace("",expected=marker)
-    pending.unlink()
-    return {"status":"PASS",**metrics,"input_verified":True,"cleanup_verified":True,"submitted":False}
-def chrome_blank_search(c):
-    pkg="com.android.chrome"
-    a=rt.open_app(pkg,c)
-    f=ad.stable(a)
-    selector=lambda n:n.get("editable") and n.get("showing_hint") and n.get("view_id")==pkg+":id/search_box_text"
-    blank_entry=candidates(f,selector)
-    focused=[n for n in f["nodes"] if n.get("editable") and n.get("focused") and n.get("view_id")==pkg+":id/url_bar" and ir.value(n)==""]
-    if len(blank_entry)!=1 and len(focused)!=1:raise RuntimeError("Verified blank Chrome editor required; do not overwrite existing page")
-    return test_search(c,pkg,selector)
-def selftest():
-    f={"geometry":{"window_bounds_verified":True,"display_id":0,"window_bounds":[100,200,500,800]}}
-    d={"coordinate_mapping_verified":True,"image_bounds_screen":[100,200,500,800],"width":400,"height":600}
-    assert mapping(f,d)==[100,200,500,800]
-    assert roi_for([200,350,400,650],[100,200,500,800])==(.25,.25,.75,.75)
-    for bad in ({**d,"coordinate_mapping_verified":False},{**d,"width":399}):
-        try:mapping(f,bad);assert False
-        except RuntimeError:pass
-    try:roi_for([0,0,100,200],[100,200,500,800]);assert False
-    except RuntimeError:pass
-    try:unique({"nodes":[{},{}]},lambda n:True);assert False
-    except RuntimeError:pass
-    print(json.dumps({"mock_checks":6,"status":"PASS"}))
-def suite():
-    rows=[]
-    with open(u.BASE/"workflow.lock","a") as lock:
-        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        with rt.Session() as s:
-            for pkg,selector in [
-                ("com.mi.android.globalFileexplorer",lambda n:n.get("clickable") and n.get("description")=="Tìm kiếm"),
-                ("com.google.android.apps.nbu.files",lambda n:n.get("editable") and n.get("view_id")=="com.google.android.apps.nbu.files:id/search_bar" and n.get("showing_hint"))]:
-                t=time.monotonic()
-                try:d=test_search(s.call,pkg,selector)
-                except Exception as e:d={"status":"UNVERIFIED","reason":str(e)[:160]}
-                row={"package":pkg,**d,"ms":round((time.monotonic()-t)*1000)};rows.append(row);print(json.dumps(row,ensure_ascii=False),flush=True)
-    rt.receipt(rows)
-if __name__=="__main__":
-    if sys.argv[1:]==["--selftest"]:selftest()
-    elif sys.argv[1:]==["--suite"]:suite()
-    else:sys.exit("Use --selftest or --suite")

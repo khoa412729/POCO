@@ -1,5 +1,4 @@
 "use strict";
-const fs=require("node:fs"),path=require("node:path"),crypto=require("node:crypto");
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const result=data=>({status:"COMPLETED",data});
 const one=(nodes,what)=>{
@@ -16,15 +15,8 @@ function matches(n,p){
  const keys=Object.keys(fields).filter(k=>p[k]!=null);
  return keys.length>0 && keys.every(k=>n[fields[k]]===p[k]);
 }
-function selfName(){
- const file=path.join(__dirname,"messenger.local.json");
- const name=process.env.POCO_SELF_NAME || process.env.NOVA_SELF_NAME || (fs.existsSync(file)&&JSON.parse(fs.readFileSync(file,"utf8")).name);
- if(typeof name!=="string"||!name.trim())throw Error("Configure the Messenger self display name");
- return name.trim();
-}
 async function legacy(action,p,send,deadline){
- const messenger=action.endsWith("-self")||action==="draft-test";
- const target={package:messenger?"com.facebook.orca":p.package,display_id:p.display_id};
+ const target={package:p.package,display_id:p.display_id};
  const observe=async()=>{
   let f;
   try{f=(await send("ui_observe",{...target,include_text:true,observation_budget:p.observation_budget})).data;}
@@ -55,50 +47,6 @@ async function legacy(action,p,send,deadline){
    await sleep(Math.min(100,Math.max(0,end-Date.now())));
   }while(Date.now()<end);
  };
- if(messenger){
-  const name=selfName();
-  const rows=f=>f.nodes.filter(n=>n.enabled&&n.clickable&&n.description?.startsWith(name+",")&&n.description.includes("Mở cuộc trò chuyện"));
-  const editors=f=>f.nodes.filter(n=>n.editable&&n.enabled&&n.class==="android.widget.EditText");
-  const header=f=>f.nodes.filter(n=>n.description===name+", Chi tiết chuỗi bài").length===1;
-  const value=n=>n.showing_hint?"":n.text;
-  const probe=f=>{
-   const e=editors(f);
-   return {unique_self_row:rows(f).length===1,candidate_header:header(f),composer_candidates:e.length,
-    composer_focused:e.length===1&&e[0].focused,empty_composer:e.length===1&&value(e[0])==="",sent:false};
-  };
-  let f=await observe();
-  if(action==="probe-self")return result(probe(f));
-  await act(f,one(rows(f),"Self row"),"click","navigate");
-  const inChat=f=>header(f)&&!rows(f).length&&editors(f).length===1;
-  f=await until(inChat);
-  if(!f)throw Error("Conversation not verified");
-  const prepared={...probe(f),row_clicked:true};
-  if(action==="prepare-self")return result(prepared);
-  if(action==="read-self"){
-   const prefix=name+", ",suffix=", nhấn đúp để xem ngày giờ gửi/nhận";
-   return result({visible_only:true,visible_messages:f.nodes.filter(n=>!n.editable&&n.description?.startsWith(prefix)&&n.description.endsWith(suffix))
-    .map(n=>n.description.slice(prefix.length,-suffix.length))});
-  }
-  const window=f.window;
-  const same=f=>f.window===window&&inChat(f);
-  if(!probe(f).composer_focused) {
-   await act(f,editors(f)[0],"focus_input","edit");
-   f=await until(x=>same(x)&&probe(x).composer_focused);
-  }
-  if(!f)throw Error("Composer focus not verified; no message sent");
-  if(action==="focus-self")return result({focused:true,empty:probe(f).empty_composer,sent:false});
-  if(!probe(f).empty_composer)throw Error("Existing draft; no overwrite");
-  const marker="POCO-"+crypto.randomUUID();
-  try{
-   await act(f,editors(f)[0],"set_text","edit",{text:marker});
-   f=await observe();
-   if(!same(f)||value(editors(f)[0])!==marker)throw Error();
-   await act(f,editors(f)[0],"set_text","edit",{text:""});
-   f=await observe();
-   if(!same(f)||!probe(f).empty_composer)throw Error();
-   return result({draft_verified:true,cleanup_verified:true,sent:false});
-  }catch{throw Error("Cleanup not verified; no send")}
- }
  if(action==="wait"){
   const f=await until(x=>x.nodes.some(n=>matches(n,p)),Math.min(deadline,Date.now()+(p.timeout??p.timeout_ms??5000)));
   return result({found:!!f});

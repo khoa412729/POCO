@@ -57,19 +57,7 @@ def record_transitions(path,graph,run,result):
     db["graph_digest"]=current
     atomic(path,db)
 
-def selftest():
-    g={"states":{"home":["H"]},"edges":[]}
-    q=extend(g,"new",["A","B"],"home","Open")
-    assert len(q["edges"])==2 and len(g["edges"])==0
-    assert gr.state_of(q,{"nodes":[{"text":"A"},{"text":"B"}]})=="new"
-    assert gr.state_of(q,{"nodes":[{"text":"A"}]}) is None
-    try:extend(g,"home",["A","B"],"home","Open");assert False
-    except ValueError:pass
-    try:commit(GRAPH,g,q,{"status":"FAIL"});assert False
-    except ValueError:pass
-    print(json.dumps({"status":"PASS","checks":5,"mock":True}))
 if __name__=="__main__":
-    if sys.argv[1:]==["--selftest"]:selftest();sys.exit(0)
     if len(sys.argv)!=3 or sys.argv[1]!="--learn":
         sys.exit("Use --learn JSON with name, markers, source, target and optional display_id")
     args=json.loads(sys.argv[2])

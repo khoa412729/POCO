@@ -1,6 +1,6 @@
 """Finite conditional composition of existing Unified Runtime plans.
 No new device action primitives; no speculative dispatch or branch replay."""
-import json,hashlib,uuid,time,re,os
+import uuid,time,re
 from pathlib import Path
 import unified_runtime as ur,autonomous_runtime as ar
 BASE=ur.BASE
@@ -11,14 +11,14 @@ TERMINALS={"COMPLETED_PATH","OBSERVATION_ONLY","DEFERRED"}
 def validate(graph):
     if not isinstance(graph,dict) or set(graph)!={"stages"}:raise ValueError("Invalid adaptive graph")
     stages=graph["stages"]
-    if not isinstance(stages,list) or not ur.gw.count_ok(len(stages),"MAX_STAGES"):raise ValueError("Stage budget")
+    if not isinstance(stages,list) or not ar.count_ok(len(stages),"MAX_STAGES"):raise ValueError("Stage budget")
     ids=[]
     for stage in stages:
         if not isinstance(stage,dict) or set(stage)!={"id","plan","then"}:raise ValueError("Invalid stage")
         sid=stage["id"]
         if not isinstance(sid,str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,23}",sid) or sid in ids:raise ValueError("Invalid stage ID")
         ids.append(sid);ur.validate(stage["plan"])
-    if not ur.gw.count_ok(sum(len(s["plan"]) for s in stages),"MAX_ADAPTIVE_STEPS"):raise ValueError("Adaptive step budget")
+    if not ar.count_ok(sum(len(s["plan"]) for s in stages),"MAX_ADAPTIVE_STEPS"):raise ValueError("Adaptive step budget")
     reachable={ids[0]}
     for i,stage in enumerate(stages):
         sid=stage["id"];edge=stage["then"]
@@ -27,7 +27,7 @@ def validate(graph):
         if set(edge)=={"finish","require"}:
             if edge["finish"]!="COMPLETED_PATH":raise ValueError("Goal requirement only for completed path")
             checks=edge["require"]
-            if not isinstance(checks,list) or not ur.gw.count_ok(len(checks),"MAX_GOAL_CHECKS") or not all(isinstance(x,str) for x in checks) or len(set(checks))!=len(checks):raise ValueError("Invalid goal requirements")
+            if not isinstance(checks,list) or not ar.count_ok(len(checks),"MAX_GOAL_CHECKS") or not all(isinstance(x,str) for x in checks) or len(set(checks))!=len(checks):raise ValueError("Invalid goal requirements")
             by_id={s["id"]:s["op"] for s in stage["plan"]}
             if any(by_id.get(x) not in GOAL_CHECKS for x in checks):raise ValueError("Goal must use independent readback")
             # Require final consecutive readbacks; even an observation that
@@ -71,7 +71,7 @@ def execute(c,graph,d,path,*,budget=None,dispatch=None,gate=None,child_factory=u
         raise RuntimeError("Invalid or blocked adaptive checkpoint")
     if d["state"]=="DONE":return d
     import math
-    if budget is None:budget=ur.gw.owner_time()
+    if budget is None:budget=ar.owner_time()
     if isinstance(budget,bool) or not isinstance(budget,(int,float)) or not math.isfinite(budget) or budget<=0:raise ValueError("Adaptive time budget")
     start=time.monotonic();stages={s["id"]:s for s in graph["stages"]};sid=graph["stages"][0]["id"]
     # Validate the completed path before continuing the recorded child.

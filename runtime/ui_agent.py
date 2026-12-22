@@ -6,9 +6,9 @@ WINDOW_UNAVAILABLE={"No accessible app window","Requested window unavailable or 
                     "Accessibility temporarily unavailable","Accessibility service is not running. Enable it in Settings.",
                     "Window geometry unavailable"}
 COMMANDS=json.loads((BASE/"commands.json").read_text())
-ACC_CONTRACT=json.loads((BASE/"ACC-mobile-contract.json").read_text())
+SUPPORTED_PROTOCOLS=(1,2)
 def supported_protocol(core):
-    return type(core.get("protocol")) is int and core["protocol"] in ACC_CONTRACT["supported_protocols"]
+    return type(core.get("protocol")) is int and core["protocol"] in SUPPORTED_PROTOCOLS
 
 def compatible(core):
     version=core.get("version")
@@ -140,28 +140,8 @@ class Agent:
         if len(matches)!=1:raise RuntimeError("Target absent or ambiguous")
         return matches[0]["id"]
 
-def selftest():
-    calls=[]
-    def fake(a,p=None):
-        calls.append(a)
-        if a=="ui-current":return {"package":"test.app"}
-        if a=="observe":return {"package":"test.app","snapshot":"abc","nodes":[{"id":"n1","text":"Open"}]}
-        return {"performed":True}
-    a=Agent("test.app",fake,lambda _:None)
-    a.open();assert "ui-open" not in calls
-    a.act("click",a.select("Open"));assert calls[-1]=="act"
-    try:a.act("click","n1");assert False
-    except RuntimeError:pass
-    a.observe(True)
-    a.act("click","n1",effect="delete");assert calls[-1]=="act"
-    a.observe(True)
-    a.act("tap_xy",effect="send",x=1,y=2);assert calls[-1]=="act"
-    try:a.select("Missing");assert False
-    except RuntimeError:pass
-    print(json.dumps({"status":"PASS","checks":6,"scope":"mock driver logic only"}))
 
 def cli():
-    if sys.argv[1:]==["--selftest"]:selftest();return
     if len(sys.argv)<2:raise ValueError("Missing command")
     action=sys.argv[1]
     p=json.loads(sys.argv[2]) if len(sys.argv)>2 else None

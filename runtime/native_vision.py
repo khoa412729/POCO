@@ -2,8 +2,6 @@
 import csv
 from functools import lru_cache
 import io
-import os
-from pathlib import Path
 import re
 import shutil
 import subprocess
