@@ -53,7 +53,7 @@ Pipeline: `litert-torch` 0.11.1 (`npu_export` stages: export, calibrate, quantiz
 | Compile for MT6899, SDK v8 | 25 s. Prefill 1,616 of 1,616 operators, decode 1,573 of 1,574, one partition each. Output 1.04 GB, SHA-256 `8a79f505…` |
 | Compile for MT6899, SDK v9 | 38 s, same partitioning. SHA-256 `7ca2937e…` |
 
-The operator left out of decode is the output layer (`lm_head`, 151,936 × 1,024, INT8), which would run on the CPU for each generated token. The structure is the same as in the published MT6993 model: one `DISPATCH_OP` for each of prefill and decode.
+The operator left out of decode is the output layer (`lm_head`, 151,936 × 1,024, INT8), which would run on the CPU for each generated token. Apart from that layer the structure matches the published MT6993 model: one `DISPATCH_OP` for each of prefill and decode. In the MT6993 model the output layer is inside the NPU block too.
 
 The phone has both NeuronAdapter libraries (`libneuronusdk_adapter.mtk.so` and `libneuronusdk_adapter.9.mtk.so`).
 
