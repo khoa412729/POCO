@@ -45,3 +45,7 @@ Research-only checkpoint; continued experiments do not imply adopting any backen
 - [Local agent long-horizon v18/v19 (2026-12-21)](2026-12-21-POCO-Local-Agent-Long-Horizon-Research.md) — real goal recovery PASS once, replication FAIL; all evidence archived.
 
 - [Native Android agent and receipt learning (2026-12-21)](2026-12-21-POCO-Native-Receipt-Learning-Research.md) — native no-ADB loop, goal recovery, automatically extracted structured experience, resource evidence; final-outcome versus sequence compliance distinguished.
+
+## Clean Foundation
+
+- [Runtime map and consolidation proposal (2026-12-22)](2026-12-22-POCO-Runtime-Map.md): callers, planners, import cycle and a three-step proposal for items A and B, awaiting the owner's decision.

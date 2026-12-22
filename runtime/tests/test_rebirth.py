@@ -52,8 +52,16 @@ class RebirthTests(unittest.TestCase):
         self.assertEqual(ready["available"],dict(transport=True,semantic=True,edit=True,visual=False))
         self.assertTrue(gw.interaction_status(call)["available"])
         self.assertTrue(ur.guard(call,"inspect_app"))
+        # A locked screen is reported but no longer withholds capabilities.
+        with patch.dict(access,{"locked":True}):
+            locked=ur.rr.production_status(call)
+            self.assertIs(locked["checks"]["unlocked"],False)
+            self.assertEqual(locked["available"],ready["available"])
+            self.assertEqual(locked["verified"],ready["verified"])
+            self.assertTrue(gw.interaction_status(call)["available"])
+            self.assertTrue(ur.guard(call,"inspect_app"))
         for key,value,reason in [("window_available",False,"NO_ACCESSIBLE_WINDOW"),
-                                 ("locked",True,"DEVICE_LOCKED"),("bound",False,"ACCESSIBILITY_UNBOUND")]:
+                                 ("bound",False,"ACCESSIBILITY_UNBOUND")]:
             with patch.dict(access,{key:value}):
                 ready=ur.rr.production_status(call)
                 self.assertTrue(ready["available"]["transport"])
