@@ -281,8 +281,8 @@ internal object EmbeddedRdc {
             "vm_start" -> return VmStartup.start(app, p.get("foreground")?.asBoolean == true,
                 prepareDisplay = p.get("prepare_display")?.asBoolean == true)
             "vm_open" -> return VmStartup.open(app)
-            "vm_resume" -> VmStartup.setResume(app,p["enabled"].asBoolean)
-            "peer_relay" -> PeerRelay.setEnabled(app,p["enabled"].asBoolean)
+            "vm_resume" -> VmStartup.setResume(app,capBoolean(p,"enabled"))
+            "peer_relay" -> PeerRelay.setEnabled(app,capBoolean(p,"enabled"))
             else -> {
                 val host = payload ?: return NativeCapabilities.objectOf("error" to "RUNTIME_NOT_READY","rdc_phase" to phase)
                 return host.invoke(p)

@@ -13,11 +13,11 @@ class PilotNotificationService:NotificationListenerService(){
     override fun onListenerConnected(){super.onListenerConnected();instance=this}
     override fun onListenerDisconnected(){instance=null;super.onListenerDisconnected()}
     override fun onDestroy(){instance=null;super.onDestroy()}
-    private fun str(p:JsonObject,k:String):String=p.get(k)?.takeIf{it.isJsonPrimitive&&it.asJsonPrimitive.isString}?.asString?:throw IllegalArgumentException(k)
-    private fun pkg(p:JsonObject)=str(p,"package").also{require(it.matches(Regex("[A-Za-z0-9_.]{3,160}")))}
+    private fun str(p:JsonObject,k:String)=capString(p,k)
+    private fun pkg(p:JsonObject)=str(p,"package").also{needArgument(it.matches(Regex("[A-Za-z0-9_.]{3,160}")),"package")}
     private fun title(n:Notification)=n.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
     internal fun snapshot(p:JsonObject):JsonObject {
-        require(NativeCapabilities.accessGranted(this))
+        if(!NativeCapabilities.accessGranted(this))throw PermissionNeeded("notification_access")
         val packageName=pkg(p)
         val includeText=p.get("include_text")?.takeIf{it.isJsonPrimitive&&it.asJsonPrimitive.isBoolean}?.asBoolean==true
         val list=activeNotifications.orEmpty().filter{it.packageName==packageName}.map{
@@ -29,13 +29,13 @@ class PilotNotificationService:NotificationListenerService(){
         return NativeCapabilities.objectOf("notifications" to list,"scope" to packageName,"content_retained" to false)
     }
     internal fun reply(p:JsonObject):JsonObject {
-        require(NativeCapabilities.accessGranted(this))
-        val pack=pkg(p);val key=str(p,"key");val expected=str(p,"expected_title");val text=str(p,"text");require(text.isNotBlank())
+        if(!NativeCapabilities.accessGranted(this))throw PermissionNeeded("notification_access")
+        val pack=pkg(p);val key=str(p,"key");val expected=str(p,"expected_title");val text=str(p,"text");needArgument(text.isNotBlank(),"text")
         val matches=activeNotifications.orEmpty().filter{it.packageName==pack&&it.key==key&&title(it.notification)==expected}
-        require(matches.size==1)
+        needState(matches.size==1,"key","This notification is gone or its title changed")
         val actions=matches[0].notification.actions.orEmpty().filter{a->a.remoteInputs.orEmpty().count{it.allowFreeFormInput}==1}
-        require(actions.size==1)
-        val a=actions[0];require(a.actionIntent.creatorPackage==pack);val inputs=a.remoteInputs.orEmpty().filter{it.allowFreeFormInput}.toTypedArray()
+        needState(actions.size==1,"key","This notification has no single reply action")
+        val a=actions[0];needState(a.actionIntent.creatorPackage==pack,"package","The reply action belongs to another app");val inputs=a.remoteInputs.orEmpty().filter{it.allowFreeFormInput}.toTypedArray()
         val intent=Intent();RemoteInput.addResultsToIntent(inputs,intent,Bundle().apply{putCharSequence(inputs[0].resultKey,text)})
         a.actionIntent.send(this,0,intent)
         return NativeCapabilities.objectOf("dispatch_ack" to true,"outcome_verified" to false)

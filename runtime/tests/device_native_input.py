@@ -18,7 +18,7 @@ def wait_editor(agent, expected, selection=None):
         try:
             frame = agent.observe(True)
         except RuntimeError as err:
-            if str(err) not in ui.WINDOW_UNAVAILABLE:
+            if ui.failure_code(err) not in ui.WINDOW_UNAVAILABLE:
                 raise
             time.sleep(.12)
             continue

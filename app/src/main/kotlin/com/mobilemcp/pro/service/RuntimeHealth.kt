@@ -9,6 +9,7 @@ import android.provider.Settings
 import com.google.gson.JsonObject
 import com.mobilemcp.pro.BuildConfig
 import com.mobilemcp.pro.model.CommandResponse
+import com.mobilemcp.pro.model.FailureCode
 
 /** A live observation, independent of whether the app has an Accessibility instance. */
 internal object RuntimeHealth {
@@ -35,7 +36,7 @@ internal object RuntimeHealth {
     fun missingBinding(c: Context, id: String?) =
         bindingFailure(id, accessibilityEnabled(c))
 
-    fun bindingCode(enabled: Boolean) = if (enabled) "ACCESSIBILITY_UNBOUND" else "ACCESSIBILITY_DISABLED"
+    fun bindingCode(enabled: Boolean) = (if (enabled) FailureCode.ACCESSIBILITY_UNBOUND else FailureCode.ACCESSIBILITY_DISABLED).name
 
     fun bindingFailure(id: String?, enabled: Boolean): CommandResponse {
         val code = bindingCode(enabled)
@@ -47,7 +48,7 @@ internal object RuntimeHealth {
             addProperty("bound",false)
             addProperty("action_dispatched",false)
         }
-        return CommandResponse(id,false,data,message)
+        return CommandResponse.failure(id,code,message,data)
     }
 
     fun core(c: Context, runtime: AccessibilityRuntime? = MobileAccessibilityService.runtime) = JsonObject().apply {

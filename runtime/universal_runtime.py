@@ -3,12 +3,7 @@
 import ui_agent as u
 import json,time,subprocess,select,uuid,os
 BASE=u.BASE
-class CommandError(RuntimeError):
-    """Preserve native receipts, including partial and cancelled jobs."""
-    def __init__(self, response):
-        super().__init__(response.get("error", "Rejected"))
-        self.status = response.get("status")
-        self.data = response.get("data")
+CommandError=u.CommandError
 
 class Session:
     def _start(self):
@@ -94,7 +89,7 @@ def settled_window(a,include_text=False,predicate=lambda f:True,timeout=7,*,key=
     while time.monotonic()<deadline:
         try:f=a.observe(include_text)
         except RuntimeError as e:
-            if str(e) not in {"Wrong window","Requested window unavailable","Window geometry unavailable"}:raise
+            if str(e)!="Wrong window" and u.failure_code(e) not in {"WINDOW_UNAVAILABLE","GEOMETRY_UNAVAILABLE"}:raise
             previous=None;time.sleep(.2);continue
         if f.get("sensitive_fields_omitted"):raise RuntimeError("Sensitive window")
         current=key(f) if geometry_valid(f) and predicate(f) else None
@@ -131,7 +126,7 @@ def open_app(pkg,c,*,include_text=False,key=window_key):
     a=u.Agent(pkg,c)
     try:current=c("ui-current",{"package":pkg}).get("package")
     except RuntimeError as e:
-        if str(e) not in ("No accessible app window","Requested window unavailable or device locked"):raise
+        if u.failure_code(e)!="WINDOW_UNAVAILABLE":raise
         current=None
     if current!=pkg:
         c("ui-open",{"package":pkg})
@@ -142,7 +137,7 @@ def open_app(pkg,c,*,include_text=False,key=window_key):
             while time.monotonic()<deadline:
                 try:current=c("ui-current").get("package")
                 except RuntimeError as e:
-                    if str(e) not in ("No accessible app window","Requested window unavailable or device locked"):raise
+                    if u.failure_code(e)!="WINDOW_UNAVAILABLE":raise
                     current=None
                 if current==pkg:break
                 if (pkg,current) in RESTORED_CHILDREN:

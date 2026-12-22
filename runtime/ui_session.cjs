@@ -29,7 +29,7 @@ async function serve(input,write,open=()=>connect(identity())) {
     }
     write(await session.execute(req.action,req.params));
    } catch(e) {
-    write({ok:false,error:String(e.message).slice(0,200),status:e.status,data:e.data});
+    write({ok:false,error:String(e.message).slice(0,200),status:e.status,code:e.code,data:e.data});
    }
   }
  }finally{session?.close()}

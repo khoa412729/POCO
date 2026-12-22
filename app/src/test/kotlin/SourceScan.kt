@@ -53,10 +53,14 @@ internal object SourceScan {
             val line = text.substring(m.range.last + 1).substringBefore('\n')
             val body = if (line.trimEnd().endsWith("{") || line.trimStart().startsWith("{") || line.contains("{") && !line.contains("}"))
                 block(text, m.range.last + 1) else line
-            found.getOrPut(m.groupValues[1]) { mutableListOf() }.add(Function(m.groupValues[3], body))
+            found.getOrPut(m.groupValues[1]) { mutableListOf() }.add(Function(m.groupValues[3], named(m.groupValues[2], body)))
         }
         found
     }
+
+    /** A helper that takes the argument's name with a default reads that default. */
+    private fun named(params: String, body: String) = Regex("""(\w+)\s*:\s*String\s*=\s*("\w+")""").findAll(params)
+        .fold(body) { text, m -> text.replace(Regex("""\b${m.groupValues[1]}\b"""), m.groupValues[2]) }
 
     /** Argument name to the type its reader implies, or null when the code only passes it on. */
     fun reads(body: String, param: String = "p", seen: MutableSet<String> = mutableSetOf()): Map<String, String?> {
@@ -65,10 +69,10 @@ internal object SourceScan {
         val merged = Regex("""val (\w+)\s*=\s*entry\.deepCopy\(\)\.apply\s*\{\s*for\(\(k,v\) in $param\.entrySet\(\)\)""")
             .findAll(body).map { it.groupValues[1] }
         for (v in listOf(param) + merged) {
-            for (m in Regex("""\bcap(String|Long|Name|Digest|TransferId)\($v(?:,\s*"(\w+)")?\)""").findAll(body)) {
-                val (kind, key) = m.destructured
-                add(key.ifEmpty { mapOf("Name" to "name", "Digest" to "sha256", "TransferId" to "transfer_id").getValue(kind) },
-                    mapOf("Name" to "filename", "Digest" to "sha256", "Long" to "integer")[kind])
+            for (m in Regex("""\bcap(String|Long|Number|Boolean|Name|Digest|TransferId|Files)\($v(?:,\s*"(\w+)")?\)(\.toInt\(\))?""").findAll(body)) {
+                val (kind, key, whole) = m.destructured
+                add(key.ifEmpty { mapOf("Name" to "name", "Digest" to "sha256", "TransferId" to "transfer_id", "Files" to "files").getValue(kind) },
+                    if (whole.isNotEmpty()) "integer" else mapOf("Name" to "filename", "Files" to "array", "Digest" to "sha256", "Long" to "integer", "Number" to "number", "Boolean" to "boolean")[kind])
             }
             for (m in Regex("""\b$v(?:\??\.(?:get|has|getAsJsonArray|str|flag)\(|\[)\s*"(\w+)"\s*[)\]](?=([^;\n]{0,90}))""").findAll(body))
                 add(m.groupValues[1], implied(m.value + m.groupValues[2].substringBefore("$v.")))

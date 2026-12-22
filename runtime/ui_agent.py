@@ -2,9 +2,39 @@
 """Request-scoped UI driver; the caller decides actions using observed state."""
 import sys,json,time,pathlib,subprocess,fcntl,base64,re,os,math
 BASE=pathlib.Path(__file__).resolve().parent
-WINDOW_UNAVAILABLE={"No accessible app window","Requested window unavailable or device locked","Requested window unavailable",
-                    "Accessibility temporarily unavailable","Accessibility service is not running. Enable it in Settings.",
-                    "Window geometry unavailable"}
+# Codes the app gives a refused request. Its sentences are for people and may change.
+WINDOW_UNAVAILABLE=frozenset({"WINDOW_UNAVAILABLE","ACCESSIBILITY_UNBOUND","ACCESSIBILITY_DISABLED","GEOMETRY_UNAVAILABLE"})
+# The app sends these before it calls Android, so nothing was dispatched and one fresh attempt is safe.
+STALE_TARGET=frozenset({"OBSERVATION_CHANGED","GEOMETRY_CHANGED","NODE_GONE","NODE_CHANGED"})
+# An app from before the codes sends only these sentences.
+OLD_SENTENCES={
+    "No accessible app window":"WINDOW_UNAVAILABLE",
+    "Requested window unavailable or device locked":"WINDOW_UNAVAILABLE",
+    "Requested window unavailable":"WINDOW_UNAVAILABLE",
+    "Accessibility temporarily unavailable":"ACCESSIBILITY_UNBOUND",
+    "Accessibility is disabled. Enable AI Connector in Settings.":"ACCESSIBILITY_DISABLED",
+    "Window geometry unavailable":"GEOMETRY_UNAVAILABLE",
+    "Target observation changed":"OBSERVATION_CHANGED",
+    "Window geometry changed":"GEOMETRY_CHANGED",
+    "Window geometry changed; observe again":"GEOMETRY_CHANGED",
+    "Node no longer exists":"NODE_GONE",
+    "Node changed":"NODE_CHANGED",
+    "Android rejected action":"ACTION_REJECTED",
+    "Native input readback unavailable; no dispatch":"INPUT_READBACK_UNAVAILABLE",
+    "Screenshot timeout":"SCREENSHOT_TIMEOUT",
+    "Window screenshot unavailable (code 1)":"SCREENSHOT_INTERNAL",
+    "Window screenshot unavailable (code 3)":"SCREENSHOT_INTERVAL",
+}
+class CommandError(RuntimeError):
+    """A refused request with its code and any receipt, including partial and cancelled jobs."""
+    def __init__(self, response):
+        super().__init__(response.get("error") or "Rejected")
+        self.status = response.get("status")
+        self.code = response.get("code")
+        self.data = response.get("data")
+def failure_code(error):
+    """The app's code for this error, or None when it came from somewhere else."""
+    return getattr(error,"code",None) or OLD_SENTENCES.get(str(error))
 COMMANDS=json.loads((BASE/"commands.json").read_text())
 SUPPORTED_PROTOCOLS=(1,2)
 def supported_protocol(core):
@@ -36,9 +66,9 @@ def invoke(action,params=None):
     duration=request_timeout(action,params)+4
     r=subprocess.run(args,capture_output=True,text=True,timeout=duration)
     if r.returncode:
-        try:message=json.loads(r.stderr).get("error")
-        except (ValueError,AttributeError):message=r.stderr.strip()
-        raise RuntimeError((message or "Command failed")[:200])
+        try:reply=dict(json.loads(r.stderr))
+        except (ValueError,TypeError):reply={"error":r.stderr.strip()}
+        raise CommandError({**reply,"error":(reply.get("error") or "Command failed")[:200]})
     d=json.loads(r.stdout)
     if d.get("ok") is not True:raise RuntimeError("Unverified response")
     return d["data"]
@@ -56,11 +86,6 @@ def observation_budget(explicit=None):
     for k,v in explicit.items():
         if type(v) is not int or not 1<=v<=(9223372036854775807 if k=="max_millis" else 2147483647):raise ValueError("Invalid observation budget")
     return dict(explicit)
-
-# The app sends these before it calls Android, so nothing was dispatched and one fresh attempt is safe.
-STALE_TARGET=frozenset({"Target observation changed","Window geometry changed","Node no longer exists","Node changed"})
-# Android itself declined the action.
-ACTION_REJECTED="Android rejected action"
 
 def valid_display(geometry, expected=None):
     display=geometry.get("display_id")
@@ -121,7 +146,7 @@ class Agent:
         except RuntimeError as exc:
             # These responses originate before dispatch in UniversalExecutionCore.
             # Reacquire a semantic target, not coordinates or a previous input.
-            if str(exc) not in STALE_TARGET or node is None:
+            if failure_code(exc) not in STALE_TARGET or node is None:
                 raise
             prior=next((n for n in original.get("nodes",[]) if n.get("id")==node),None)
             if prior is None:raise

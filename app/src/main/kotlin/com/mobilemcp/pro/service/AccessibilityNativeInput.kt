@@ -6,6 +6,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
+import com.mobilemcp.pro.model.FailureCode
 
 @android.annotation.TargetApi(33)
 internal data class InputBinding(
@@ -84,7 +85,7 @@ private fun InputBinding.readMatches(text: String, start: Int, end: Int): Boolea
 @android.annotation.TargetApi(33)
 internal fun AccessibilityRuntime.awaitVerifiedBinding(
     expected: String, original: String, start: Int, end: Int, stillValid: () -> Boolean
-): Pair<InputBinding?, String> {
+): Pair<InputBinding?, Reason?> {
     val deadline = SystemClock.elapsedRealtime() + RequestDeadline.remaining(4800)
     var sawMismatch = false
     var sawBinding = false
@@ -101,7 +102,7 @@ internal fun AccessibilityRuntime.awaitVerifiedBinding(
                 false -> { nativeMismatchReads.incrementAndGet(); sawMismatch = true }
                 true -> if (inputGeneration.get() == binding.generation && stillValid()) {
                     if (tried) nativeRecovered.incrementAndGet()
-                    return binding to "VERIFIED"
+                    return binding to null
                 }
             }
         }
@@ -110,9 +111,9 @@ internal fun AccessibilityRuntime.awaitVerifiedBinding(
     }
     nativePreflightFailures.incrementAndGet()
     return null to when {
-        sawMismatch -> "Native input and Accessibility disagree; no dispatch"
-        !sawBinding -> "Input connection unavailable; no dispatch"
-        else -> "Native input readback unavailable; no dispatch"
+        sawMismatch -> Reason(FailureCode.INPUT_MISMATCH, "Native input and Accessibility disagree; no dispatch")
+        !sawBinding -> Reason(FailureCode.INPUT_UNAVAILABLE, "Input connection unavailable; no dispatch")
+        else -> Reason(FailureCode.INPUT_READBACK_UNAVAILABLE, "Native input readback unavailable; no dispatch")
     }
 }
 

@@ -105,6 +105,85 @@ test("connection refusal and authorization are classified without dispatch",asyn
  assert.equal(results[1].error,"Session authorization rejected; no retry");
 });
 
+test("a failure carries its short code through every caller",async t=>{
+ const {serve}=require("../ui_session.cjs");
+ const refused={success:false,status:"FAILED",code:"INVALID_ARGUMENT",error:"Invalid argument: package",data:{argument:"package"}};
+ const {port}=await server(t,()=>refused);
+ await assert.rejects(call("act",token,port,{}),{code:"INVALID_ARGUMENT",status:"FAILED",message:"Invalid argument: package"});
+ const [step]=await sequence([{action:"act"}],token,port);
+ assert.equal(step.code,"INVALID_ARGUMENT");
+ assert.equal(step.data.argument,"package");
+ const results=[];
+ await serve(['{"action":"act"}'],r=>results.push(r),()=>connect(token,port));
+ assert.equal(results[0].code,"INVALID_ARGUMENT");
+ assert.equal(results[0].error,"Invalid argument: package");
+});
+
+test("a busy answer is recognized by its code, whatever the sentence says",async t=>{
+ const {sent,port}=await server(t,(req,n)=>n===1?
+  {success:false,code:"BUSY",error:"Đang bận"}:{success:true,status:"COMPLETED",data:{pong:true}});
+ assert.equal((await call("ping",token,port)).data.pong,true);
+ assert.equal(sent.length,2);
+});
+
+test("legacy actions follow codes and still accept an older app's sentences",async()=>{
+ const rejected=[Object.assign(Error("moved"),{code:"NODE_CHANGED"}),Error("Node changed")];
+ for(const error of rejected){
+  let acts=0;
+  const send=async command=>{
+   if(command==="ui_act"){if(++acts===1)throw error;return {status:"DISPATCHED",data:{performed:"click"}};}
+   return {data:{package:"test.app",window:1,snapshot:"s"+acts,geometry:{display_id:4},
+    nodes:[{id:"n"+acts,text:"Next",clickable:true,enabled:true}]}};
+  };
+  await legacy("click",{text:"Next"},send,Date.now()+1000);
+  assert.equal(acts,2);
+ }
+ for(const error of [Object.assign(Error("none"),{code:"DISPLAY_UNAVAILABLE"}),Error("No isolated display session")]){
+  let opened=0,seen=0;
+  const send=async command=>{
+   if(command==="ui_open"){opened++;return {data:{display_id:4}};}
+   if(!seen++)throw error;
+   return {data:{package:"test.app",window:1,snapshot:"s",geometry:{display_id:4},nodes:[{id:"n",text:"Next",bounds:[1,2,3,4]}]}};
+  };
+  const {data}=await legacy("find",{package:"test.app",text:"Next"},send,Date.now()+1000);
+  assert.equal(opened,1);assert.equal(data.count,1);
+ }
+});
+
+async function launcher(t,answer,args){
+ const {execFile}=require("node:child_process");
+ const dir=fs.mkdtempSync(path.join(require("node:os").tmpdir(),"poco-launcher-"));
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ fs.mkdirSync(path.join(dir,"compute"));
+ fs.copyFileSync(path.resolve(__dirname,"../../embedded/poco.cjs"),path.join(dir,"poco.cjs"));
+ fs.writeFileSync(path.join(dir,"poco-android.cjs"),`
+  exports.identity=()=>"";
+  exports.call=async(command,token,port,p)=>{
+   if(p.action==="status")return {data:{terminal:{resume:true}}};
+   const r=${JSON.stringify(answer)};
+   if(r.code)throw Object.assign(Error(r.error),r);
+   return r;
+  };`);
+ fs.writeFileSync(path.join(dir,"compute/compute.cjs"),
+  `exports.perform=async(p,stream,wake)=>{process.stdout.write("woke "+await wake());return {exit_code:0}};`);
+ return new Promise(resolve=>execFile(process.execPath,[path.join(dir,"poco.cjs"),...args],
+  (error,stdout)=>resolve({code:error?.code??0,stdout})));
+}
+test("a refused start does not break the command that would have woken Debian",async t=>{
+ const wake=async answer=>(await launcher(t,answer,["exec","id"])).stdout;
+ assert.equal(await wake({status:"PENDING",data:{launch:"background_requested"}}),"woke true");
+ assert.equal(await wake({code:"VM_STATE_UNKNOWN",status:"FAILED",error:"x",data:{launch:"vm_state_unknown"}}),"woke false");
+});
+test("the launcher prints why the app refused",async t=>{
+ const r=await launcher(t,{code:"ADB_NOT_CONNECTED",status:"FAILED",error:"ADB is not connected",data:{connected:false}},["android","capability",'{"op":"adb_connect"}']);
+ assert.equal(r.code,1);
+ const reply=JSON.parse(r.stdout);
+ assert.equal(reply.error,"ADB_NOT_CONNECTED");
+ assert.equal(reply.message,"ADB is not connected");
+ assert.equal(reply.status,"FAILED");
+ assert.equal(reply.data.connected,false);
+});
+
 test("a rejected action leaves an open socket usable",async t=>{
  const {serve}=require("../ui_session.cjs");
  const {sent,port}=await server(t,(req,n)=>n===1?

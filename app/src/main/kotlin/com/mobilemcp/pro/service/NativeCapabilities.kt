@@ -78,23 +78,26 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
     private val lifecycle=ApplicationLifecycle(context)
     private fun root()=File(context.filesDir,"bridge").apply{mkdirs()}
     private fun staged()=File(context.filesDir,"bridge-staging").apply{mkdirs()}
-    private fun file(n:String):File=File(root(),n).also{require(capValidFilename(n));require(it.canonicalFile.parentFile==root().canonicalFile)}
+    private fun file(n:String):File=File(root(),n).also{needArgument(capValidFilename(n) && it.canonicalFile.parentFile==root().canonicalFile,"name")}
     private fun stage(id:String)=File(staged(),id+".part").also{require(capTransferPattern.matches(id))}
     private fun meta(id:String)=File(staged(),id+".json").also{require(capTransferPattern.matches(id))}
     private fun hash(f:File)=BridgeStreams.hash(f)
-    private fun info(f:File):JsonObject { require(f.isFile);return objectOf("name" to f.name,"size" to f.length(),"sha256" to hash(f)) }
+    private fun stored(p:JsonObject,k:String="name"):File=file(capName(p,k)).also{needState(it.isFile,k,"File not found: "+it.name)}
+    /** A stored file that is still the one the caller described. */
+    private fun verified(p:JsonObject):File=stored(p).also{needState(hash(it)==capDigest(p),"sha256","File content differs: "+it.name)}
+    private fun info(f:File):JsonObject { needState(f.isFile,"name","File not found: "+f.name);return objectOf("name" to f.name,"size" to f.length(),"sha256" to hash(f)) }
     private fun metaRead(id:String)=JsonParser.parseString(meta(id).readText()).asJsonObject
     private fun writeBegin(p:JsonObject):JsonObject {
         val id=capTransferId(p);val n=capName(p);val size=capLong(p,"size");val hash=capDigest(p)
-        require(size>=0)
+        needArgument(size>=0,"size")
         val m=objectOf("name" to n,"size" to size,"sha256" to hash)
         val f=file(n)
         // A partial transfer cannot be rebound to an unrelated completed object.
         val pending=meta(id).exists()
-        if(pending) require(metaRead(id)==m)
-        if(f.exists()){val i=info(f);require(i.get("size").asLong==size && i.get("sha256").asString==hash);return objectOf("state" to "DONE","offset" to size)}
+        if(pending) needState(metaRead(id)==m,"transfer_id","This transfer belongs to another file")
+        if(f.exists()){val i=info(f);needState(i.get("size").asLong==size && i.get("sha256").asString==hash,"name","Another file has this name");return objectOf("state" to "DONE","offset" to size)}
         if(!pending){
-            require(!stage(id).exists())
+            needState(!stage(id).exists(),"transfer_id","This transfer has data but no description")
             val journal=android.util.AtomicFile(meta(id))
             val out=journal.startWrite()
             try { out.write(gson.toJson(m).toByteArray()); journal.finishWrite(out) }
@@ -104,14 +107,16 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
         return objectOf("state" to "READY","offset" to stage(id).length())
     }
     private fun chunk(p:JsonObject):JsonObject {
-        val id=capTransferId(p);val m=metaRead(id);val f=stage(id);require(f.isFile)
+        val id=capTransferId(p);needState(stage(id).isFile,"transfer_id","Transfer not started")
+        val m=metaRead(id);val f=stage(id)
         val offset=capLong(p,"offset");val data=Base64.decode(capString(p,"data_b64"),Base64.NO_WRAP)
-        require(data.isNotEmpty() && data.size<=32768 && offset>=0 && offset<=m.get("size").asLong-data.size)
+        needArgument(data.isNotEmpty() && data.size<=32768,"data_b64")
+        needArgument(offset>=0 && offset<=m.get("size").asLong-data.size,"offset")
         RandomAccessFile(f,"rw").use{out->
             if(offset<out.length()){
-                require(offset+data.size<=out.length())
-                out.seek(offset);val old=ByteArray(data.size);out.readFully(old);require(MessageDigest.isEqual(old,data))
-            }else{require(offset==out.length());out.seek(offset);out.write(data);out.fd.sync()}
+                needState(offset+data.size<=out.length(),"offset","This part overlaps the end of what was received")
+                out.seek(offset);val old=ByteArray(data.size);out.readFully(old);needState(MessageDigest.isEqual(old,data),"data_b64","This part differs from what was received")
+            }else{needState(offset==out.length(),"offset","Parts are missing before this one");out.seek(offset);out.write(data);out.fd.sync()}
             return objectOf("offset" to out.length(),"accepted" to true)
         }
     }
@@ -119,20 +124,19 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
         val id=capTransferId(p);val m=metaRead(id);val f=stage(id);val dst=file(m.get("name").asString)
         if(dst.exists()){
             val receipt=info(dst)
-            require(receipt==m)
+            needState(receipt==m,"transfer_id","Another file has this name")
             if(f.exists())check(f.delete())
             return receipt
         }
-        require(f.isFile && f.length()==m.get("size").asLong && hash(f)==m.get("sha256").asString)
+        needState(f.isFile && f.length()==m.get("size").asLong && hash(f)==m.get("sha256").asString,"transfer_id","The received data is incomplete or differs")
         RequestDeadline.checkTime()
         check(f.renameTo(dst))
         return m
     }
     private fun removeFile(p:JsonObject):JsonObject {
-        val f=file(capName(p))
-        require(f.isFile)
+        val f=stored(p)
         // The digest stays an optional compare-and-delete: when given it must match the file.
-        if(p.has("sha256"))require(hash(f)==capDigest(p))
+        if(p.has("sha256"))needState(hash(f)==capDigest(p),"sha256","File content differs: "+f.name)
         RequestDeadline.checkTime()
         val removed=f.delete()
         if(removed) staged().listFiles()?.forEach { item ->
@@ -143,12 +147,12 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
         return objectOf("removed" to removed,"verified" to !f.exists())
     }
     private fun readFile(p:JsonObject):JsonObject {
-        val f=file(capName(p));require(f.isFile)
-        val off=capLong(p,"offset");val len=capLong(p,"length");require(off>=0 && off<=f.length() && len in 1..32768)
+        val f=stored(p)
+        val off=capLong(p,"offset");val len=capLong(p,"length");needArgument(off>=0 && off<=f.length(),"offset");needArgument(len in 1..32768,"length")
         RandomAccessFile(f,"r").use{r->r.seek(off);val b=ByteArray(minOf(len,f.length()-off).toInt());r.readFully(b)
             return objectOf("offset" to off,"length" to b.size,"next" to off+b.size,"eof" to (off+b.size==f.length()),"data_b64" to Base64.encodeToString(b,Base64.NO_WRAP))}
     }
-    private fun tree():Uri=treeUri(context)?:throw SecurityException("Select a folder in AI Connector first")
+    private fun tree():Uri=treeUri(context)?:throw PermissionNeeded("shared_folder")
     private data class Doc(val id:String,val name:String,val mime:String,val size:Long)
     private fun children(u:Uri):List<Doc>{
         val cr=context.contentResolver;val id=DocumentsContract.getTreeDocumentId(u)
@@ -160,21 +164,21 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
         return list
     }
     private fun importTree(p:JsonObject):JsonObject {
-        val u=tree();val source=capString(p,"source");val dst=file(capName(p));require(!dst.exists())
-        val matches=children(u).filter{it.name==source && it.mime!=DocumentsContract.Document.MIME_TYPE_DIR};require(matches.size==1)
+        val u=tree();val source=capString(p,"source");val dst=file(capName(p));needState(!dst.exists(),"name","A file already has this name")
+        val matches=children(u).filter{it.name==source && it.mime!=DocumentsContract.Document.MIME_TYPE_DIR};needState(matches.size==1,"source","File not found in the shared folder")
         val temp=File.createTempFile("import-",".part",staged())
         try{
             val digest=context.contentResolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(u,matches[0].id))?.use{input->temp.outputStream().use{BridgeStreams.copy(input,it)}}?:throw IOException("No stream")
             RequestDeadline.checkTime()
-            require(!dst.exists() && temp.renameTo(dst));return objectOf("name" to dst.name,"size" to dst.length(),"sha256" to digest)
+            needState(!dst.exists() && temp.renameTo(dst),"name","A file already has this name");return objectOf("name" to dst.name,"size" to dst.length(),"sha256" to digest)
         }finally{temp.delete()}
     }
     private fun exportTree(p:JsonObject):JsonObject {
-        val u=tree();val f=file(capName(p));require(f.isFile)
-        val n=capString(p,"destination");require(n.isNotBlank() && '/' !in n && n!="." && n!="..")
-        require(children(u).none{it.name==n})
+        val u=tree();val f=stored(p)
+        val n=capString(p,"destination");needArgument(n.isNotBlank() && '/' !in n && n!="." && n!="..","destination")
+        needState(children(u).none{it.name==n},"destination","A file already has this name")
         val cr=context.contentResolver
-        require(cr.persistedUriPermissions.any{it.uri==u && it.isWritePermission})
+        if(cr.persistedUriPermissions.none{it.uri==u && it.isWritePermission})throw PermissionNeeded("shared_folder")
         val parent=DocumentsContract.buildDocumentUriUsingTree(u,DocumentsContract.getTreeDocumentId(u))
         RequestDeadline.checkTime()
         val target=DocumentsContract.createDocument(cr,parent,capString(p,"mime"),n)?:throw IOException("Create rejected")
@@ -204,49 +208,49 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
         val pm=context.getSystemService(PowerManager::class.java);val kg=context.getSystemService(KeyguardManager::class.java)
         return objectOf("model" to Build.MODEL,"sdk" to Build.VERSION.SDK_INT,"battery_level" to b?.getIntExtra(BatteryManager.EXTRA_LEVEL,-1),"battery_scale" to b?.getIntExtra(BatteryManager.EXTRA_SCALE,100),"charging" to (b?.getIntExtra(BatteryManager.EXTRA_PLUGGED,0)!=0),"interactive" to pm.isInteractive,"locked" to kg.isDeviceLocked,"idle" to pm.isDeviceIdleMode,"available_ram_bytes" to mem.availMem,"total_ram_bytes" to mem.totalMem,"private_storage_free_bytes" to context.filesDir.usableSpace,"network" to network())
     }
-    private fun stream(p:JsonObject)=when(capString(p,"stream")){"music"->AudioManager.STREAM_MUSIC;"ring"->AudioManager.STREAM_RING;"alarm"->AudioManager.STREAM_ALARM;"notification"->AudioManager.STREAM_NOTIFICATION;else->throw IllegalArgumentException("stream")}
+    private fun stream(p:JsonObject)=when(capString(p,"stream")){"music"->AudioManager.STREAM_MUSIC;"ring"->AudioManager.STREAM_RING;"alarm"->AudioManager.STREAM_ALARM;"notification"->AudioManager.STREAM_NOTIFICATION;else->throw InvalidArgument("stream")}
     private fun audio(p:JsonObject,write:Boolean):JsonObject {
         val a=context.getSystemService(AudioManager::class.java);val s=stream(p);val before=a.getStreamVolume(s);val min=a.getStreamMinVolume(s);val max=a.getStreamMaxVolume(s)
-        if(write){val n=capLong(p,"volume");require(n in min.toLong()..max.toLong() && capLong(p,"expected_before")==before.toLong());a.setStreamVolume(s,n.toInt(),0)}
+        if(write){val n=capLong(p,"volume");needArgument(n in min.toLong()..max.toLong(),"volume");needState(capLong(p,"expected_before")==before.toLong(),"expected_before","The volume is now $before");a.setStreamVolume(s,n.toInt(),0)}
         val now=a.getStreamVolume(s);return objectOf("before" to before,"volume" to now,"min" to min,"max" to max,"verified" to (!write||now==capLong(p,"volume").toInt()))
     }
     private fun launch(intent:Intent):JsonObject {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val resolved=intent.resolveActivity(context.packageManager)?:throw IllegalArgumentException("No resolvable activity")
+        val resolved=intent.resolveActivity(context.packageManager)?:throw StateMismatch("activity","No app can open this")
         context.startActivity(intent)
         return objectOf("dispatch_ack" to true,"package" to resolved.packageName,"outcome_verified" to false)
     }
     private fun view(p:JsonObject):JsonObject {
         val u=Uri.parse(capString(p,"url"));val scheme=u.scheme?.lowercase().orEmpty()
-        require(scheme.matches(Regex("[a-z][a-z0-9+.-]*")))
-        if(scheme in setOf("http","https"))require(!u.host.isNullOrBlank())
+        needArgument(scheme.matches(Regex("[a-z][a-z0-9+.-]*")),"url")
+        if(scheme in setOf("http","https"))needArgument(!u.host.isNullOrBlank(),"url")
         // Any scheme is dispatched; Android decides whether a handler exists and may open it.
         val intent=Intent(Intent.ACTION_VIEW,u)
         if(scheme=="http"||scheme=="https")intent.addCategory(Intent.CATEGORY_BROWSABLE)
         p.get("package")?.takeIf{it.isJsonPrimitive&&it.asJsonPrimitive.isString}?.asString?.let{pkg->
-            require(pkg.matches(Regex("[A-Za-z0-9_.]{3,160}")));intent.setPackage(pkg)}
+            needArgument(pkg.matches(Regex("[A-Za-z0-9_.]{3,160}")),"package");intent.setPackage(pkg)}
         return launch(intent)
     }
     private fun settings(p:JsonObject):JsonObject {
         val action=when(capString(p,"page")){"wifi"->Settings.ACTION_WIFI_SETTINGS;"network"->Settings.ACTION_WIRELESS_SETTINGS;"bluetooth"->Settings.ACTION_BLUETOOTH_SETTINGS;"sound"->Settings.ACTION_SOUND_SETTINGS;"display"->Settings.ACTION_DISPLAY_SETTINGS;"battery"->Settings.ACTION_BATTERY_SAVER_SETTINGS;"notifications"->Settings.ACTION_APP_NOTIFICATION_SETTINGS
             // Any other value is taken as a literal intent action; Android resolves or refuses it.
-            else->capString(p,"page").takeIf{it.length in 3..200 && '.' in it && it.all{c->c.isLetterOrDigit()||c=='.'||c=='_'}}?:throw IllegalArgumentException("page")}
+            else->capString(p,"page").takeIf{it.length in 3..200 && '.' in it && it.all{c->c.isLetterOrDigit()||c=='.'||c=='_'}}?:throw InvalidArgument("page")}
         val intent=Intent(action)
         if(action==Settings.ACTION_APP_NOTIFICATION_SETTINGS){
-            val pkg=capString(p,"package");require(pkg.matches(Regex("[A-Za-z0-9_.]{3,160}")))
+            val pkg=capString(p,"package");needArgument(pkg.matches(Regex("[A-Za-z0-9_.]{3,160}")),"package")
             intent.putExtra(Settings.EXTRA_APP_PACKAGE,pkg)
         }
         return launch(intent)
     }
     private fun imageInfo(f:File):JsonObject {
-        require(f.isFile);val o=BitmapFactory.Options().apply{inJustDecodeBounds=true};BitmapFactory.decodeFile(f.path,o);require(o.outWidth>0&&o.outHeight>0)
+        val o=BitmapFactory.Options().apply{inJustDecodeBounds=true};BitmapFactory.decodeFile(f.path,o);needState(o.outWidth>0&&o.outHeight>0,"name","Not an image: "+f.name)
         return objectOf("name" to f.name,"width" to o.outWidth,"height" to o.outHeight,"mime" to o.outMimeType)
     }
     private fun nativeOcr(p:JsonObject):JsonObject {
-        val f=file(capName(p));val i=imageInfo(f)
+        val f=stored(p);val i=imageInfo(f)
         val w=i.get("width").asInt;val h=i.get("height").asInt
         val max=p.get("max_edge")?.asInt?:3000
-        require(max in 256..8192)
+        needArgument(max in 256..8192,"max_edge")
         var sample=1
         while(maxOf(w,h)/sample>max && sample<Int.MAX_VALUE/2)sample*=2
         val bitmap=BitmapFactory.decodeFile(f.path,BitmapFactory.Options().apply{inSampleSize=sample})?:throw IOException("Image decode failed")
@@ -273,8 +277,8 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
         }
     }
     private fun thumbnail(p:JsonObject):JsonObject {
-        val f=file(capName(p));val dst=file(capName(p,"output"));require(!dst.exists())
-        val i=imageInfo(f);val max=capLong(p,"max_edge");require(max in 1..4096)
+        val f=stored(p);val dst=file(capName(p,"output"));needState(!dst.exists(),"output","A file already has this name")
+        val i=imageInfo(f);val max=capLong(p,"max_edge");needArgument(max in 1..4096,"max_edge")
         val w=i.get("width").asInt;val h=i.get("height").asInt;var sample=1
         while(maxOf(w,h)/sample>max*2 && sample<Int.MAX_VALUE/2)sample*=2
         val b=BitmapFactory.decodeFile(f.path,BitmapFactory.Options().apply{inSampleSize=sample})?:throw IOException("Decode failed")
@@ -283,19 +287,19 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
             val ratio=minOf(1.0,max.toDouble()/maxOf(b.width,b.height))
             val scaled=Bitmap.createScaledBitmap(b,maxOf(1,(b.width*ratio).toInt()),maxOf(1,(b.height*ratio).toInt()),true)
             try{temp.outputStream().use{require(scaled.compress(Bitmap.CompressFormat.PNG,100,it))}}finally{if(scaled!==b)scaled.recycle()}
-            require(temp.renameTo(dst));return objectOf("file" to info(dst),"image" to imageInfo(dst))
+            needState(temp.renameTo(dst),"output","A file already has this name");return objectOf("file" to info(dst),"image" to imageInfo(dst))
         }finally{b.recycle();temp.delete()}
     }
     private fun media(p:JsonObject,control:Boolean):JsonObject {
-        require(accessGranted(context))
+        if(!accessGranted(context))throw PermissionNeeded("notification_access")
         val sessions=context.getSystemService(MediaSessionManager::class.java).getActiveSessions(ComponentName(context,PilotNotificationService::class.java))
         if(!control)return objectOf("sessions" to sessions.map{objectOf("package" to it.packageName,"state" to it.playbackState?.state,"actions" to it.playbackState?.actions)})
-        val matches=sessions.filter{it.packageName==capString(p,"package")};require(matches.size==1)
-        val c=matches[0];val state=c.playbackState?:throw IllegalArgumentException("No playback state")
-        require(capLong(p,"expected_state")==state.state.toLong())
+        val matches=sessions.filter{it.packageName==capString(p,"package")};needState(matches.size==1,"package","This app has no single media session")
+        val c=matches[0];val state=c.playbackState?:throw StateMismatch("package","This app reports no playback state")
+        needState(capLong(p,"expected_state")==state.state.toLong(),"expected_state","The playback state is now "+state.state)
         val action=capString(p,"action")
-        val flag=when(action){"play"->PlaybackState.ACTION_PLAY;"pause"->PlaybackState.ACTION_PAUSE;"next"->PlaybackState.ACTION_SKIP_TO_NEXT;"previous"->PlaybackState.ACTION_SKIP_TO_PREVIOUS;else->throw IllegalArgumentException("action")}
-        require(state.actions and flag!=0L)
+        val flag=when(action){"play"->PlaybackState.ACTION_PLAY;"pause"->PlaybackState.ACTION_PAUSE;"next"->PlaybackState.ACTION_SKIP_TO_NEXT;"previous"->PlaybackState.ACTION_SKIP_TO_PREVIOUS;else->throw InvalidArgument("action")}
+        needState(state.actions and flag!=0L,"action","The player does not offer this now")
         when(action){"play"->c.transportControls.play();"pause"->c.transportControls.pause();"next"->c.transportControls.skipToNext();"previous"->c.transportControls.skipToPrevious()}
         return objectOf("dispatch_ack" to true,"outcome_verified" to false)
     }
@@ -303,8 +307,8 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
         RequestDeadline.run(r.expiresAtMs){ execute(r) }
     private fun execute(r:CommandRequest):CommandResponse {
         return try{
-            val p=r.params?:throw IllegalArgumentException("params")
-            val op=capString(p,"op");require(op in CommandCatalog.capabilities)
+            val p=r.params?:throw InvalidArgument("params")
+            val op=capString(p,"op");if(op !in CommandCatalog.capabilities)throw Refusal(FailureCode.UNKNOWN_COMMAND,"op","Unknown operation: $op")
             val result=when(op){
                 "catalog"->RuntimeHealth.catalog(context)
                 "computing"->EmbeddedRdc.handle(context,p)
@@ -318,7 +322,7 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
                 "jobs"->jobs()
                 "apk_cancel_session"->com.mobilemcp.pro.NativePackageInstall.cancel(context,capLong(p,"session_id").toInt())
                 "apk_external_handlers"->{
-                    val f=file(capName(p));require(f.isFile && hash(f)==capDigest(p))
+                    val f=verified(p)
                     val uri=FileProvider.getUriForFile(context,context.packageName+".bridge",f)
                     val intent=Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     objectOf("handlers" to context.packageManager.queryIntentActivities(intent,0).map{
@@ -326,7 +330,7 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
                     })
                 }
                 "apk_install_shizuku","apk_install_embedded","apk_install_adb"->synchronized(fileLock){
-                    val parts=p.getAsJsonArray("files").map{item->val q=item.asJsonObject;val f=file(capName(q));require(f.isFile && hash(f)==capDigest(q));f}
+                    val parts=capFiles(p).map(::verified)
                     if(op=="apk_install_adb")AdbPackageInstaller.install(context,parts,capString(p,"package")) else EmbeddedInstaller.install(context,parts,capString(p,"package"))
                 }
                 "apk_fixture_inspect"->synchronized(fileLock){EmbeddedSplitFixture.inspect(context)}
@@ -342,14 +346,14 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
                 "apk_installer_connection"->InstallerConnection.status(context)
                 "apk_sessions"->com.mobilemcp.pro.NativePackageInstall.sessions(context)
                 "apk_open_confirmation"->com.mobilemcp.pro.NativePackageInstall.openConfirmation(context,capLong(p,"session_id").toInt())
-                "apk_import_sources"->synchronized(fileLock){val f=file(capName(p));require(f.isFile && hash(f)==capDigest(p));lifecycle.importSources(JsonParser.parseString(f.readText()))}
+                "apk_import_sources"->synchronized(fileLock){val f=verified(p);lifecycle.importSources(JsonParser.parseString(f.readText()))}
                 "apk_export_sources"->lifecycle.exportSources()
-                "apk_install_archive"->synchronized(fileLock){val f=file(capName(p));require(f.isFile && hash(f)==capDigest(p));lifecycle.installArchive(p,f,root())}
+                "apk_install_archive"->synchronized(fileLock){val f=verified(p);lifecycle.installArchive(p,f,root())}
                 "apk_reconcile"->synchronized(fileLock){lifecycle.reconcile(p,root())}
                 "apk_reconcile_all"->synchronized(fileLock){lifecycle.reconcileAll(root())}
                 "apk_update"->synchronized(fileLock){lifecycle.reconcile(p,root(),true)}
                 "apk_external_install"->synchronized(fileLock){
-                    val f=file(capName(p));require(f.isFile && hash(f)==capDigest(p))
+                    val f=verified(p)
                     val uri=FileProvider.getUriForFile(context,context.packageName+".bridge",f)
                     val intent=Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive")
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -362,30 +366,30 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
                 "apk_schedule_cancel"->LifecycleSchedule.cancel(context)
                 "apk_select"->lifecycle.select(p)
                 "apk_prepare"->synchronized(fileLock){lifecycle.prepare(p,root())}
-                "apk_unpack"->synchronized(fileLock){val f=file(capName(p));require(f.isFile && hash(f)==capDigest(p));lifecycle.unpack(p,f,root())}
+                "apk_unpack"->synchronized(fileLock){val f=verified(p);lifecycle.unpack(p,f,root())}
                 "apk_source_search"->lifecycle.searchSources(p)
                 "apk_community_config"->lifecycle.communityConfig(p)
                 "apk_update_health"->lifecycle.updateHealth(p)
                 "apk_check"->lifecycle.check(p)
                 "apk_check_all"->lifecycle.checkAll()
                 "apk_install_set"->synchronized(fileLock){
-                    val parts=p.getAsJsonArray("files").map { item -> val q=item.asJsonObject; val f=file(capName(q)); require(f.isFile && hash(f)==capDigest(q)); f }
+                    val parts=capFiles(p).map(::verified)
                     com.mobilemcp.pro.NativePackageInstall.installSet(context,parts,capString(p,"package"),p.get("user_action")?.asBoolean==true)
                 }
                 "apk_release"->lifecycle.release(p)
                 "apk_download"->synchronized(fileLock){lifecycle.download(p,file(capName(p)))}
-                "apk_inspect"->lifecycle.inspect(file(capName(p)))
+                "apk_inspect"->lifecycle.inspect(stored(p))
                 "apk_track"->lifecycle.track(p)
                 "apk_tracked"->lifecycle.tracked()
                 "apk_untrack"->lifecycle.untrack(p)
                 "apk_install_info"->com.mobilemcp.pro.NativePackageInstall.info(context)
                 "apk_status"->com.mobilemcp.pro.NativePackageInstall.status(context,capLong(p,"session_id").toInt())
                 "apk_install"->synchronized(fileLock){
-                    val f=file(capName(p));require(f.isFile && hash(f)==capDigest(p))
+                    val f=verified(p)
                     com.mobilemcp.pro.NativePackageInstall.install(context,f,capString(p,"package"),p.get("user_action")?.asBoolean==true)
                 }
-                "notifications"->PilotNotificationService.instance?.snapshot(p)?:throw SecurityException("Notification access not connected")
-                "notification_reply"->PilotNotificationService.instance?.reply(p)?:throw SecurityException("Notification access not connected")
+                "notifications"->PilotNotificationService.instance?.snapshot(p)?:throw PermissionNeeded("notification_access")
+                "notification_reply"->PilotNotificationService.instance?.reply(p)?:throw PermissionNeeded("notification_access")
                 "media_list","media_control"->media(p,op=="media_control")
                 else->synchronized(fileLock){
                     when(op){
@@ -396,26 +400,20 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
                         "file_read"->readFile(p)
                         "file_list"->objectOf("files" to root().listFiles().orEmpty().filter{it.isFile}.sortedBy{it.name}.map{objectOf("name" to it.name,"size" to it.length())})
                         "file_remove"->removeFile(p)
-                        "file_share"->{val f=file(capName(p));require(f.isFile&&hash(f)==capDigest(p));val uri=FileProvider.getUriForFile(context,context.packageName+".bridge",f)
+                        "file_share"->{val f=verified(p);val uri=FileProvider.getUriForFile(context,context.packageName+".bridge",f)
                             launch(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(capString(p,"mime")).putExtra(Intent.EXTRA_STREAM,uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),"Share file"))}
                         "tree_list"->objectOf("children" to children(tree()).map{objectOf("name" to it.name,"mime" to it.mime,"size" to it.size)})
                         "tree_import"->importTree(p)
                         "tree_export"->exportTree(p)
-                        "image_info"->imageInfo(file(capName(p)))
+                        "image_info"->imageInfo(stored(p))
                         "image_ocr"->nativeOcr(p)
                         "image_thumbnail"->thumbnail(p)
-                        else->throw IllegalArgumentException("op")
+                        else->throw Refusal(FailureCode.UNKNOWN_COMMAND,"op","Unknown operation: $op")
                     }
                 }
             }
-            val state=result.get("install_state")?.asString
-            val status=installExecutionStatus(state,result.get("outcome_verified")?.takeUnless{it.isJsonNull}?.asBoolean)
-            if(status==com.mobilemcp.pro.model.ExecutionStatus.FAILED) CommandResponse(r.id,false,result,result.get("message")?.asString,status)
-            else CommandResponse.success(r.id,result,status)
-        }catch(e:java.util.concurrent.TimeoutException){CommandResponse.error(r.id,"Request expired during execution")}
-        catch(e:SecurityException){CommandResponse.error(r.id,"Required Android permission or selected scope unavailable")}
-        catch(e:IllegalArgumentException){CommandResponse.error(r.id,"Invalid capability arguments or current state mismatch")}
-        catch(e:Exception){CommandResponse.error(r.id,"Capability failed or outcome uncertain; inspect state")}
+            capabilityResponse(r.id,op,p,result)
+        }catch(e:Exception){failed(r.id,e,FailureCode.OUTCOME_UNCERTAIN,"Capability failed or outcome uncertain; inspect state")}
     }
 }
 

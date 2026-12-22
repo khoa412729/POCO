@@ -22,7 +22,7 @@ function delivery(ws,request,active,localDeadline) {
  }
  function retry(response){
   if(response.id!==request.id || response.success!==false ||
-     response.error!=="Busy: request not queued")return false;
+     (response.code ? response.code!=="BUSY" : response.error!=="Busy: request not queued"))return false;
   if(scheduled)return true;
   const wait=Math.ceil(delay*(0.5+Math.random()));
   if(performance.now()+wait>=localDeadline)return false;
@@ -33,7 +33,7 @@ function delivery(ws,request,active,localDeadline) {
  return {send,retry,cancel:()=>clearTimeout(scheduled)};
 }
 function failure(r) {
- return Object.assign(Error(r.error||"Command failed"),{status:r.status,data:r.data,id:r.id});
+ return Object.assign(Error(r.error||"Command failed"),{status:r.status,code:r.code,data:r.data,id:r.id});
 }
 // One socket per session. The CLI and sequence APIs share the same framing,
 // deadline, request correlation and explicit pre-admission retry semantics.
@@ -130,7 +130,7 @@ async function sequence(steps,token,port=8765) {
    try{
     const result=await connection.execute(step.action,step.params);
     out.push({...result,ms:Math.round(performance.now()-t)});
-   }catch(e){out.push({action:step.action,ok:false,reason:e.message,status:e.status,data:e.data});break}
+   }catch(e){out.push({action:step.action,ok:false,reason:e.message,status:e.status,code:e.code,data:e.data});break}
   }
   return out;
  }finally{connection.close()}
@@ -143,7 +143,7 @@ if(require.main===module){
   return action==="--ping-batch"?sequence(Array.from({length:20},()=>({action:"ping"})),token):
     call(action,token,8765,process.argv[3]?JSON.parse(process.argv[3]):undefined);
  })().then(r=>console.log(JSON.stringify(r))).catch(e=>{
-  console.error(e.status?JSON.stringify({ok:false,status:e.status,error:e.message,data:e.data}):e.message);
+  console.error(e.status?JSON.stringify({ok:false,status:e.status,code:e.code,error:e.message,data:e.data}):e.message);
   process.exitCode=1;
  });
 }

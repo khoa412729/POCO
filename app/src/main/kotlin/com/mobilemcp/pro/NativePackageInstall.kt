@@ -34,7 +34,7 @@ internal object NativePackageInstall {
         addProperty("device_owner_provisioning_allowed",dpm.isProvisioningAllowed(android.app.admin.DevicePolicyManager.ACTION_PROVISION_MANAGED_DEVICE))
     }
     fun status(c:Context,id:Int):JsonObject{
-        val data=prefs(c).getString(id.toString(),null)?:throw IllegalArgumentException("Unknown install session")
+        val data=prefs(c).getString(id.toString(),null)?:throw com.mobilemcp.pro.service.StateMismatch("session_id","Unknown install session")
         return JsonParser.parseString(data).asJsonObject.apply {
             addProperty("session_present",c.packageManager.packageInstaller.getSessionInfo(id)!=null)
             if(get("install_state")?.asString=="PENDING_USER_ACTION"){
@@ -70,7 +70,7 @@ internal object NativePackageInstall {
     }
     fun openConfirmation(c:Context,id:Int):JsonObject {
         val rec=status(c,id)
-        require(rec.get("install_state").asString=="PENDING_USER_ACTION")
+        com.mobilemcp.pro.service.needState(rec.get("install_state").asString=="PENDING_USER_ACTION","session_id","This install does not wait for a confirmation")
         val n=c.getSystemService(NotificationManager::class.java).activeNotifications.firstOrNull{it.id==id}
             ?: return rec.apply{addProperty("confirmation_open_requested",false);addProperty("message","Android confirmation notification no longer available")}
         val pi=n.notification.contentIntent?:return rec.apply{addProperty("confirmation_open_requested",false);addProperty("message","Android confirmation intent unavailable")}

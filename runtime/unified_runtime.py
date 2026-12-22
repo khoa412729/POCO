@@ -36,8 +36,19 @@ def resumable_read(d,plan):
     return (d["state"]=="IN_FLIGHT" and n<len(plan) and
             d.get("active")==plan[n]["id"] and plan[n]["op"] in READ_ONLY)
 
-def interrupted(d,path,reason,*,dispatched=None):
+def plan_status(d):
+    """The shared result word for a plan record; `state` keeps the detail."""
+    if d["state"]=="DONE":
+        # A step can be accepted by Android without anyone having checked its effect.
+        return "DISPATCHED" if any(row["status"]=="DISPATCHED" for row in d["results"]) else "COMPLETED"
+    if d["state"]!="PAUSED":return "PENDING"
+    if d["next"]:return "PARTIAL"
+    return "FAILED" if d.get("action_dispatched") is False else "PENDING"
+
+def interrupted(d,path,reason,*,dispatched=None,error=None):
     retry=dispatched is False
+    code=error and u.failure_code(error)
+    if code:d["code"]=code
     d.update(state="PAUSED" if retry else "BLOCKED",reason=reason,action_dispatched=dispatched,
              recovery="RESUME_FROM_CHECKPOINT" if retry else "RECONCILE_BEFORE_RESUME")
     if retry:d.pop("active",None)
@@ -49,7 +60,7 @@ def catalog():
         'version': VERSION,
         'adoption_revision': ADOPTION_REVISION,
         'skill': uhci_context(),
-        'capabilities': [{'op': op, 'category': category(op), 'read_only': op in READ_ONLY, 'args': gw.SCHEMA[op], 'outputs': gw.OUTPUTS[op]} for op in sorted(ALL)],
+        'capabilities': [{'op': op, 'via': 'plan', 'category': category(op), 'read_only': op in READ_ONLY, 'args': gw.SCHEMA[op], 'outputs': gw.OUTPUTS[op]} for op in sorted(ALL)],
         'stream_role': 'advisory_only',
         'planner': 'ChatGPT typed plan',
         'virtual_backend': {
@@ -267,7 +278,7 @@ def guard(c,op):
         raise RuntimeError("Runtime readiness not verified")
     try:pkg=c("ui-current").get("package")
     except RuntimeError as err:
-        if str(err) in u.WINDOW_UNAVAILABLE:raise InteractionUnavailable("NO_ACCESSIBLE_WINDOW") from None
+        if u.failure_code(err) in u.WINDOW_UNAVAILABLE:raise InteractionUnavailable("NO_ACCESSIBLE_WINDOW") from None
         raise
     if not isinstance(pkg,str) or not pkg:raise RuntimeError("Foreground identity unverified")
     return True
@@ -284,7 +295,7 @@ def advance(c,plan,d,path,*,limit=None,budget=None,dispatch=gw.dispatch,gate=gua
     start=time.monotonic();outputs=restore(d,plan);count=0
     if resumable_read(d,plan):
         d.pop("active");d["state"]="READY"
-    for key in ("reason","recovery","action_dispatched"):d.pop(key,None)
+    for key in ("reason","code","recovery","action_dispatched"):d.pop(key,None)
     while d["next"]<len(plan) and count<limit:
         i=d["next"];step=plan[i];op=step["op"]
         # Budget checked between steps; each underlying operation has its own bound.
@@ -309,8 +320,8 @@ def advance(c,plan,d,path,*,limit=None,budget=None,dispatch=gw.dispatch,gate=gua
         except InteractionUnavailable as err:
             interrupted(d,path,str(err),dispatched=False)
             return d,outputs
-        except Exception:
-            interrupted(d,path,"PRE_DISPATCH_CHECK_FAILED",dispatched=False)
+        except Exception as error:
+            interrupted(d,path,"PRE_DISPATCH_CHECK_FAILED",dispatched=False,error=error)
             return d,outputs
         d.pop("reason",None);d["state"]="IN_FLIGHT";d["active"]=step["id"];ar.atomic(path,d)
         t=time.monotonic()
@@ -325,9 +336,9 @@ def advance(c,plan,d,path,*,limit=None,budget=None,dispatch=gw.dispatch,gate=gua
             rejected=op=="dispatch_control" and isinstance(data,dict) and data.get("action_dispatched") is False
             if op in READ_ONLY or rejected:
                 reason="DISPATCH_REJECTED" if rejected else "OBSERVATION_UNVERIFIED"
-                interrupted(d,path,reason,dispatched=False)
+                interrupted(d,path,reason,dispatched=False,error=error)
             else:
-                interrupted(d,path,"OUTCOME_REVIEW_REQUIRED")
+                interrupted(d,path,"OUTCOME_REVIEW_REQUIRED",error=error)
             return d,outputs
         outputs[step["id"]]=out
         row={"id":step["id"],"op":op,"category":category(op),
@@ -472,6 +483,7 @@ def serve_virtual(serial,package,*,sdk_controls=False,auto=False,local=False,phy
                 print(json.dumps(response),flush=True)
             except Exception as e:
                 response={"ok":False,"error":str(e)[:180]}
+                if u.failure_code(e):response["code"]=u.failure_code(e)
                 # Input may have reached Android before the display owner died: never claim either way.
                 if not physical and isinstance(op,str) and op in DISPATCHING:
                     if not dispatching:
@@ -538,5 +550,5 @@ def main():
     elif len(sys.argv)==4 and sys.argv[1]=="--resume":id=sys.argv[2];plan=validate(json.loads(sys.argv[3]))
     else:raise ValueError("Use --capabilities, --validate PLAN, --execute PLAN, --resume ID PLAN")
     d,out=run_plan(plan,id)
-    print(json.dumps({"id":d["id"],"state":d["state"],"passed":sum(row["status"]=="PASS" for row in d["results"]),"dispatched":sum(row["status"]=="DISPATCHED" for row in d["results"]),"total":d["total"],"outputs":out,"reason":d.get("reason"),"recovery":d.get("recovery"),"action_dispatched":d.get("action_dispatched")},ensure_ascii=False))
+    print(json.dumps({"id":d["id"],"status":plan_status(d),"state":d["state"],"passed":sum(row["status"]=="PASS" for row in d["results"]),"dispatched":sum(row["status"]=="DISPATCHED" for row in d["results"]),"total":d["total"],"outputs":out,"reason":d.get("reason"),"code":d.get("code"),"recovery":d.get("recovery"),"action_dispatched":d.get("action_dispatched")},ensure_ascii=False))
 if __name__=="__main__":main()

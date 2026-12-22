@@ -179,12 +179,12 @@ class Editor:
                 if n.get("focused"):return n
                 try:self.a.act("focus_input",n["id"],effect="edit");break
                 except RuntimeError as err:
-                    if attempt or str(err) not in u.STALE_TARGET:raise
+                    if attempt or u.failure_code(err) not in u.STALE_TARGET:raise
             return self.await_state(lambda n:n.get("focused"))
         try:self.a.act("click",n["id"])
         except RuntimeError as e:
             # Only pre-action rejection or explicit action rejection; never retry a timeout.
-            if str(e)!=u.ACTION_REJECTED and str(e) not in u.STALE_TARGET:raise
+            if u.failure_code(e) not in u.STALE_TARGET|{"ACTION_REJECTED"}:raise
             n=self.observe()
             if n.get("focused"):return n
             b=n["bounds"]
@@ -241,7 +241,7 @@ class Editor:
         try:
             result=self.commit(t,target)
         except RuntimeError as err:
-            if str(err)!="Native input readback unavailable; no dispatch":raise
+            if u.failure_code(err)!="INPUT_READBACK_UNAVAILABLE":raise
             n=self.stable_editor()
             if not n.get("focused") or value(n)!=original or (n.get("selection_start"),n.get("selection_end"))!=(start,end):
                 raise RuntimeError("Editor changed after native rejection; no fallback") from err

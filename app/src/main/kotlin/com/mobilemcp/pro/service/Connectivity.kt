@@ -6,6 +6,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.provider.Settings
 import com.google.gson.JsonObject
+import com.mobilemcp.pro.model.FailureCode
 
 /** Runs on the existing recovery worker. No second scheduler or network listener. */
 internal object Connectivity {
@@ -148,19 +149,18 @@ internal object Connectivity {
     fun handle(c: Context, args: JsonObject): JsonObject {
         when (args.get("action")?.asString ?: "status") {
             "configure" -> {
-                require(args.get("enabled")?.let { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean } == true)
-                configure(c, args["enabled"].asBoolean)
+                configure(c, capBoolean(args,"enabled"))
             }
             "restore" -> prepare(c, explicit = true)
             "guest_restore" -> {
-                require(args.get("enabled")?.let { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean } == true)
+                val enabled = capBoolean(args,"enabled")
                 // Same monitor as GuestAdbRestore's final decision, so a revocation is never overtaken.
                 synchronized(this) {
-                    check(prefs(c).edit().putBoolean("guest_restore", args["enabled"].asBoolean).commit())
+                    check(prefs(c).edit().putBoolean("guest_restore", enabled).commit())
                 }
             }
             "status" -> Unit
-            else -> throw IllegalArgumentException("Unknown connectivity action")
+            else -> throw Refusal(FailureCode.UNKNOWN_COMMAND, "action", "Unknown connectivity action")
         }
         return status(c)
     }
