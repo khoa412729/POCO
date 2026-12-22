@@ -48,7 +48,7 @@ Research-only checkpoint; continued experiments do not imply adopting any backen
 
 - [Open runtime guards, locked-screen execution and generic-tool agent v20 (2026-12-21)](2026-12-21-POCO-Generic-Agent-v20-Research.md) — runtime guards removed (Android's kept), device-wide offline Nano run, observe/act under keyguard, one generic tool set on unseen tasks: Settings PASS, files/browser/multi-app FAIL by repetition and drift; private surfaces reached, evidence redacted.
 
-- [Compiling an LLM for the MT6899 NPU (2026-12-22)](2026-12-22-POCO-NPU-AOT-Research.md) — the generic Qwen3-0.6B is rejected for its format; an own INT8/INT16 build runs fully on the phone's NPU: a 678-token prompt in 0.95 s (CPU 4.1 s), 30 tokens/s decode (CPU 60), about 1/50 of the CPU time. Shell only, 1,024-token context. Qwen3-1.7B also compiled on the phone and ran once, but took more than 6 GB; half of that is a spare copy that can be released.
+- [Compiling an LLM for the MT6899 NPU (2026-12-22)](2026-12-22-POCO-NPU-AOT-Research.md) — the generic Qwen3-0.6B is rejected for its format; an own INT8/INT16 build runs fully on the phone's NPU: a 678-token prompt in 0.95 s (CPU 4.1 s), 30 tokens/s decode (CPU 60), about 1/50 of the CPU time. Shell only, 1,024-token context. Qwen3-1.7B also compiled on the phone and runs beside POCO and the Debian VM, at about 8 tokens/s, once a spare copy of 3 GB is released.
 
 ## Clean Foundation
 

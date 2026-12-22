@@ -1,0 +1,30 @@
+Second load of the whole Qwen3-1.7B bundle on the phone's NPU, with released copies (npu_run + release_copy.h). 22 Dec 2026, 17:33:50-17:34:28 ICT,
+uid 2000 shell, 13 prompts of prompts.txt, greedy, on battery, screen on, 35.2 C before and after. Exit code 0.
+INIT_MS 8739
+RELEASED 15 copies 2949 MB
+MEM after_init VmHWM 792452 kB, VmRSS 101120 kB, RssAnon 50596 kB; end VmRSS 115224 kB, RssAnon 59404 kB
+i  total_ms ttft_s decode_tps prefill_tokens decode_tokens answer (scored: i 3-12)
+0   925 0.643 8.2 29  3  42
+1  2652 1.070 6.3 30 10  Thủ đô Việt Nam là Hà Nội.
+2  3444 0.818 9.0 26 24  Exercise improves cardiovascular health. It helps reduce the risk of chronic diseases. It boosts mental well-being and energy levels.
+3  2368 0.764 6.4 28 11  23 + 19 = 42
+4  1495 1.094 6.4 24  3  Tokyo
+5  1509 1.263 5.8 28  2  Paris
+6  1641 1.067 8.1 27  5  cat (with an emoji)
+7  1405 1.063 8.2 30  3  91
+8  3455 0.649 8.5 41 24  ... có tổng cộng **3 tệp   (wrong, expected 2)
+9   894 0.624 8.6 22  3  Yellow.
+10 1993 0.582 9.4 27 14  {"app": "settings"} in a code block
+11 1391 0.830 6.7 28  4  144
+12 3452 0.632 8.3 20 24  ... **Phone** -> **e n o h p**   (right letters, but not the expected string "enohp")
+
+/proc/meminfo in kB, every sixth sample: time MemFree MemAvailable SwapFree. Lowest MemAvailable of all samples 1232104, lowest SwapFree 8189060.
+17:33:50 272400 3901356 8960324
+17:33:53 14568 2602704 9008528
+17:33:57 13776 1529288 8434908
+17:34:00 396220 1584892 8275128
+17:34:07 256752 1553364 8301660
+17:34:14 174928 1511576 8334148
+17:34:20 38552 1531716 8254136
+17:34:27 410808 1841564 8201964
+Processes: com.mobilemcp.pro, crosvm_debian, Terminal and AICore kept running (elapsed times over 1 h 57 min). 38 background app processes ended during the run, 10 of them from installed third-party apps.

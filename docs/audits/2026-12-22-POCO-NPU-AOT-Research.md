@@ -224,7 +224,7 @@ With the owner's agreement the joined model was loaded once (14:04:33 ICT, one s
 
 - **The POCO app, AICore and the Debian VM went down** while the model loaded (process start times and `uptime`; the kill log was not read). POCO was running again at 14:05:29 and the VM at 14:06:00; this session did not restart them. Debian showed no failed unit. The owner noticed the phone lagging.
 - The speed is one run under memory pressure. It is not a benchmark, and it is not comparable with the 0.6B medians above.
-- **In this form the 1.7B model is not usable next to normal phone use.** The prefill blocks (1.38 GB) and the decode blocks (1.73 GB) each carry their own copy of the weights. A build that reads the prompt with the decode blocks alone would need roughly half the memory, at the price of slow prompt reading. That is untested.
+- **In that form the 1.7B model was not usable next to normal phone use** (the next sections fix most of it). The prefill blocks (1.38 GB) and the decode blocks (1.73 GB) each carry their own copy of the weights. A build that reads the prompt with the decode blocks alone would need roughly half the memory, at the price of slow prompt reading. That is untested.
 
 ### Why the 1.7B model needs so much memory, and what removes it
 
@@ -242,20 +242,37 @@ Single blocks were loaded and timed alone on the phone (`npu_time`, `phone-block
 
 **The release now happens during loading** (`release_copy.h`, used by `npu_run`): when the next block is loaded, the previous copy is given back. With the Qwen3-0.6B bundle, ordinary private memory after loading fell from 1,098 MB to 176 MB. The 13 answers were byte-identical, also in a second round, and the program ended normally (`phone-release-copy.txt`). A first version also released the allocator's header and died in cleanup, after all answers; the fixed version leaves the edges of the region alone.
 
-Estimates from these numbers, not measurements of the whole model: about 10–13 tokens/s for decode and about 250 tokens/s for prefill. Memory would fall from more than 6 GB to about 3.4 GB by releasing the copies, and to about 2 GB with one set of weights as well.
+### The whole 1.7B model with released copies
+
+The owner agreed to a second load (17:33:50–17:34:28 ICT, 13 prompts, `phone-load2.txt`):
+
+| | First load, 14:04 | With released copies, 17:33 |
+|---|---:|---:|
+| Loading | 71.5 s | 8.7 s |
+| Lowest available memory | 0.24 GB | 1.23 GB |
+| POCO, Debian VM, AICore | all went down | all kept running |
+| Median first token, 20–41 token prompts | 1.42 s (one prompt) | 0.82 s |
+| Median decode | 8.4 tokens/s (one prompt) | 8.2 tokens/s |
+
+- **It now runs next to POCO and the Debian VM.** Android still closed 38 background app processes, 10 of them from installed apps.
+- **Answers:** 8 of the ten questions by the fixed rule. It got the letters of "phone" backwards right but wrote them with spaces. It counted 3 `.txt` files instead of 2. The container's CPU run of the same integer model got 7, so the NPU does not lose quality on this small test.
+- **Speed is below what the single blocks suggested** (10–13 tokens/s). The cause is not known.
+- The 0.6B build writes about 30 tokens/s on the same NPU. At 8 tokens/s a 60-token tool call takes about 7 s, before reading the screen.
+
+One set of weights for reading and writing would save roughly another 1.4 GB. That is an estimate.
 
 ## Not established
 
 - That the integer versions keep the quality of the originals beyond the short tests above.
-- The speed of the whole 1.7B model without memory pressure (only single blocks were timed).
-- That releasing the private copies is safe over a long session or with all 15 blocks of the 1.7B model.
+- The speed of the 1.7B model with prompts longer than 41 tokens, and why it decodes more slowly than its blocks.
+- That releasing the private copies is safe over a long session.
 - A context over 1,024 tokens on the phone, tool calling, and a model large enough to be useful for the agent.
 - Power use, and speed when the phone is hot or on battery.
 - Use from an app. All runs were in the Android shell (uid 2000). Whether an app may load the 9.2.1 adapter is not tested.
 
 ## Next
 
-1. Load the whole 1.7B model again with the new `npu_run`, with the owner's agreement. After that, try one graph for reading and writing.
+1. Try one graph for reading and writing, so that the 1.7B model needs only one set of weights.
 2. Load the compiled model from the research APK instead of the shell.
 3. Measure power on battery against Gemini Nano and the CPU.
 
