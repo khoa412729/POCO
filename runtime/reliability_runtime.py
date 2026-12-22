@@ -8,8 +8,6 @@ import autonomous_runtime as ar
 
 
 def visible_text(f, selector):
-    if f.get("truncated") or f.get("sensitive_fields_omitted"):
-        raise RuntimeError("Incomplete or sensitive window")
     hits = [n for n in f["nodes"] if selector(n)]
     if len(hits) != 1:
         raise RuntimeError("Text target absent or ambiguous")
@@ -32,8 +30,8 @@ def downloads_root():
 
 
 def find_local_file(directory, name):
-    if not isinstance(name, str) or not name or Path(name).name != name or name in (".", ".."):
-        raise ValueError("Expected one filename relative to the selected directory")
+    if not isinstance(name, str) or not name:
+        raise ValueError("Expected a file path relative to the selected directory")
     path = Path(directory).resolve(strict=True) / name
     try:
         if stat.S_ISREG(path.lstat().st_mode):

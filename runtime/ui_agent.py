@@ -98,6 +98,8 @@ def window_geometry(geometry):
     return (valid_display(geometry) and len(bounds)==4 and len(size)==2 and
             0<=bounds[0]<bounds[2]<=size[0] and 0<=bounds[1]<bounds[3]<=size[1])
 
+# The app of this version still expects the effect that belongs to an action.
+EFFECTS=dict.fromkeys(("focus_input","set_text","select_text","commit_input","input_key"),"edit")|{"copy_text":"copy"}
 class Agent:
     def __init__(self,pkg,call=invoke,sleep=time.sleep,*,budget=None,display_id=None):
         if not isinstance(pkg,str) or not re.fullmatch(r"[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*",pkg):raise ValueError("Invalid package")
@@ -130,7 +132,8 @@ class Agent:
             try:return self.observe()
             except RuntimeError:self.sleep(.25)
         raise RuntimeError("App did not become accessible")
-    def act(self,action,node=None,effect="navigate",confirmed=False,**params):
+    def act(self,action,node=None,effect=None,confirmed=False,**params):
+        if effect is None:effect=EFFECTS.get(action,"navigate")
         if not self.frame:raise RuntimeError("Observe first")
         if action in {"click","long_click","set_text","copy_text","scroll_forward","scroll_backward"}:
             if not any(n.get("id")==node for n in self.frame.get("nodes",[])):raise ValueError("Unknown node")

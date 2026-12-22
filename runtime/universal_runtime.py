@@ -73,8 +73,7 @@ class Session:
         if not d.get("ok"):raise CommandError(d)
         return d
 def geometry_valid(f):
-    return bool(u.window_geometry(f.get("geometry",{})) and f.get("nodes") and
-                not f.get("truncated") and not f.get("sensitive_fields_omitted"))
+    return bool(u.window_geometry(f.get("geometry",{})) and f.get("nodes"))
 def window_key(f):return f["window"],f["geometry"]
 def content_key(f):
     """Also the controls: a page can still slide in after its window has settled."""
@@ -91,7 +90,6 @@ def settled_window(a,include_text=False,predicate=lambda f:True,timeout=7,*,key=
         except RuntimeError as e:
             if str(e)!="Wrong window" and u.failure_code(e) not in {"WINDOW_UNAVAILABLE","GEOMETRY_UNAVAILABLE"}:raise
             previous=None;time.sleep(.2);continue
-        if f.get("sensitive_fields_omitted"):raise RuntimeError("Sensitive window")
         current=key(f) if geometry_valid(f) and predicate(f) else None
         if current is None or current!=previous:since=time.monotonic()
         elif time.monotonic()-since>=hold:return f
@@ -113,7 +111,6 @@ def reviewed_child(f,parent,child):
     return sum(n.get("view_id")==vid and n.get("text")==label for n in f["nodes"])==1
 def restore_parent(pkg,c,child,key=window_key):
     if (pkg,child) not in RESTORED_CHILDREN:raise RuntimeError("Unreviewed restored activity; no action")
-    if (BASE/"visual-focus-pending.json").exists():raise RuntimeError("Pending input recovery")
     a=u.Agent(child,c)
     f=settled_window(a,True,lambda f:reviewed_child(f,pkg,child),timeout=2)
     if c("ui-current").get("package")!=child:raise RuntimeError("Restored activity changed; no action")

@@ -220,7 +220,7 @@ private fun AccessibilityRuntime.executeUi(r:CommandRequest,p:JsonObject):Comman
                 return fail(FailureCode.OBSERVATION_UNAVAILABLE, "Observation unavailable")
             return observationPage(id,data,p)
         }
-        val action=p.str("action");val effect=p.str("effect")
+        val action=p.str("action")
         val navigation=isNavigationAction(action)
         if(pkg.isBlank())return wrong("package","Target package required for interaction")
         val frame = observations[display]?.first ?: return fail(FailureCode.OBSERVATION_CHANGED, "Target observation changed",true)
@@ -236,10 +236,6 @@ private fun AccessibilityRuntime.executeUi(r:CommandRequest,p:JsonObject):Comman
             return globalKey(id,action,display,this)
         }
         if(action.endsWith("_xy")){
-            val fresh=stableObservation(display,window.geometry,
-                read={snapshot(window,false,frame.budget).second},
-                recheck={currentGeometry(actual,display)}) ?: return fail(FailureCode.GEOMETRY_CHANGED, "Window geometry changed")
-            gestureFrameError(frame,fresh)?.let { return fail(it) }
             if (!attached) return fail(FailureCode.ACCESSIBILITY_UNBOUND, "Accessibility temporarily unavailable")
             val answer=gesture(id,p,frame,display)
             observations.remove(display)
@@ -263,16 +259,15 @@ private fun AccessibilityRuntime.executeUi(r:CommandRequest,p:JsonObject):Comman
                 "scroll_down"->n.performAction(Node.AccessibilityAction.ACTION_SCROLL_DOWN.id)
                 "scroll_left"->n.performAction(Node.AccessibilityAction.ACTION_SCROLL_LEFT.id)
                 "scroll_right"->n.performAction(Node.AccessibilityAction.ACTION_SCROLL_RIGHT.id)
-                "focus_input"->{if(effect!="edit")return wrong("effect","Edit intent required");if(!n.isEditable)return fail(FailureCode.EDITOR_REQUIRED, "Editable target required");val a=n.performAction(Node.ACTION_FOCUS);verified=a&&n.refresh()&&n.isFocused;a}
+                "focus_input"->{if(!n.isEditable)return fail(FailureCode.EDITOR_REQUIRED, "Editable target required");val a=n.performAction(Node.ACTION_FOCUS);verified=a&&n.refresh()&&n.isFocused;a}
                 "set_text"->{
-                    if(effect!="edit")return wrong("effect","Edit intent required")
                     if(!n.isEditable)return fail(FailureCode.EDITOR_REQUIRED, "Editable target required")
                     val text=p.str("text")
                     val a=n.performAction(Node.ACTION_SET_TEXT,Bundle().apply{putCharSequence(Node.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,text)})
                     if(a){
                         val start=SystemClock.elapsedRealtime()
                         do{
-                            if(!n.refresh()||sensitive(n)||!n.isEditable||n.windowId!=frame.window||n.packageName?.toString()!=actual)break
+                            if(!n.refresh()||!n.isEditable||n.windowId!=frame.window||n.packageName?.toString()!=actual)break
                             verified=n.editorValue()==text
                             if(verified||SystemClock.elapsedRealtime()-start>=500)break
                             val waitMs=RequestDeadline.remaining(50)
@@ -282,13 +277,12 @@ private fun AccessibilityRuntime.executeUi(r:CommandRequest,p:JsonObject):Comman
                     };accessibilityReadback=verified;a
                 }
                 "select_text"->{
-                    if(effect!="edit")return wrong("effect","Edit intent required")
                     if(!n.isEditable||!n.isFocused)return fail(FailureCode.EDITOR_REQUIRED, "Focused editor required")
                     val start=capNumber(p,"start").toInt();val end=capNumber(p,"end").toInt()
                     val current=n.editorValue()
                     if(start>end||!current.isEditorBoundary(start)||!current.isEditorBoundary(end))return wrong("start","Invalid UTF-16 selection")
                     val a=n.performAction(Node.ACTION_SET_SELECTION,Bundle().apply{putInt(Node.ACTION_ARGUMENT_SELECTION_START_INT,start);putInt(Node.ACTION_ARGUMENT_SELECTION_END_INT,end)})
-                    verified=a&&n.refresh()&&n.isFocused&&!sensitive(n)&&n.editorValue()==current&&n.textSelectionStart==start&&n.textSelectionEnd==end
+                    verified=a&&n.refresh()&&n.isFocused&&n.editorValue()==current&&n.textSelectionStart==start&&n.textSelectionEnd==end
                     accessibilityReadback=verified;a
                 }
                 "commit_input","ime_search","input_key"->{
@@ -305,12 +299,10 @@ private fun AccessibilityRuntime.executeUi(r:CommandRequest,p:JsonObject):Comman
                     val conn=binding.connection
                     when(action){
                         "ime_search"->{
-                            if(effect!="navigate"||original.isBlank()||p.str("expected_query")!=original||!binding.standardSearch())return fail(FailureCode.SEARCH_UNAVAILABLE, "Editor does not advertise Search")
-                            conn.performEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH)
+                            conn.performEditorAction(binding.editorAction())
                         }
                         "commit_input"->{
-                            if(effect!="edit")return wrong("effect","Edit intent required")
-                            val text=p.str("text");val wanted=original.substring(0,start)+text+original.substring(end);val pos=start+text.length
+                                    val text=p.str("text");val wanted=original.substring(0,start)+text+original.substring(end);val pos=start+text.length
                             nativeDispatches.incrementAndGet();conn.commitText(text,1,null)
                             val (ime,editor)=verifyCommittedText(binding,wanted,pos) {
                                 focusedEditorMatches(n,frame,display,wanted,pos,pos)
@@ -318,13 +310,8 @@ private fun AccessibilityRuntime.executeUi(r:CommandRequest,p:JsonObject):Comman
                             nativeReadback=ime;accessibilityReadback=editor;verified=ime&&editor
                         }
                         else->{
-                            if(effect!="edit")return wrong("effect","Edit intent required")
-                            val key=when(p.str("key")){
-                                "left"->android.view.KeyEvent.KEYCODE_DPAD_LEFT
-                                "right"->android.view.KeyEvent.KEYCODE_DPAD_RIGHT
-                                "backspace"->android.view.KeyEvent.KEYCODE_DEL
-                                else->return wrong("key","Unsupported editing key")
-                            }
+                                    val key=editingKey(p.str("key"),android.view.KeyEvent::keyCodeFromString)
+                                ?:return wrong("key","Android has no such key")
                             val now=SystemClock.uptimeMillis()
                             for(phase in listOf(android.view.KeyEvent.ACTION_DOWN,android.view.KeyEvent.ACTION_UP))
                                 conn.sendKeyEvent(android.view.KeyEvent(now,now,phase,key,0))
@@ -332,7 +319,6 @@ private fun AccessibilityRuntime.executeUi(r:CommandRequest,p:JsonObject):Comman
                     };true
                 }
                 "copy_text"->{
-                    if(effect!="copy")return wrong("effect","Copy intent required")
                     val text=n.text?.toString()?:n.contentDescription?.toString()?:return fail(FailureCode.NO_TEXT, "No text")
                     getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("POCO",text));true
                 }

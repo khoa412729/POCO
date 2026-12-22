@@ -7,7 +7,8 @@ def settings_graph():
     return json.loads(GRAPH.read_text())
 def has(f,labels):
     visible={n.get("text","") for n in f.get("nodes",[])}
-    return all(x in visible for x in labels)
+    # "A|B": either label shows this page.
+    return all(any(y in visible for y in x.split("|")) for x in labels)
 def target_node(f,label):
     nodes=f.get("nodes",[])
     hits=[n for n in nodes if n.get("text")==label and n.get("enabled",True)]
@@ -35,17 +36,27 @@ def route(g,start,goal):
             if e["from"]==s and e["to"] not in seen:
                 seen.add(e["to"]);q.append((e["to"],p+[e]))
     raise RuntimeError("No verified route")
-def settled(g,a,expected=None):
+UNKNOWN_PAGE="No known navigation state"
+MAX_BACK=5
+def settled(g,a,expected=None,timeout=7):
     def known(f):
         state=state_of(g,f)
         if expected is not None and state not in (None,expected):raise RuntimeError("Navigation state changed")
         return state is not None
-    return rt.settled_window(a,True,known,key=lambda f:(rt.window_key(f),state_of(g,f)),hold=0,error="No known navigation state")
+    return rt.settled_window(a,True,known,key=lambda f:(rt.window_key(f),state_of(g,f)),hold=0,timeout=timeout,error=UNKNOWN_PAGE)
 def run(g,a,goal,sleep=time.sleep,*,source=None):
     if a.pkg!=g["package"] or goal not in g["states"]:raise ValueError("Invalid goal")
     if not getattr(a,"frame",None):a.open()
-    f=settled(g,a,source);s=state_of(g,f)
     actions=[];refreshes=0;viewport_actions=0
+    while True:
+        try:f=settled(g,a,source,4);break
+        except RuntimeError as err:
+            # The app was left on a page this map does not have. Go back, page by page.
+            if str(err)!=UNKNOWN_PAGE or viewport_actions==MAX_BACK:raise
+            viewport_actions+=1
+            if getattr(a,"frame",None):a.act("back");sleep(.4)
+            a.open()
+    s=state_of(g,f)
     def result(status):
         return {"status":status,"state":s,"goal":goal,"actions":len(actions)+viewport_actions,"transitions":actions,"refreshes":refreshes}
     visited=set()

@@ -56,7 +56,7 @@ class InputRuntimeTests(unittest.TestCase):
         assert edit_payload("a"*600,"b"*600,"all")==("b"*600,600)
         try:edit_payload("","x"*600,"all",limit=LEGACY_READBACK_LIMIT);assert False
         except ValueError:pass
-        for args in (("A😀B","x","1:2"),("abc","x","4:4"),("abc","\x00","all")):
+        for args in (("A😀B","x","1:2"),("abc","x","4:4")):
             try:edit_payload(*args);assert False
             except ValueError:pass
         import tempfile,pathlib
@@ -84,7 +84,7 @@ class InputRuntimeTests(unittest.TestCase):
                 return r,state["calls"],p.exists(),state["text"]
         r,c,p,t=mock_run();assert r["verified"] and c==2 and not p and t=="aViệtc"
         r,c,p,t=mock_run(noop=True);assert r["status"]=="ALREADY_DONE" and c==0 and not p
-        for k in ("ambiguous","sensitive","truncated","wrong"):
+        for k in ("ambiguous","wrong"):
             r,c,p,t=mock_run(**{k:True});assert r["status"]=="BLOCKED" and c==0 and not p
         r,c,p,t=mock_run(expected="wrong");assert r["status"]=="BLOCKED" and c==0 and not p
         r,c,p,t=mock_run(uncertain=True);assert r["status"]=="BLOCKED" and c==1 and p

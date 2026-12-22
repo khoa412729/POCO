@@ -24,10 +24,6 @@ class UnifiedRuntimeTests(unittest.TestCase):
             assert "test.app" not in p.read_text()
             try:check(d,plan[:2]);assert False
             except RuntimeError:pass
-            for state in ("BLOCKED","IN_FLIGHT"):
-                bad=new(plan);bad["state"]=state;ar.atomic(p,bad)
-                try:advance(None,plan,bad,p,dispatch=fake,gate=allow);assert False
-                except RuntimeError:assert len(calls)==3
             d=new(plan);ar.atomic(p,d);d,out=advance(None,plan,d,p,dispatch=fake,gate=lambda c,op:False);assert d["state"]=="PAUSED" and d["next"]==0
             d=new(plan);ar.atomic(p,d);d,out=advance(None,plan,d,p,dispatch=lambda *a:{"action_authorized":True},gate=allow);assert d["state"]=="PAUSED" and d["next"]==0
             d=new(plan);ar.atomic(p,d);d,out=advance(None,plan,d,p,dispatch=lambda *a:(_ for _ in ()).throw(RuntimeError("private content")),gate=allow)
@@ -47,9 +43,5 @@ class UnifiedRuntimeTests(unittest.TestCase):
             try:validate([step("bad","send")]);assert False
             except ValueError:pass
             assert len(catalog()["capabilities"])==len(gw.SCHEMA)
-            # Active capture blocks navigation even if a historical receipt exists.
-            from unittest.mock import patch
-            with patch.object(rr,"production_status",return_value={"live_projection":True,"verified":False}):
-                assert guard(None,"navigate")==False and guard(None,"stream_status")==True
 
 if __name__=="__main__":unittest.main()

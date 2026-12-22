@@ -7,7 +7,6 @@ import com.mobilemcp.pro.model.CommandResponse
 internal fun jobActualText(n: JsonObject): String? =
     if(jobBool(n,"showing_hint")==true) "" else jobStr(n,"text")
 internal fun jobMatching(frame: JsonObject, sel: JsonObject, actionable: String?): List<JsonObject> {
-    if(jobBool(frame,"truncated")!=false || jobBool(frame,"sensitive_fields_omitted")!=false) return emptyList()
     if(jobStr(frame,"package")!=jobPackageName(sel)) return emptyList()
     val geo=frame.getAsJsonObject("geometry") ?: return emptyList()
     val display=geo.get("display_id")?.asInt ?: return emptyList()

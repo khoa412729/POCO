@@ -128,7 +128,9 @@ class AppReadiness(unittest.TestCase):
     def test_window_and_lock_words_stay_the_same(self):
         for code,access,reason in (("WINDOW_UNAVAILABLE",{},"NO_ACCESSIBLE_WINDOW"),("DEVICE_LOCKED",{"locked":True},"DEVICE_LOCKED")):
             core=self.core({"state":"ready","code":code},bound=True,**access)
-            call=lambda action,params=None:{"core":core,"ping":{"pong":True}}[action]
+            def call(action,params=None):
+                if action=="ui-current":raise refused("WINDOW_UNAVAILABLE")
+                return {"core":core,"ping":{"pong":True}}[action]
             self.assertEqual(gw.interaction_status(call)["reason"],reason)
     def test_connection_report_carries_the_apps_report(self):
         report={"state":"READY","title":"Ready","parts":{}}

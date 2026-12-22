@@ -22,7 +22,7 @@ def tab_target(group,label,n):
     return n.get("text")==label and not n.get("view_id")
 def tab_state(group,f):
     pkg,tabs=TABS[group]
-    if f.get("package")!=pkg or f.get("sensitive_fields_omitted") or f.get("truncated"):return None
+    if f.get("package")!=pkg:return None
     selected=[]
     for state,label in tabs.items():
         hits=[n for n in f["nodes"] if tab_target(group,label,n)]
@@ -48,7 +48,7 @@ def move_tab(a,group,goal):
 def converter_page(f):
     """A known unit page, opened from the calculator's conversion tab, hides both tabs."""
     pkg=TABS["calculator"][0];prefix=pkg+":id/"
-    if f.get("package")!=pkg or f.get("sensitive_fields_omitted") or f.get("truncated"):return False
+    if f.get("package")!=pkg:return False
     titles=[n.get("text") for n in f["nodes"] if n.get("view_id")==prefix+"action_bar_title"]
     units=sum(bool(n.get("view_id")==prefix+"lyt_unit" and n.get("clickable")) for n in f["nodes"])
     return len(titles)==1 and titles[0] in CONVERTER_PAGES and units>=2
@@ -84,7 +84,6 @@ def classify(f,pkg):
     import semantic_tabs as peer
     return peer.state(f,pkg)
 def ready(c):
-    if (u.BASE/"visual-focus-pending.json").exists():raise RuntimeError("Pending input recovery")
     if not rr.production_status(c)["available"]["semantic"]:raise RuntimeError("Runtime not ready")
 def observe(c,pkg,*,open_app=True):
     ready(c)

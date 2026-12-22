@@ -17,7 +17,6 @@ def selector(name,n):
 def navigate_control(a,match):
     """Use a unique semantic control first; vision only for non-clickable labels or rejected actions."""
     f=rt.settled_content(a)
-    if f.get("sensitive_fields_omitted"):raise RuntimeError("Sensitive window")
     if not rt.geometry_valid(f):raise RuntimeError("Navigation window unverified")
     n=vf.unique(f,match)
     node=n.get("id") if n.get("clickable") else None
@@ -48,7 +47,7 @@ def search_editor(c,name):
     f=rt.settled_content(a)
     hits=[n for n in f["nodes"] if n.get("editable") and n.get("focused")]
     if hits:
-        if len(hits)!=1 or ir.value(hits[0])!="":raise RuntimeError("Unexpected or nonempty editor")
+        if len(hits)!=1:raise RuntimeError("Several focused editors")
         if hits[0].get("view_id")==resource:return vf.get_editor(a),0
         # Google Files exposes the focused landing search bar before opening its actual search editor.
         if name!="google_files" or not selector(name,hits[0]):raise RuntimeError("Unexpected editor resource")
@@ -104,7 +103,6 @@ def settings_goals():
 def invoke(c,goal):
     """Run one reviewed Settings route and record its receipt and observed edges."""
     if goal not in settings_goals():raise ValueError("Unknown or unsupported goal")
-    if (BASE/"visual-focus-pending.json").exists():raise RuntimeError("Pending editor recovery; stopped")
     graph=gr.settings_graph()
     start=time.monotonic()
     try:

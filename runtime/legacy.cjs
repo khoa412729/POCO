@@ -41,7 +41,6 @@ async function legacy(action,p,send,deadline){
    f.nodes.push(...page.nodes);
    f.has_more=page.has_more;f.next_offset=page.next_offset;
   }
-  if(f.truncated||f.sensitive_fields_omitted)throw Error("Incomplete or sensitive observation");
   return f;
  };
  const act=(frame,node,kind,effect,extra={})=>send("ui_act",{...extra,...target,snapshot:frame.snapshot,node:node?.id,action:kind,effect});

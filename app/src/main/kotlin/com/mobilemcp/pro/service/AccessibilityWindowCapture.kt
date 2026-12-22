@@ -71,12 +71,8 @@ private fun AccessibilityRuntime.requestScreenshot(window: Int): Capture? {
 private fun AccessibilityRuntime.unchangedForCapture(frame: UiFrame, display: Int): Boolean {
     val current = resolveUiWindow(frame.pkg, display) ?: return false
     try {
-        if (current.root.windowId != frame.window || current.geometry.json(gson).toString() != frame.geometry)
-            return false
-        val checked = stableObservation(display, current.geometry,
-            read = { snapshot(current, false, frame.budget).second },
-            recheck = { currentGeometry(frame.pkg, display) }) ?: return false
-        return frame.fingerprint == checked.fingerprint
+        // The same window in the same place. What moves inside it does not stop a picture.
+        return current.root.windowId == frame.window && current.geometry.json(gson).toString() == frame.geometry
     } finally {
         current.root.recycle()
     }

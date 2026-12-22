@@ -22,7 +22,6 @@ internal class CommandSpec(val via: String, val op: String, val category: String
 /** The only list of commands. Queues, `catalog` and `--discover` are derived from it. */
 internal object CommandCatalog {
     private const val STREAM = "music|ring|alarm|notification"
-    private const val EFFECT = "navigate|edit|copy|send|delete|purchase"
     private const val KEYS = "back|home|recents|notifications|quick_settings"
     private const val PARTS = "[{name,sha256}]"
 
@@ -70,7 +69,7 @@ internal object CommandCatalog {
             for (op in listOf("ui_observe", "get_ui_tree")) read(op, "package? display_id:integer? include_text:boolean? " +
                 "observation_budget:object? page_snapshot? page_offset:integer? page_size:integer?")
             for (op in listOf("ui_screenshot", "screenshot")) read(op, "package snapshot display_id:integer?")
-            act("ui_act", "package snapshot action effect:$EFFECT? display_id:integer?")
+            act("ui_act", "package snapshot action display_id:integer?")
             act("press_key", "key:$KEYS display_id:integer?")
             act("ui_install_apk", "name:filename? sha256:sha256? package?")
         }
@@ -81,8 +80,8 @@ internal object CommandCatalog {
             act("set_text", "node text")
             act("commit_input", "node text")
             act("select_text", "node start:integer end:integer")
-            act("input_key", "node key:left|right|backspace")
-            act("ime_search", "node expected_query")
+            act("input_key", "node key")
+            act("ime_search", "node")
             act("tap_xy", "x:number y:number duration:integer?")
             act("long_xy", "x:number y:number duration:integer?")
             act("double_tap_xy", "x:number y:number duration:integer? interval_ms:integer?")
@@ -94,8 +93,8 @@ internal object CommandCatalog {
         }
         group("job_run", "jobs", FOREGROUND) {
             act("open", "package display_id:integer? post:object timeout_ms:integer?")
-            act("click", "target:object effect:$EFFECT post:object timeout_ms:integer?")
-            act("set_text", "target:object expected_before text post:object timeout_ms:integer?")
+            act("click", "target:object post:object timeout_ms:integer?")
+            act("set_text", "target:object expected_before? text post:object timeout_ms:integer?")
             read("assert", "post:object timeout_ms:integer?")
         }
 

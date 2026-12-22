@@ -11,7 +11,7 @@ import com.mobilemcp.pro.model.CommandResponse
 import com.mobilemcp.pro.model.FailureCode
 import com.mobilemcp.pro.model.ExecutionStatus
 
-// General UI primitives. No unattended loops, no password fields, no lock-screen bypass.
+// General UI primitives. No unattended loops, no lock-screen bypass.
 // state excludes geometry, so movement alone is distinguishable from a changed node.
 internal data class UiTarget(val path: List<Int>,val signature: String,val state: String)
 // Caller-selected observation budgets. Defaults retain the existing latency
@@ -48,7 +48,7 @@ internal fun AccessibilityRuntime.observationBudget(p:JsonObject):ObservationBud
         count("editor_units",defaults.editorUnits))
 }
 internal data class UiFrame(val token: String,val pkg: String,val window: Int,val created: Long,
-    val targets: Map<String,UiTarget>,val fingerprint: String,val geometry: String,val complete:Boolean,val sensitive:Boolean,val budget:ObservationBudget)
+    val targets: Map<String,UiTarget>,val fingerprint: String,val geometry: String,val budget:ObservationBudget)
 private fun Rect.coordinates() = listOf(left, top, right, bottom)
 
 // Ownership of the selected root passes to the caller. The window list is
@@ -138,7 +138,6 @@ internal fun AccessibilityRuntime.hashUi(s:String):String = java.security.Messag
 // POCO no longer withholds password, passcode or code fields. Whatever Android masks in the
 // accessibility tree stays masked by Android; nothing more is filtered here.
 @Suppress("UNUSED_PARAMETER")
-internal fun AccessibilityRuntime.sensitive(n:AccessibilityNodeInfo):Boolean = false
 internal fun AccessibilityRuntime.signature(n:AccessibilityNodeInfo):String {
     val b=android.graphics.Rect();n.getBoundsInScreen(b)
     return hashUi(listOf(n.className,n.viewIdResourceName,n.text,n.contentDescription,n.hintText,
@@ -159,7 +158,7 @@ internal fun AccessibilityRuntime.snapshot(
     // Keep the complete bounded traversal: no invisible-parent pruning or hidden-node actions.
     // Larger budgets cover dense UI trees; stop immediately on exhaustion and fail closed.
     val maxDepth=budget.maxDepth;val maxVisited=budget.maxVisited;val maxTargets=budget.maxTargets;val maxMillis=budget.maxMillis
-    var visited=0;var truncated=false;var secret=false;var deepest=0
+    var visited=0;var truncated=false;var deepest=0
     var truncationReason=""
     fun visit(n:AccessibilityNodeInfo,path:List<Int>,depth:Int):Boolean {
         if(truncated)return false
@@ -172,7 +171,6 @@ internal fun AccessibilityRuntime.snapshot(
         }
         if(reason.isNotEmpty()){truncated=true;truncationReason=reason;return false}
         visited++;deepest=maxOf(deepest,depth)
-        if(sensitive(n)){secret=true;return false}
         if(n.isVisibleToUser && n.packageName?.toString()==pkg) {
             val b=android.graphics.Rect();n.getBoundsInScreen(b)
             val text=n.text?.toString().orEmpty()
@@ -240,10 +238,10 @@ internal fun AccessibilityRuntime.snapshot(
     }
     val token=java.util.UUID.randomUUID().toString()
     val geometry=window.geometry.json(gson)
-    val frame=UiFrame(token,pkg,root.windowId,android.os.SystemClock.elapsedRealtime(),targets,hashUi(signatures.joinToString("|")),geometry.toString(),!truncated,secret,budget)
+    val frame=UiFrame(token,pkg,root.windowId,android.os.SystemClock.elapsedRealtime(),targets,hashUi(signatures.joinToString("|")),geometry.toString(),budget)
     return Pair(JsonObject().apply {
         addProperty("package",pkg);addProperty("window",root.windowId);addProperty("snapshot",token)
-        addProperty("truncated",truncated);addProperty("sensitive_fields_omitted",secret)
+        addProperty("truncated",truncated);addProperty("sensitive_fields_omitted",false)
         add("observation_stats",JsonObject().apply{
             addProperty("revision",3);add("budget",gson.toJsonTree(budget.fields()));addProperty("visited",visited);addProperty("visible_targets",targets.size)
             addProperty("max_depth_seen",deepest);addProperty("truncation_reason",truncationReason)

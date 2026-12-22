@@ -23,7 +23,7 @@
 | Lost display process | `device_recovery.py adb` and `embedded` | Pass |
 | Accessibility off and on again | `device_recovery.py rebind` and `cancel`, `device_routing.py`: a running job waits, resumes or cancels with its receipts; settings restored | Pass |
 | One plan over four apps | Calculator, Gallery, Settings and a file manager; two text files opened, one read and its checksum compared | 15 of 16 steps, 51 s and, after the correction, 63 s |
-| Typing | `device_native_input.py` | **Open.** Setting and selecting Vietnamese text passes; typing through the keyboard connection stops with `INPUT_UNAVAILABLE` and sends nothing while the phone is locked. To repeat unlocked |
+| Typing | `device_native_input.py`: Vietnamese text set, selected and read back on a background display passes. Typing through the keyboard connection does not, locked or unlocked: Android gives the keyboard to one display at a time, and it was on the main one | Pass for setting text; the keyboard route is limited to the display in use |
 
 The sixteenth step looked for "Wi-Fi" in a picture of the Settings page, where at most 9 pixels of that row are visible. It stopped with `PARTIAL` and `OBSERVATION_UNVERIFIED`, which is the right answer.
 

@@ -49,8 +49,8 @@ def perceive(display, call, *, language="eng+vie", region=(0, 0, 1, 1)):
         f = call("observe", params)
         g = f.get("geometry", {})
         if (f.get("package") != display.package or g.get("display_id") != display.did or
-                not f.get("snapshot") or f.get("window") is None or f.get("truncated") or
-                not g.get("window_bounds_verified") or f.get("sensitive_fields_omitted")):
+                not f.get("snapshot") or f.get("window") is None or
+                not g.get("window_bounds_verified")):
             raise RuntimeError("Perception scope unavailable")
         return f
     first = read()

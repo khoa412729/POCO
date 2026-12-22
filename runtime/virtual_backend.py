@@ -51,9 +51,8 @@ def observe_editor(session, view_id, call=None, *, budget=None):
     session.check()
     agent = ui.Agent(session.package, call or ui.invoke, display_id=session.did, budget=budget)
     frame = agent.observe(True)
-    if (not ui.window_geometry(frame.get("geometry", {})) or frame.get("truncated")
-            or frame.get("sensitive_fields_omitted")):
-        raise RuntimeError("Editor window unavailable or incomplete")
+    if not ui.window_geometry(frame.get("geometry", {})):
+        raise RuntimeError("Editor window unavailable")
     nodes = [n for n in frame.get("nodes", []) if n.get("editable") and n.get("view_id") == view_id]
     if len(nodes) != 1 or not nodes[0].get("enabled") or not ir.complete_text(nodes[0]):
         raise RuntimeError("Editor absent, disabled, truncated or ambiguous")
