@@ -65,7 +65,7 @@ Steps 1 and 2 take about 1,700 of 6,708 lines out of the runtime modules. Some o
 
 ## Implementation of steps 1 and 2
 
-Source work of 22 December 2026, on top of `b54bf7a`. **Not yet run on the phone, released or copied to the guest.**
+Source work of 22 December 2026, on top of `b54bf7a`, merged as [PR #26](https://github.com/khoa412729/POCO/pull/26) (`0e07350`). Released, copied to the guest and run on the phone the same day; see [Release and phone acceptance](#release-and-phone-acceptance).
 
 | | Before | After |
 | --- | --- | --- |
@@ -81,7 +81,7 @@ Use on the phone, read on 22 December without changing anything:
 - The newest record is from 13 December in `agent-runs`, 15 December in `task-runs` and `gateway-runs`, 14 December in `universal-receipts.jsonl` and 13 December in the learned tab and converter routes.
 - `acc-receipts.sqlite3` gained one row on 18 December and one on 19 December. Both match runs of `tests/device_receipts.py`, by request ID format and by the plans written in the same seconds.
 - No crontab entry, systemd unit, shell history line or script of the ACC in the guest names a removed module or command. Old copies and checkouts do.
-- The guest runtime still equals `08d3a24`: the Python part of PR #23 (`agent_gateway`, `realtime_runtime`, `ui_agent`) has not been copied there yet.
+- Before this release the guest runtime equalled `08d3a24`: the Python part of PR #23 (`agent_gateway`, `realtime_runtime`, `ui_agent`) had not been copied there.
 
 Differences from the proposal:
 
@@ -99,3 +99,29 @@ Differences from the proposal:
 - The 34 typed operations and the rest of `--capabilities` are unchanged. The modules now have 4,730 lines and the Python tests number 87.
 
 Left: the separate stable-screen loops. Merging them can change timing on the device, so it needs runs on the phone for each caller.
+
+## Release and phone acceptance
+
+22 December 2026, ICT.
+
+**App.** [Run 50949670879](https://github.com/khoa412729/POCO/actions/runs/50949670879) built `0e07350` and replaced the app at 09:06:42, version 5.2.11-poco/130. The installed APK, the signed artifact and `deploy.receipt` agree on SHA-256 `01b16edd…02d4b7`. Debian kept its boot (`60489967`), and the runner was active afterwards.
+
+**Companion.** Copied at 09:08:53 from `08d3a24` to `0e07350`: 13 files added, 25 changed, 8 removed. The files on the phone were compared with `08d3a24` first and none had local edits. All 75 tracked files then matched. The 33 replaced or removed files are in `~/AI-Workspace/Checkpoints/companion-08d3a24-20261222T020853.tar.gz` in the guest. Private and untracked files were left alone.
+
+**Checks in the guest and on background displays:**
+
+| Check | Result |
+| --- | --- |
+| Offline tests in the guest | 84 of 87 Python and 11 of 12 Node tests pass. The other four read the Kotlin source, which the companion folder does not have; all pass in a checkout |
+| `--discover` | Connected, 34 typed operations, `adoption_revision` 8, no removed entry |
+| `tests/device_receipts.py` | Passed: discovery with 31 client commands, a typed plan, resume after a killed worker, an adaptive plan, and a file round trip with resume |
+| Gallery tabs | Photos to Collections and back; asking for the current tab does nothing |
+| Calculator tabs | Standard to conversion and back, also from the open "Độ dài" page |
+| Settings routes | About, Wi-Fi, Bluetooth and back to the overview |
+| Clock and Settings in `tests/device_production.py` | Passed with the screen off: Clock stopwatch, timer and original tab, five window screenshots, the Android version in Settings, and both displays closed. Run through a small wrapper; see below |
+
+- The Gallery and Calculator checks used the runtime's own tab goals. Two calls were replaced: opening the app, so that it used the background display, and the tap, which went through that display. The normal route through the owner's foreground was not run.
+- File search was not run on the phone. It types in the owner's foreground app, and the owner was using the phone.
+- The Calculator check first failed on the default background display. At 720x1280 and 240 dpi the second tab shows only 18 pixels: its label was missing in two runs, and in a third the tap did not switch the tab. It passes at the phone's own size, 1268x2756 at 520 dpi. The tab rules did not change in the consolidation.
+- `tests/device_production.py` assumes that display 0 stays on one app and that the phone is awake. It stopped twice for those reasons: the owner went to the home screen during the first run, and the screen was off in the second. The wrapper runs the same Clock and Settings steps and checks that display 0 stays unchanged, whatever it shows.
+- These commands need `node "$POCO" exec-android`, because the runtime talks to the app through that route. With plain `exec` they report a refused connection.

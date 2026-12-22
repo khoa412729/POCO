@@ -2,7 +2,7 @@
 
 ## Current handoff
 
-The phone runs AI Connector 5.2.11-poco/130 from [a7b5e7c](https://github.com/khoa412729/POCO/commit/a7b5e7c1415c), installed by [50715430154](https://github.com/khoa412729/POCO/actions/runs/50715430154) at 09:46:27 on 21 December 2026. AI Connector is the app's displayed name since that release; POCO names the phone, the repository and the system. Status, checklist and next step are in the Master Plan's [Current state](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md#current-state); release, guest and companion detail is in the [handoff archive](archive/rebirth-handoffs.md). At each handoff replace this section, keep only the installed release and open items, and move the old detail to the archive. Write times in Vietnam time (ICT, UTC+7).
+The phone runs AI Connector 5.2.11-poco/130 from [0e07350](https://github.com/khoa412729/POCO/commit/0e073501fa2c), installed by [50949670879](https://github.com/khoa412729/POCO/actions/runs/50949670879) at 09:06:42 on 22 December 2026. The Debian companion runs the same commit since 09:08:53, when the consolidated 27-module runtime was copied in; see [phone acceptance](audits/2026-12-22-POCO-Runtime-Map.md#release-and-phone-acceptance). AI Connector is the app's displayed name; POCO names the phone, the repository and the system. Status, checklist and next step are in the Master Plan's [Current state](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md#current-state); release, guest and companion detail is in the [handoff archive](archive/rebirth-handoffs.md). At each handoff replace this section, keep only the installed release and open items, and move the old detail to the archive. Write times in Vietnam time (ICT, UTC+7).
 
 **Open**
 
@@ -11,11 +11,12 @@ None. The owner directed on 21 December that an issue that has not recurred for 
 **Monitor** (reopen if it recurs)
 1. ttyd's WebSocket drops. Since 08d3a24 a drop no longer stops Debian, and the cause is unknown. A recurrence shows as a closed connection in ttyd's journal or Terminal finishing while Debian ran.
 2. VM stops without the guest's shutdown sequence: on 20 December after a dropped WebSocket, and at the phone restart on 21 December. ext4 mounted without recovery after the restart. Watch for e2fsck or ext4 recovery at a guest boot.
-3. On 20 December the guest froze and lost its network after an app update, and the runner was lost after the install. Neither recurred with the 08d3a24 install.
+3. On 20 December the guest froze and lost its network after an app update, and the runner was lost after the install. Neither recurred with the 08d3a24, a7b5e7c and 0e07350 installs.
 4. Terminal's 30 s wait for ttyd is covered by offline tests only. After the phone restart Terminal found ttyd in 15.8 s with a load average of 43. A timeout shows as `terminal_service_timeout` in `computing status`.
 
-**Known limitation**
+**Known limitations**
 - Android binds the IME to the top-focused display, which is the owner's. On POCO's own displays use Accessibility `set_text` or the SDK's `text_ascii`, both verified on 19 December. A native `commit_input` there would take the owner's keyboard focus.
+- The default background display (720x1280 at 240 dpi) cuts off the Calculator's second tab, so its label cannot be read. Use the phone's own size, 1268x2756 at 520 dpi, for that app.
 
 Use [Debian](../embedded/README.md) and [continuous release](poco-continuous-release.md) for current operations. The Termux builder, source locations, acceptance scripts and test counts below describe the earlier installation.
 
