@@ -76,6 +76,13 @@ Source work of 22 December 2026, on top of `b54bf7a`. **Not yet run on the phone
 | Typed operations | 34 | 34 |
 | Client command names | 37 | 31 |
 
+Use on the phone, read on 22 December without changing anything:
+
+- The newest record is from 13 December in `agent-runs`, 15 December in `task-runs` and `gateway-runs`, 14 December in `universal-receipts.jsonl` and 13 December in the learned tab and converter routes.
+- `acc-receipts.sqlite3` gained one row on 18 December and one on 19 December. Both match runs of `tests/device_receipts.py`, by request ID format and by the plans written in the same seconds.
+- No crontab entry, systemd unit, shell history line or script of the ACC in the guest names a removed module or command. Old copies and checkouts do.
+- The guest runtime still equals `08d3a24`: the Python part of PR #23 (`agent_gateway`, `realtime_runtime`, `ui_agent`) has not been copied there yet.
+
 Differences from the proposal:
 
 - `universal_runtime.navigate` and `exact` also had no caller and are gone. So is the second command line of `agent_gateway.py`; `unified_runtime.py` accepts the same plans.
