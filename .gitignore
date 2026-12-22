@@ -17,7 +17,6 @@ runtime/*-runs/
 runtime/*.json
 !runtime/commands.json
 !runtime/package*.json
-!runtime/ACC-mobile-contract.json
 runtime/*.jar
 runtime/*.so
 runtime/native-tessdata/

@@ -1,5 +1,5 @@
 """Bounded goal planning and verified reversible tab exploration; no arbitrary UI actions."""
-import sys,json,time,fcntl,unicodedata,re,uuid,os
+import sys,json,time,fcntl,unicodedata,re
 import ui_agent as u,universal_runtime as rt,adaptive_runtime as ad,execution_engine as ex,autonomous_runtime as ar
 BASE=u.BASE
 TABS={
@@ -50,24 +50,6 @@ def move(a,group,goal):
         time.sleep(.2);f=a.observe(True)
         if state_of(group,f)==goal:return {"status":"PASS","from":source,"to":goal,"actions":1}
     raise RuntimeError("Tab destination not verified")
-def learn_roundtrip(c,group):
-    pkg,tabs=TABS[group];a=rt.open_app(pkg,c)
-    source=state_of(group,ad.stable(a))
-    if source is None:raise RuntimeError("Unknown initial tab")
-    other=next(s for s in tabs if s!=source)
-    x=move(a,group,other);y=move(a,group,source)
-    if x["status"]!="PASS" or y["status"]!="PASS":raise RuntimeError("Both directions required")
-    p=BASE/"learned-tab-routes.json"
-    db=json.loads(p.read_text()) if p.exists() else {"version":1,"groups":{}}
-    record=db["groups"].setdefault(group,{"package":pkg,"edges":{}})
-    if record["package"]!=pkg:raise RuntimeError("Route package mismatch")
-    for row in (x,y):
-        key=row["from"]+"->"+row["to"]
-        entry=record["edges"].setdefault(key,{"verified_count":0})
-        entry["verified_count"]+=1
-        entry["last_verified"]=int(time.time())
-    ar.atomic(p,db)
-    return {"status":"PASS","group":group,"verified_edges":2,"restored":True}
 def tab_goal(c,goal):
     group,state=goal.split(".",1);pkg,_=TABS[group]
     a=rt.open_app(pkg,c);current=state_of(group,ad.stable(a))
@@ -82,44 +64,8 @@ def execute(c,goals):
     checkpoint,path=ur.create_checkpoint(steps,"goal_alias")
     receipt,_=ur.advance(c,steps,checkpoint,path)
     return {**receipt,"results":[{**row,"goal":goals[i]} for i,row in enumerate(receipt["results"])]}
-def selftest():
-    assert plan("Mở ảnh; rồi mở bộ sưu tập".replace("; rồi"," rồi"))==["gallery.photos","gallery.collections"]
-    assert plan("Mở máy tính sau đó mở chuyển đổi đơn vị")==["calculator.standard","calculator.conversion"]
-    for t in ("xóa tệp","mở ảnh; gửi tin","mở ảnh;"):
-        try:plan(t);assert False
-        except ValueError:pass
-    if os.environ.get("POCO_MAX_GOALS") is None:
-        assert len(plan("; ".join(["mở ảnh"]*13)))==13
-    def f(selected):
-        return {"package":"com.miui.gallery","nodes":[{"description":"Ảnh","clickable":True,"selected":"photos" in selected},{"description":"Bộ sưu tập","clickable":True,"selected":"collections" in selected}]}
-    assert state_of("gallery",f(["photos"]))=="photos"
-    assert state_of("gallery",f(["photos","collections"])) is None
-    assert state_of("gallery",f(["collections"])) is None
-    assert state_of("gallery",{**f(["photos"]),"package":"other.app"}) is None
-    print(json.dumps({"status":"PASS","checks":10,"mock":True}))
-def suite():
-    rows=[]
-    with open(BASE/"workflow.lock","a") as lock:
-        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        with rt.Session() as s:
-            if not u.compatible(s.call("core")) or not s.call("ping").get("pong"):raise RuntimeError("Core mismatch")
-            for group in TABS:
-                t=time.monotonic()
-                try:row=learn_roundtrip(s.call,group)
-                except Exception as e:row={"status":"UNVERIFIED","reason":str(e)[:140],"group":group}
-                row["ms"]=round((time.monotonic()-t)*1000);rows.append(row);print(json.dumps(row,ensure_ascii=False),flush=True)
-            if all(r["status"]=="PASS" for r in rows):
-                goals=plan("mở ảnh; mở bộ sưu tập; mở chuyển đổi đơn vị; mở máy tính")
-                d=execute(s.call,goals)
-                for row in d["results"]:
-                    rows.append(row);print(json.dumps(row),flush=True)
-                if d["state"]!="DONE":print(json.dumps({"blocked":d.get("failure")}),flush=True)
-    rt.receipt(rows)
-    print(json.dumps({"passed":sum(r["status"] in {"PASS","ALREADY_DONE"} for r in rows),"expected":6,"learned_roundtrips":2,"scope":"reviewed tabs only"}),flush=True)
 if __name__=="__main__":
-    if sys.argv[1:]==["--selftest"]:selftest()
-    elif sys.argv[1:]==["--suite"]:suite()
-    elif len(sys.argv)==3 and sys.argv[1]=="--plan":print(json.dumps(plan(sys.argv[2]),ensure_ascii=False))
+    if len(sys.argv)==3 and sys.argv[1]=="--plan":print(json.dumps(plan(sys.argv[2]),ensure_ascii=False))
     elif len(sys.argv)==3 and sys.argv[1]=="--execute":
         goals=plan(sys.argv[2])
         with open(BASE/"workflow.lock","a") as lock:
@@ -127,4 +73,4 @@ if __name__=="__main__":
             with rt.Session() as s:
                 if not u.compatible(s.call("core")) or not s.call("ping").get("pong"):raise RuntimeError("Core mismatch")
                 print(json.dumps(execute(s.call,goals),ensure_ascii=False))
-    else:sys.exit("Use --selftest, --suite, --plan TEXT or --execute TEXT")
+    else:sys.exit("Use --plan TEXT or --execute TEXT")

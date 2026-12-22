@@ -71,17 +71,6 @@ test("legacy action with supplied snapshot never reobserves or silently changes 
  };
  await assert.rejects(legacy("click",{snapshot:"old",node:"n1"},send,Date.now()+500),/Node changed/);
 });
-test("self probe only observes a scoped window",async t=>{
- const original=process.env.NOVA_SELF_NAME;
- process.env.NOVA_SELF_NAME="Fixture";
- t.after(()=>{if(original===undefined)delete process.env.NOVA_SELF_NAME;else process.env.NOVA_SELF_NAME=original});
- const send=async(command,p)=>{
-  assert.equal(command,"ui_observe");
-  assert.equal(p.package,"com.facebook.orca");
-  return {data:{...p,snapshot:"a",nodes:[{enabled:true,clickable:true,description:"Fixture, Mở cuộc trò chuyện"}]}};
- };
- assert.deepEqual((await legacy("probe-self",{},send,Date.now()+500)).data.unique_self_row,true);
-});
 test("an incomplete text edit cannot clear a field",async()=>{
  let called=false;
  await assert.rejects(legacy("set-text",{snapshot:"s",node:"n"},async()=>{called=true},Date.now()+500),/Text required/);

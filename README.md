@@ -64,7 +64,6 @@ python unified_runtime.py --execute '[{"id":"ready","op":"interaction_status","a
 - At a request boundary an auto session can switch transports. A live secondary display is reused only after checking its app, surface and geometry through the new channel. If its owner died, the runtime recreates it. The receipt identifies both transports and reports zero replayed actions. Display reuse does not guarantee that app state survived.
 - `core` reports listener startup source and policy, the current Accessibility binding generation and counts for window captures, retries and recovered callbacks. Counters reset with the Android process.
 - After recovery, read the current UI with `observe`, `frame` or `perceive` before acting. A status query alone leaves the input guard active. `REOBSERVE_REQUIRED` with `action_dispatched=false` means input was withheld. If the display owner died during input, `action_dispatched=null` and `outcome_uncertain=true` mean the action may have reached Android. Check the job receipt or actual app state before deciding whether to proceed.
-- The optional Messenger self profile uses `POCO_SELF_NAME` or a private `messenger.local.json` with a `name` field. The [local ACC adapter](runtime/ACC-mobile-contract.json) has no send action.
 
 ### Shared runtime primitives
 

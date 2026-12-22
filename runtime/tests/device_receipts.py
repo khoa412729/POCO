@@ -2,7 +2,7 @@
 import base64,json,os,subprocess,sys,tempfile,time,uuid
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-import acc_mobile, native_bridge as bridge, unified_runtime as ur, ui_agent
+import native_bridge as bridge, unified_runtime as ur, ui_agent
 from universal_runtime import Session
 import adaptive_task as at
 
@@ -37,17 +37,6 @@ def run():
     assert live["connected"] and live["core"]["version"]==live["catalog"]["version"]
     assert "job_list" in live["catalog"]["operations"] and "list" in info["native_jobs"]
     print("discovery",len(info["capabilities"]),"typed ops,",len(info["aliases"]),"aliases, ready",live["readiness"]["verified"])
-    req=dict(id=uuid.uuid4().hex,action="health")
-    def local_request(action):
-        return subprocess.run([sys.executable,acc_mobile.__file__,"--request"],
-                              input=json.dumps(dict(req,action=action)),capture_output=True,text=True)
-    first=local_request("health")
-    first.check_returncode()
-    r=json.loads(first.stdout)
-    assert r["status"]=="PASS" and json.loads(local_request("health").stdout)==dict(r,replayed=True)
-    conflict=local_request("probe-self")
-    assert conflict.returncode and "Request ID reused for different action" in conflict.stderr
-    print("ACC",r["data"]["core"]["version"],r["elapsed_ms"],"ms, durable replay and ID binding")
     with Session() as s:
         host=s.call("ui-current")["package"]
         ops=["device","network","jobs","apk_sessions","apk_tracked","file_list","catalog","apk_fixture_inspect"]

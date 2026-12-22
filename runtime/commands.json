@@ -32,26 +32,11 @@
   "window-shot": [
     "ui_screenshot"
   ],
-  "focus-self": [
-    "ui_observe",
-    null,
-    "legacy"
-  ],
-  "probe-self": [
-    "ui_observe",
-    null,
-    "legacy"
-  ],
   "core": [
     "core_info"
   ],
   "open-fixture": [
     "open_fixture"
-  ],
-  "read-self": [
-    "ui_observe",
-    null,
-    "legacy"
   ],
   "tree": [
     "ui_observe",
@@ -121,16 +106,6 @@
     null,
     "legacy"
   ],
-  "draft-test": [
-    "ui_observe",
-    null,
-    "legacy"
-  ],
-  "prepare-self": [
-    "ui_observe",
-    null,
-    "legacy"
-  ],
   "ping": [
     "ping"
   ],
@@ -139,12 +114,6 @@
   ],
   "foreground": [
     "foreground_package"
-  ],
-  "open-messenger": [
-    "open_app",
-    {
-      "package": "com.facebook.orca"
-    }
   ],
   "open-settings": [
     "open_app",

@@ -1,9 +1,9 @@
 """Offline contract, evidence and recovery tests."""
 from pathlib import Path
-import json, sqlite3, sys, tempfile, unittest, uuid
+import json, sys, tempfile, unittest
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-import acc_mobile,adaptive_task as at,agent_gateway as gw,ui_agent,unified_runtime as ur,goal_agent as ga
+import adaptive_task as at,agent_gateway as gw,ui_agent,unified_runtime as ur,goal_agent as ga
 
 def step(key,op,**args):
     return {"id":key,"op":op,"args":args}
@@ -20,13 +20,9 @@ class RebirthTests(unittest.TestCase):
             self.addCleanup(patcher.stop)
 
     def test_protocol_is_typed_and_release_independent(self):
-        with sqlite3.connect(":memory:") as db:
-            for protocol,expected in [(1,"PASS"),(2,"PASS"),(None,"ERROR"),(True,"ERROR"),("2","ERROR"),(999,"ERROR")]:
-                def fake(action):
-                    return {"pong":True} if action=="ping" else {"version":"10.0-preview","protocol":protocol}
-                result=acc_mobile.dispatch({"action":"health","id":uuid.uuid4().hex},db,fake)
-                self.assertEqual(result["status"],expected)
-            self.assertEqual(set(json.loads((ui_agent.BASE/"ACC-mobile-contract.json").read_text())["actions"]),acc_mobile.ACTIONS)
+        for protocol,expected in [(1,True),(2,True),(None,False),(True,False),("2",False),(999,False)]:
+            self.assertIs(ui_agent.compatible({"version":"10.0-preview","protocol":protocol}),expected)
+        self.assertFalse(ui_agent.compatible({"version":" ","protocol":2}))
 
     def test_discovery_offline_and_connected(self):
         with patch.object(ur.rt,"Session",side_effect=RuntimeError("offline")):
@@ -92,11 +88,12 @@ class RebirthTests(unittest.TestCase):
         self.assertNotIn("sealed",final)
         self.assertEqual(calls,["read_text_file","edit_focused_text"])
 
-    def test_adapter_uses_same_checkpoint_and_dispatch_evidence(self):
+    def test_dispatch_is_recorded_without_claiming_an_outcome(self):
         plan=[step("tap","dispatch_control",package="test.app",view_id="test.app:id/ok",label="OK",effect="navigate",confirmed=False)]
-        with patch.object(gw,"dispatch",return_value={"dispatch_verified":True,"outcome_verified":False}):
-            with patch.object(ur.rr,"production_status",return_value={"verified":True,"live_projection":False}):
-                d,_=gw.run(lambda *a:{"package":"test.app"},plan,self.root/"checkpoint.json")
+        d,p=ur.create_checkpoint(plan)
+        with patch.object(ur.rr,"production_status",return_value={"verified":True,"live_projection":False}):
+            d,_=ur.advance(lambda *a:{"package":"test.app"},plan,d,p,
+                           dispatch=lambda *_:{"dispatch_verified":True,"outcome_verified":False})
         self.assertEqual(d["results"][0]["status"],"DISPATCHED")
         self.assertFalse(d["results"][0]["outcome_verified"])
 

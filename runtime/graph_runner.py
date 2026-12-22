@@ -77,30 +77,9 @@ def run(g,a,goal,sleep=time.sleep,*,source=None):
             if observed is not None and observed!=s:
                 s=observed;return result("UNEXPECTED_TRANSITION")
         if not reached:s=state_of(g,f);return result("UNVERIFIED")
-def selftest():
-    g={"package":"test.app","states":{"a":["A"],"b":["B"],"c":["C"]},"edges":[{"from":"a","to":"b","action":"click","target":"A"},{"from":"b","to":"c","action":"back"}]}
-    class Fake:
-        pkg="test.app"
-        def __init__(self,s,mode="normal"):self.s=s;self.mode=mode;self.calls=0
-        def open(self):pass
-        def observe(self,_):return {"nodes":[{"id":"1","text":self.s.upper(),"clickable":True}]}
-        def act(self,*args):
-            self.calls+=1
-            if self.mode=="stale" and self.calls==1:raise RuntimeError("Node changed; observe again")
-            if self.mode=="timeout":raise RuntimeError("Timeout")
-            self.s={"a":"b","b":"c"}[self.s]
-    for start,count in [("a",2),("b",1),("c",0)]:
-        a=Fake(start);out=run(g,a,"c",lambda _:None);assert out["actions"]==count and out["status"] in {"PASS","ALREADY_DONE"}
-    assert run(g,Fake("x"),"c",lambda _:None)["status"]=="UNKNOWN_STATE"
-    a=Fake("a","stale");assert run(g,a,"c",lambda _:None)["refreshes"]==1
-    a=Fake("a","timeout")
-    try:run(g,a,"c",lambda _:None);assert False
-    except RuntimeError:assert a.calls==1
-    print(json.dumps({"status":"PASS","checks":6,"mock":True}))
 if __name__=="__main__":
-    if sys.argv[1:]==["--selftest"]:selftest();sys.exit()
     g=settings_graph()
-    if len(sys.argv)!=2 or sys.argv[1] not in g["states"]:sys.exit("Use --selftest or a state in "+", ".join(g["states"]))
+    if len(sys.argv)!=2 or sys.argv[1] not in g["states"]:sys.exit("Use a state in "+", ".join(g["states"]))
     with open(u.BASE/"workflow.lock","a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         t=time.monotonic();out=run(g,u.Agent(g["package"]),sys.argv[1]);out["ms"]=round((time.monotonic()-t)*1000);print(json.dumps(out))

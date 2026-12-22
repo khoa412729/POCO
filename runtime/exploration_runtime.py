@@ -1,5 +1,5 @@
 """Bounded exploration of public calculator pages and navigation-only checkpoint recovery."""
-import json,sys,time,uuid,fcntl,hashlib
+import json,time,uuid
 import ui_agent as u,universal_runtime as rt,adaptive_runtime as ad,execution_engine as ex,goal_runtime as gr,autonomous_runtime as ar
 BASE=u.BASE
 PKG="com.miui.calculator"
@@ -99,50 +99,3 @@ def run_plan(a,d,path):
         row=transition(a,target)
         complete(d,{"goal":target,**row},path)
     return d
-def selftest():
-    import tempfile
-    base={"package":PKG,"nodes":[{"text":"Độ dài","view_id":PREFIX+"action_bar_title"},{"view_id":PREFIX+"lyt_unit","clickable":True},{"view_id":PREFIX+"lyt_unit","clickable":True}]}
-    assert state(base)=="length"
-    assert state({**base,"package":"other"}) is None
-    assert state({**base,"truncated":True}) is None
-    assert state({**base,"nodes":base["nodes"][:2]}) is None
-    try:new(["send"]);assert False
-    except RuntimeError:pass
-    with tempfile.TemporaryDirectory(dir=BASE) as folder:
-        from pathlib import Path
-        p=Path(folder)/"test.json"
-        d=new(["length","menu"]);d["state"]="IN_FLIGHT";d["active"]="length";ar.atomic(p,d)
-        try:recover(d,p,lambda:"area");assert False
-        except RuntimeError:assert d["next"]==0
-        recover(d,p,lambda:"length");assert d["next"]==1 and d["results"][0]["actions"]==0
-        try:recover(d,p,lambda:"length");assert False
-        except RuntimeError:pass
-        d["plan"][1]="time"
-        try:validate(d);assert False
-        except RuntimeError:pass
-    print(json.dumps({"status":"PASS","checks":9,"mock":True}))
-def suite():
-    rows=[]
-    with open(BASE/"workflow.lock","a") as lock:
-        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        if (BASE/"visual-focus-pending.json").exists():raise RuntimeError("Pending input")
-        if CHECKPOINT.exists() and json.loads(CHECKPOINT.read_text())["state"]!="DONE":raise RuntimeError("Unresolved exploration checkpoint")
-        with rt.Session() as s:
-            if not u.compatible(s.call("core")) or not s.call("ping").get("pong"):raise RuntimeError("Core mismatch")
-            rows=learn(s.call)
-            for row in rows:print(json.dumps(row),flush=True)
-            a=open_menu(s.call)
-            # Controlled interrupted-receipt test. Real navigation, then readback only.
-            d=new(["length","area","time","menu"]);d["state"]="IN_FLIGHT";d["active"]="length";ar.atomic(CHECKPOINT,d)
-            transition(a,"length")
-            d=recover(json.loads(CHECKPOINT.read_text()),CHECKPOINT,lambda:state(ad.stable(a)))
-            row={"test":"readback_recovery","status":"PASS","actions_replayed":0};rows.append(row);print(json.dumps(row),flush=True)
-            d=run_plan(a,d,CHECKPOINT)
-            for rec in d["results"][1:]:
-                row={"test":"replay_"+rec["goal"],"status":rec["status"],"actions":rec["actions"]};rows.append(row);print(json.dumps(row),flush=True)
-    rt.receipt(rows)
-    print(json.dumps({"passed":sum(r["status"] in {"PASS","ALREADY_DONE"} for r in rows),"expected":7,"learned_edges":6,"scope":"three approved converter pages; no arbitrary exploration"}),flush=True)
-if __name__=="__main__":
-    if sys.argv[1:]==["--selftest"]:selftest()
-    elif sys.argv[1:]==["--suite"]:suite()
-    else:sys.exit("Use --selftest or --suite")

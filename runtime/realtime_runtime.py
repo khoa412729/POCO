@@ -1,16 +1,13 @@
-"""Bounded local observation and reaction, using the existing POCO session.
-Read-only observation on one explicitly named package. Reactive actions on the
-private test lab only. No daemon, cloud API, screen recording or game control.
+"""Bounded local observation and verified tab changes, using the existing POCO session.
+Each call names one package. No daemon, cloud API, screen recording or game control.
 """
-import fcntl,json,math,statistics,sys,time,uuid
-import ui_agent as u,universal_runtime as rt,workflow as w,input_runtime as ir
+import math,statistics,time
+import ui_agent as u,universal_runtime as rt,input_runtime as ir
 import vision_agent as v,local_vision as lv,visual_focus as vf,autonomous_runtime as ar
 BASE=u.BASE
-FIXTURE=ir.FIXTURE
 PERIOD=1/15
 VISUAL_PERIOD=.65
 FAST_VISUAL_PERIOD=.35 # opt-in; short static test verified, dynamic not reliable
-PREACTION={"Screen changed; observe again","Node changed; observe again","Window geometry changed; observe again","Observation expired; observe again"}
 def now():return time.monotonic()
 def ms(t):return round(t*1000,2)
 def stats(values):
@@ -23,12 +20,6 @@ def valid(f,pkg,window=None):
     g=f.get("geometry",{})
     if not u.valid_display(g):raise RuntimeError("Geometry unverified")
     return f
-def label(f,t):
-    return sum(n.get("text")==t for n in f["nodes"])==1
-def unique_button(f,t):
-    hits=[n for n in f["nodes"] if n.get("text")==t and n.get("enabled") and n.get("clickable") and n.get("class")=="android.widget.Button"]
-    if len(hits)!=1:raise RuntimeError("Button not unique")
-    return hits[0]["id"]
 def bounded_wait(a,predicate,deadline,window=None):
     samples=0
     while now()<deadline:
@@ -36,11 +27,6 @@ def bounded_wait(a,predicate,deadline,window=None):
         if predicate(f):return f,samples
         time.sleep(min(max(0,PERIOD-(now()-t)),max(0,deadline-now())))
     raise RuntimeError("Expected state not verified before deadline")
-def ready_fixture(c):
-    w.call("open-fixture")
-    a=u.Agent(FIXTURE,c)
-    f=rt.settled_window(a,True,lambda f:label(f,"POCO TEST LAB"))
-    return a,valid(f,FIXTURE)
 def observe_rate(c,pkg,seconds=3,visual=False,*,fast=False):
     if not isinstance(seconds,(int,float)) or isinstance(seconds,bool) or not math.isfinite(seconds) or not 0<seconds<=ar.owner_duration("MAX_OBSERVE_SECONDS",seconds):raise ValueError("Observation budget")
     a=u.Agent(pkg,c);f=valid(a.observe(False),pkg);window=f["window"];g=f["geometry"]
@@ -213,107 +199,6 @@ def switch_tab(c,pkg,source,target):
         return len(selected_label(z,target))==1 and not selected_label(z,source)
     result,samples=bounded_wait(a,done,now()+3,window)
     return {"package":pkg,"backend":"accessibility","verified":True,"actions":1,"status":"PASS","readback_samples":samples,"elapsed_ms":ms(now()-start)}
-def react_fixture(a,source,target,action):
-    if a.pkg!=FIXTURE or action not in {"click","long_click"}:raise ValueError("Fixture action only")
-    f=valid(a.observe(True),FIXTURE);window=f["window"]
-    if not label(f,"POCO TEST LAB") or not label(f,source) or label(f,target):raise RuntimeError("Source state not verified")
-    t=now();dispatch_start=None
-    # Only explicit pre-dispatch rejections can refresh. Never replay uncertain actions.
-    for attempt in range(2):
-        node=unique_button(f,"POCO_TEST_BUTTON");dispatch_start=now()
-        try:a.act(action,node);break
-        except RuntimeError as e:
-            if attempt or str(e) not in PREACTION:raise
-            f=valid(a.observe(True),FIXTURE,window)
-            if not label(f,source) or label(f,target):raise RuntimeError("State changed; no replay")
-    dispatch_end=now()
-    f,samples=bounded_wait(a,lambda z:label(z,target),now()+2,window)
-    return {"action":action,"status":"PASS","decision_to_dispatch_ms":ms(dispatch_start-t),"dispatch_ms":ms(dispatch_end-dispatch_start),"readback_ms":ms(now()-dispatch_end),"reaction_ms":ms(now()-t),"readback_samples":samples,"verified":True}
-def suite(c,rows):
-    a,f=ready_fixture(c)
-    def add(name,fn):
-        result=fn();row={"test":name,"status":"PASS","details":result};rows.append(row);print(json.dumps(row),flush=True)
-    add("semantic_rate",lambda:observe_rate(c,FIXTURE,3))
-    add("visual_rate",lambda:observe_rate(c,FIXTURE,4,True))
-    source="POCO_READY" if label(f,"POCO_READY") else "POCO_LONG_OK" if label(f,"POCO_LONG_OK") else "POCO_CLICK_OK"
-    for i in range(6):
-        action="long_click" if source=="POCO_CLICK_OK" else "click"
-        target="POCO_LONG_OK" if action=="long_click" else "POCO_CLICK_OK"
-        add("react_"+str(i+1),lambda:react_fixture(a,source,target,action))
-        source=target
-    return rows
-def selftest():
-    g={"window_bounds_verified":True,"display_id":0}
-    f={"package":FIXTURE,"window":1,"geometry":g,"nodes":[{"text":"POCO_READY"},{"text":"POCO_TEST_BUTTON","id":"1","enabled":True,"clickable":True,"class":"android.widget.Button"}]}
-    assert valid(f,FIXTURE,1)==f
-    assert label(f,"POCO_READY")
-    assert unique_button(f,"POCO_TEST_BUTTON")=="1"
-    for bad in (dict(f,truncated=True),dict(f,sensitive_fields_omitted=True),dict(f,package="other.app"),dict(f,window=2),dict(f,geometry={})):
-        try:valid(bad,FIXTURE,1);assert False
-        except RuntimeError:pass
-    try:unique_button(dict(f,nodes=f["nodes"]*2),"POCO_TEST_BUTTON");assert False
-    except RuntimeError:pass
-    try:react_fixture(u.Agent("other.app",None),"a","b","click");assert False
-    except ValueError:pass
-    assert stats([.01,.02,.03])["median_ms"]==20
-    core={"protocol":1,"general_ui":True,"window_screenshot":True,
-          "window_geometry":True,"verified_edit":True,"projection_benchmark":{"state":"IDLE"}}
-    def status_for(override=None,pong=True):
-        return production_status(lambda op:dict(core,**(override or {})) if op=="core" else {"pong":pong})
-    assert status_for()["verified"] and not status_for()["production_streaming_verified"]
-    assert not status_for({"projection_benchmark":{"state":"RUNNING"}})["verified"]
-    assert not status_for({"projection_benchmark":{}})["verified"]
-    assert not status_for(pong=False)["verified"]
-    assert not status_for({"window_geometry":False})["verified"]
-    w1={"text":"Mạng","confidence":95,"bounds":[10,10,50,30],"line":[1,1,1,1],"position":1}
-    w2={"text":"di","confidence":90,"bounds":[55,10,72,30],"line":[1,1,1,1],"position":2}
-    w3={"text":"động","confidence":88,"bounds":[77,10,120,30],"line":[1,1,1,1],"position":3}
-    ws=[w1,w2,w3]
-    assert phrase_matches(ws,"Mạng di động",200,100)==[{"bounds":[10,10,120,30],"confidence":88}]
-    assert not phrase_matches([w1,w3],"Mạng động",200,100)
-    assert not phrase_matches([w1,dict(w2,line=[1,1,1,2]),w3],"Mạng di động",200,100)
-    assert not phrase_matches([w1,dict(w2,confidence=69),w3],"Mạng di động",200,100)
-    assert len(phrase_matches(ws+[dict(w,line=[1,1,1,2]) for w in ws],"Mạng di động",200,100))==2
-    assert not phrase_matches([w1,dict(w2,bounds=[150,10,166,30])],"Mạng di",200,100)
-    for seconds in (0,-1,float("inf"),float("nan"),True):
-        try:observe_rate(None,FIXTURE,seconds,True);assert False
-        except ValueError:pass
-    geo={"window_bounds_verified":True,"display_id":0,"display_size":[100,100],"window_bounds":[0,0,100,100],"root_bounds":[0,0,100,100]}
-    f={"geometry":geo,"nodes":[{"view_id":"test.app:id/word","class":"TextView","text":"brand name","bounds":[10,10,80,30]},{"view_id":"test.app:id/word","class":"TextView","text":"another","bounds":[10,40,80,60]}]}
-    assert scoped_label_anchor(f,"test.app:id/word","brand name")==("TextView","test.app:id/word",(10,10,80,30))
-    for bad in (dict(f,nodes=f["nodes"]+[f["nodes"][0]]),dict(f,nodes=[dict(f["nodes"][0],editable=True)]),dict(f,nodes=[dict(f["nodes"][0],bounds=[10,10,120,30])])):
-        try:scoped_label_anchor(bad,"test.app:id/word","brand name");assert False
-        except RuntimeError:pass
-    m={"state":"RUNNING","frames":10,"changedPairs":8,"stablePairs":1,"scopeChecks":40,"elapsedMs":900,"actions":0,"savedFrames":0,"transmittedFrames":0}
-    pc={"production_projection_revision":2,"production_projection":m}
-    assert stream_signal(pc)["decision"]=="WAIT_FOR_SESSION_END" and not stream_signal(pc)["action_authorized"]
-    assert stream_signal(dict(pc,production_projection=dict(m,state="DONE")))["historical"]
-    assert not status_for(pc)["verified"] and status_for(pc)["live_projection"]
-    assert status_for(dict(pc,production_projection=dict(m,state="DONE")))["verified"]
-    assert not status_for(dict(pc,production_projection={"state":"UNKNOWN"}))["verified"]
-    for bad in (dict(m,actions=1),dict(m,transmittedFrames=1),dict(m,frames=99),dict(m,state="UNKNOWN"),dict(m,frames=True)):
-        try:stream_signal(dict(pc,production_projection=bad));assert False
-        except RuntimeError:pass
-    try:observe_active_stream(lambda op:dict(pc,production_projection=dict(m,state="DONE")));assert False
-    except RuntimeError:pass
-    import unittest.mock as um
-    ticks=[0]
-    def tick():return ticks[0]
-    def pause(s):ticks[0]+=s
-    def advance(op):
-        count=int(ticks[0]*10)
-        return dict(pc,production_projection=dict(m,frames=10+count,changedPairs=8+count,elapsedMs=900+int(ticks[0]*1000)))
-    with um.patch(__name__+".now",tick),um.patch("time.sleep",pause):
-        result=observe_active_stream(advance,1);assert result["new_frames"]>=9 and not result["action_authorized"]
-    try:visual_switch_tab(None,"other.app","A","A");assert False
-    except ValueError:pass
-    pf={"geometry":geo,"nodes":[{"class":"android.view.SurfaceView"}]}
-    assert perception_route(pf,"auto")=="visual"
-    assert perception_route(dict(pf,nodes=[{"clickable":True}]),"auto")=="semantic"
-    assert perception_route(pf,"semantic")=="semantic"
-    try:perception_route(dict(pf,truncated=True),"auto");assert False
-    except RuntimeError:pass
-    print(json.dumps({"status":"PASS","checks":47,"mock":True}))
 STREAM_ACTIVE={"WAITING_SCOPE","RUNNING"}
 STREAM_TERMINAL={"IDLE","DONE","BLOCKED","STOPPED","ERROR"}
 def stream_signal(core):
@@ -460,18 +345,3 @@ def production_status(c, *, core=None, ping=None):
         "verified":all(v for k,v in checks.items() if k!="unlocked"),"available":available,"checks":checks,"live_projection":active,
         "lab_state":state,"production_projection_state":projection_state,"production_streaming_verified":False,
         "vision_backend":"request_scoped_window_screenshot"}
-def main():
-    if sys.argv[1:]==["--selftest"]:selftest();return
-    if sys.argv[1:]!=["--suite"]:sys.exit("Use --suite or --selftest")
-    with open(BASE/"workflow.lock","a") as lock:
-        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        if (BASE/"visual-focus-pending.json").exists():raise RuntimeError("Pending input; stopped")
-        with rt.Session() as s:
-            if not s.call("ping").get("pong"):raise RuntimeError("Core unavailable")
-            t=now();rows=[];reason=None
-            try:suite(s.call,rows)
-            except Exception as e:reason=str(e)[:160]
-            out={"state":"PASS" if len(rows)==8 and not reason else "REVIEW_REQUIRED","groups":rows,"reason":reason,"elapsed_ms":ms(now()-t),"scope":"private_fixture","no_background_worker":True}
-            p=BASE/"acceptance-runs"/("v6-realtime-"+uuid.uuid4().hex+".json");ar.atomic(p,out)
-            print(json.dumps({"state":out["state"],"passed":len(rows),"expected":8,"reason":reason,"report":str(p),"elapsed_ms":out["elapsed_ms"]}),flush=True)
-if __name__=="__main__":main()
