@@ -6,10 +6,10 @@ async function runSteps({spec,ctx,E,S,log}){
   const goal=spec.goal(ctx),cut=goal.indexOf('Task: ');const pre=goal.slice(0,cut),task=goal.slice(cut+6);ctx.state.values={};
   const kit=T.make(E,(g,p)=>S.ask(g,p));const extra=spec.tools.filter(t=>!E.screenTools.some(x=>x.name===t.name));const tools=[...kit.screen,...extra,kit.finish_step];
   let steps=[];const plan=await S.model({goal:T.planGoal(task),turns:2,tools:T.PLAN.map(t=>({...t,impl:async a=>{steps=T.stepsOf(a);return {result:{saved:steps.length},stop:true}}}))});
-  log('PLAN '+JSON.stringify(steps));const done=[];if(!steps.length)return {steps,done,failure:'no plan: '+(plan.text||plan.end)};
-  for(const [i,step] of steps.entries()){log('STEP '+(i+1)+'/'+steps.length+' '+step+' | values '+JSON.stringify(ctx.state.values));ctx.state.screen=null;ctx.state.step=step;
+  log('PLAN '+JSON.stringify(steps));const done=[],notes=[];if(!steps.length)return {steps,done,failure:'no plan: '+(plan.text||plan.end)};
+  for(const [i,step] of steps.entries()){log('STEP '+(i+1)+'/'+steps.length+' '+step+' | values '+JSON.stringify(ctx.state.values));ctx.state.screen=null;ctx.state.step=step;const known=Object.keys(ctx.state.values).length;
     let stops=0;const onStop=()=>++stops>2?{complete:true}:{complete:false,unmet:'This step is not done yet: finish_step was not called. Look at the last tool result and go on.'};
-    const r=await S.model({goal:T.stepGoal(pre,step,ctx.state.values),tools,onStop});done.push({step,end:r.end,calls:r.calls.length,ms:r.ms,text:r.text});log('  -> '+r.end);
+    const r=await S.model({goal:T.stepGoal(pre,step,ctx.state.values,notes),tools,onStop});done.push({step,end:r.end,calls:r.calls.length,ms:r.ms,text:r.text});log('  -> '+r.end);const said=r.calls.filter(c=>c.op==='finish_step').map(c=>T.norm(c.args.result))[0];if(said&&Object.keys(ctx.state.values).length===known)notes.push(said);
     if(r.end!=='finished')return {steps,done,failure:'step '+(i+1)+': '+r.end}}
   return {steps,done,failure:null}}
 module.exports={runSteps};
