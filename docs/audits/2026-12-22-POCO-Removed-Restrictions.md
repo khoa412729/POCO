@@ -42,6 +42,8 @@ These take effect with the next installed version.
 - **The owner's screen.** An app open on the main display is not pulled to a background display. Explicit physical mode still works.
 - **Disconnect.** The owner's disconnect button in AI Connector still stops everything.
 - **Transfer size.** One message holds about 1.4 MB of picture. A picture is compressed until it fits.
+- **Time limits.** One scrolling search stops after 90 seconds. The guest's request to restore the connection expires after 120 seconds.
+- **Background jobs.** A job still states what the screen should show after each step; that is how it knows it succeeded.
 - **Wireless debugging.** AI Connector stops switching it back on after Android has reverted it four times.
 
 ## Checks
