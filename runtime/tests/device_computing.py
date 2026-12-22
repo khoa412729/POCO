@@ -5,6 +5,7 @@ import shlex
 import argparse
 import uuid
 from universal_runtime import Session
+from reliability_runtime import downloads_root
 
 
 def verify(bridge):
@@ -37,7 +38,7 @@ def verify(bridge):
         assert folder.startswith("/tmp/tmp.") and len(folder.split("/"))==3
         q=shlex.quote(folder)
         name="poco-compute-"+uuid.uuid4().hex
-        shared=Path("/sdcard/Download")/name
+        shared=downloads_root()/name
         remote="/mnt/shared/"+name
         first=b"Debian \xe2\x86\x92 Android\n"+bytes(range(256))*512
         second=b"Android to Debian\n"+bytes(reversed(range(256)))*256

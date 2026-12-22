@@ -125,16 +125,19 @@ def settings(session, display, android_version):
 def run(serial, embedded):
     if embedded:
         from functools import partial
-        from surface_display import displays, shell
+        from surface_display import activities, displays, shell
         factory = partial(vb.VirtualSession, embedded=True)
+        main_app = lambda: activities().get(0)
         version = shell("getprop ro.build.version.release", read_only=True)
     else:
         factory = vb.VirtualSession
         displays = lambda: vb.displays(serial)
+        main_app = lambda: vb.activities(serial).get(0)
         version = vb.adb(serial, "shell", "getprop ro.build.version.release").strip()
     assert version
     with Session() as session:
-        host = session.call("ui-current")["package"]
+        # Not ui-current: on a locked phone the main window is System UI, above the same app.
+        host = main_app()
         def cache_size():
             return session.call("core")["accessibility"]["cached_secondary_displays"]
         initial = cache_size()
@@ -153,7 +156,7 @@ def run(serial, embedded):
             while cache_size() != initial and time.monotonic() < end:
                 time.sleep(.1)
             assert cache_size() == initial
-            assert session.call("ui-current")["package"] == host
+            assert main_app() == host
         print("PASS", session.call("core")["window_capture"])
 
 
