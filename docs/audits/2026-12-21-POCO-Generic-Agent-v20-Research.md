@@ -431,6 +431,19 @@ The six runs left of the nine approved. All nine are listed in `whole_runs.json`
 - **The end check of the runner accepts any file in the right format,** so t4-e2 ended with an invented result. The oracle caught it afterwards. This is a property of the research tasks, not of the product.
 - `test_screen.cjs` 11/11, one test with the bounds recorded in t3b-e2.
 
+### One short step at a time (from 19:52 ICT, on battery)
+
+The owner approved three whole runs of the multi-app task with a new runner. Code: `evidence/2026-12-22-agent-steps/`.
+
+- **Plan:** Nano splits the task into steps once, with one tool call.
+- **Steps:** each step is a run of its own. It sees its own text and the values read so far, not the whole task.
+- **Values:** `read_value` asks Nano one short question, which line holds the value. The runner copies the text from the screen and passes it to the later steps.
+- **Keys:** `tap_keys` taps several keys in one call. A name that is not on the screen (`+`, `=`) is resolved with one short question.
+- The set-up and the oracle are those of t4. The oracle runs after the last step and is not shown to the model.
+
+A first start at 19:53 was stopped by the researcher after the plan: the runner opened every one of some 3,500 request files left by earlier runs. No app had been opened. It is not counted as a run.
+
+
 ## Evidence classification
 
 | Claim | Class |
