@@ -208,7 +208,7 @@ Cutting the graph into blocks inside one file helps little, because the compiler
 
 `asm17.py` then joins the compiled blocks into one model with the original inputs and outputs, where every block is one NPU call. The phone wrote the joined bundle (3,418,115,800 bytes) in 14 s.
 
-The integer version of the model answered 7 of the first 9 of the ten questions in the container; the float export answered all of those nine. The two misses are the translation of "con mèo" and the count of `.txt` files. Quantization therefore costs some quality here.
+The integer version of the model answered 7 of the ten questions in the container, the float export 9 (`blocks-1.7b/quality-1.7b-int.log`). Both missed spelling "phone" backwards. The integer version also missed the translation of "con mèo" and the count of `.txt` files. Quantization therefore costs some quality here; ten questions are too few to say how much.
 
 ### First load on the phone: it runs, but it pushes other apps out
 
