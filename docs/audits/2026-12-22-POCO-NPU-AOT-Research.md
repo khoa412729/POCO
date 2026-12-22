@@ -206,20 +206,37 @@ Cutting the graph into blocks inside one file helps little, because the compiler
 
 **All 15 blocks compiled on the phone (13:50–13:57 ICT)**, on battery at 43 °C, in under seven minutes including rebuilding the weights. The 0.6B model compiled whole needs 4.1 GB there. The container peaks come from `RssAnon` plus file pages; the phone's from `getrusage`. Details: `blocks-1.7b/phone-blocks.txt`.
 
-`asm17.py` then joins the compiled blocks into one model with the original inputs and outputs, where every block is one NPU call. The phone wrote the joined bundle (3,418,115,800 bytes) in 14 s. **It has not been loaded or run yet**: the compiled code alone is 3.1 GB, about 2–2.8 GB of memory was free, and loading it can make Android close background apps, so that waits for the owner.
+`asm17.py` then joins the compiled blocks into one model with the original inputs and outputs, where every block is one NPU call. The phone wrote the joined bundle (3,418,115,800 bytes) in 14 s.
 
-The integer version of the model answered 4 of the first 5 of the ten questions in the container (the float export 9 of 10). The miss was the answer "con mèo" to a question that expected "cat".
+The integer version of the model answered 7 of the first 9 of the ten questions in the container; the float export answered all of those nine. The two misses are the translation of "con mèo" and the count of `.txt` files. Quantization therefore costs some quality here.
+
+### First load on the phone: it runs, but it pushes other apps out
+
+With the owner's agreement the joined model was loaded once (14:04:33 ICT, one short prompt, `phone-load.txt`):
+
+| | Qwen3-1.7B |
+|---|---:|
+| Loading | 71.5 s |
+| First token, 28-token prompt | 1.42 s |
+| Decode, 11 tokens | 8.4 tokens/s |
+| Answer to "23 + 19" | "23 + 19 = 42", correct |
+| Lowest available memory while loading | 0.24 GB (2.25 GB before) |
+
+- **The POCO app, AICore and the Debian VM went down** while the model loaded (process start times and `uptime`; the kill log was not read). POCO was running again at 14:05:29 and the VM at 14:06:00; this session did not restart them. Debian showed no failed unit. The owner noticed the phone lagging.
+- The speed is one run under memory pressure. It is not a benchmark, and it is not comparable with the 0.6B medians above.
+- **In this form the 1.7B model is not usable next to normal phone use.** The prefill blocks (1.38 GB) and the decode blocks (1.73 GB) each carry their own copy of the weights. A build that reads the prompt with the decode blocks alone would need roughly half the memory, at the price of slow prompt reading. That is untested.
 
 ## Not established
 
-- That the integer version keeps the quality of the original beyond the ten short questions and three long prompts above.
+- That the integer versions keep the quality of the originals beyond the short tests above.
+- The speed of the 1.7B model without memory pressure.
 - A context over 1,024 tokens on the phone, tool calling, and a model large enough to be useful for the agent.
 - Power use, and speed when the phone is hot or on battery.
 - Use from an app. All runs were in the Android shell (uid 2000). Whether an app may load the 9.2.1 adapter is not tested.
 
 ## Next
 
-1. Load the joined 1.7B model on the phone. The main risk is memory: the compiled model is about 3.1 GB plus the embedder.
+1. Reduce the memory of the 1.7B model (one copy of the weights) before loading it again. Until then the 0.6B build is the one that fits.
 2. Load the compiled model from the research APK instead of the shell.
 3. Measure power on battery against Gemini Nano and the CPU.
 
