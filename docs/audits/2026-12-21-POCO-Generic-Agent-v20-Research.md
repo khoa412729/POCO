@@ -221,6 +221,8 @@ Three runs of the long queue stalled. Each stall coincides with the phone sleepi
 - **Counting rules fixed at about 07:40 ICT** in `aggregate_c.cjs` (its header says 07:45; the commit time is the correct one). 8 C runs had ended. I had seen three verdicts: c0 textual-r1 and structured-r1 (pass) and c1 generic-r1 (fail, wrong OS version). The separate counting of the c1 fields was therefore decided after seeing that failure.
 - **Known weakness of c1.** "OS version" can be read as Android or HyperOS. The oracle wants HyperOS (3.0.309…); c1 generic-r1 wrote the Android build. The task stays unchanged for all conditions, and the date and version fields are counted separately.
 
+- **NPU test between tasks.** `queue_t34.sh` and its child were paused (SIGSTOP) between runs so that short NPU tests could use the phone alone. No agent run was paused or stopped. Every pause is noted in the queue log.
+
 ### v20b (tap by visible text), before the repeat of b1
 
 | Run | Oracle | Grounded | Calls / time | Detail |
@@ -230,6 +232,31 @@ Three runs of the long queue stalled. Each stall coincides with the phone sleepi
 | b3 | fail | no | 40 / 452 s | empty result file; prompt grew to 11.7k tokens; screen on throughout |
 
 Baseline t0 was oracle 3/3 and grounded 0/3, so tapping by visible text has not helped so far.
+
+## 9. C — memory study, two rounds (07:09–08:15 ICT 22 Dec)
+
+Three new tasks, four conditions, two rounds, `agent_run2` with the stuck stop at 6. Data: `c_aggregate.json` (`aggregate_c.cjs`). c0 none-r1 and c0 generic-r1 were spoiled by phone sleep (§8) and will be repeated, so c0 has one valid run in those two cells.
+
+| Task | Measure | none | generic text | textual memory | structured memory |
+|---|---|---|---|---|---|
+| c0 multiplication | oracle pass | 1/1 | 1/1 | 2/2 | 1/2 |
+| | grounded pass | 0/1 | 0/1 | 0/2 | 0/2 |
+| c1 About phone, new fields | full pass | 0/2 | 0/2 | 0/2 | 0/2 |
+| | security patch date correct | 0/2 | 2/2 | 2/2 | 1/2 |
+| | median calls / time | 23.5 / 127 s | 7.5 / 68 s | 6 / 45 s | 9.5 / 65 s |
+| c2 sorting files | full pass | 0/2 | 0/2 | 0/2 | 0/2 |
+| | all files in the right folder | 2/2 | 2/2 | 2/2 | 2/2 |
+| | count file correct | 0/2 | 0/2 | 0/2 | 0/2 |
+
+**What it shows (n=2 per cell, no statistical claim).**
+- **No memory condition raised the full pass rate** on c1 or c2. All 16 runs fail.
+- **c1 is where the prompt text made a visible difference.** Without it, both runs got stuck and wrote nothing. With textual memory, both finished in 6 calls. The generic text, which holds no experience from this phone, also found the date in 2/2, so this does not show that *experience* transferred. Any extra guidance may be enough.
+- **c1 fails on one field.** All five files that were written contain the same line, with the Android build `16 BP2A.250605.031.A3` where the oracle wants the HyperOS version. The task wording allows both readings (§8).
+- **c2 fails on the count file.** Five runs copied the task's placeholder text `<number of files in docs>` into the file. In structured-r2 the correct counts are there too, next to the placeholders. Three runs left no count file. Sorting itself was right in 8/8, unlike the baseline t2 (0/4).
+- **c0 is never grounded**, as in the baseline: the product did not appear in any observation. A pass there measures Nano's arithmetic.
+- **Structured memory did not beat textual memory** in any cell.
+
+**Limits.** Two rounds, one frozen memory with known wrong lessons (§7), and one spoiled run in two cells. A 1.5 GB download and a model rebuild for the NPU test ran at low priority beside c2 generic-r2 and textual-r2, so the times of these two runs are not clean. c2 none-r2 ended with an AICore inference error after 18 calls.
 
 ## Evidence classification
 
@@ -249,13 +276,14 @@ Baseline t0 was oracle 3/3 and grounded 0/3, so tapping by visible text has not 
 | t2 file organisation with generic tools | Executed, 0/4 under the fixed oracle; the same misfiling in 4/4 |
 | Stale Terminal process blocks guest restart; force-stop plus `vm_start` is the documented recovery | Observed twice (22:42–22:55 and 06:43–06:49) |
 | Memory-pressure kill of POCO and then the guest VM during research load plus heavy owner use | Observed (logcat, 22:41 ICT) |
+| Memory conditions on three new tasks (C) | Executed, 2 rounds: no change in full pass rate; shorter runs and the correct date on c1 with any added text, including the generic control (n=2 per cell) |
 | Tap by visible text (v20b) | Executed; results pending, one of three runs is being repeated (§8) |
 
 ## Next
 
-1. Done: baseline n=3 (§7). Running since 06:50 ICT 22 Dec: v20b t0 ×3, then C (3 tasks × 4 conditions × 2; round 3 deferred, §8) through `long_queue.sh`. Compare v20b with the baseline by grounded pass, and C by condition.
+1. Done: baseline n=3 (§7), v20b (§8, b1 to be repeated) and C with two rounds (§9; round 3 deferred).
    - **Owner's decisions, 07:03 ICT 22 Dec:** run t3 and t4 again; add no pause on low memory; the phone stays idle and charging for the queue.
-   - t3 and t4 ×3 are queued behind the long queue (`queue_t34.sh`), with the same tasks and tools as batch A. Their evidence needs a privacy check before any of it is committed.
+   - t3 and t4 run since 08:18 ICT, two rounds; round 3 was deferred at 08:12 ICT, before either task started, because the owner asked to go faster (`queue_t34.sh`), with the same tasks and tools as batch A. Their evidence needs a privacy check before any of it is committed.
    - Runs with screen-off time are repeated last (`queue_rerun.sh`, §8).
 2. Re-run E1 offline after PR #23, when the owner agrees to cut the network.
 3. Decide with the owner whether the loop should report repeated identical calls back to the model. That is a behaviour change, not a guard, but it still needs the owner's yes.

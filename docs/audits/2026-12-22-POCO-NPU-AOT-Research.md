@@ -73,7 +73,15 @@ The integer version lost one question the other two got right: it answered "Japa
 
 The phone can rebuild the quantized model from the public checkpoint. All 198 large weight tensors (197 in the transformer, 1 embedding) equal `clamp(round(weight / scale))` exactly, so only a 1.1 MB skeleton has to be sent (`skeleton/`). `rebuild.cjs` produced both files bit-identical to the originals in the container (12 s for the transformer) and refuses to write a file whose SHA-256 differs. The NPU compilation then has to happen on the phone.
 
-Compiling needs 3.6 GB of peak memory on x86. The Debian guest has 3.9 GB in total, so running the x86 compiler there under its installed `qemu-x86_64` is likely too tight. LiteRT's on-device compilation on Android, which already worked for the small graph in v15, is the first route to try. Two compilations of the same input gave different output hashes, so a compiled file cannot be checked by hash.
+**On the phone (08:12–08:18 ICT 22 Dec).** The public checkpoint downloaded in about one minute. `rebuild.cjs` and `assemble.cjs` produced the 771 MB bundle in 28 s, with the expected SHA-256 `6ee71e1d…`.
+
+Compiling needs 3.6 GB of peak memory on x86. Two compilations of the same input gave different output hashes, so a compiled file cannot be checked by hash.
+
+### First run on the phone: silent CPU fallback
+
+`npu_run` (LiteRT-LM 0.21.0 C API, Android shell, no new APK) loaded the bundle with `backend=npu` and the MediaTek dispatch and compiler libraries beside it. LiteRT-LM announced "NPU JIT compilation caching enabled" but never loaded the compiler plugin, and every operator went to XNNPACK on the CPU. No error was reported. I stopped the run before the first answer. **`backend=npu` alone therefore does not prove that the NPU is used.**
+
+LiteRT applies the plugin only if its environment names a compiler plugin directory (`compiled_model.cc`, v2.5.0). The log shows no plugin being loaded in this run, although the library was in the dispatch directory. The model therefore has to be compiled first. `npu_jit.c` does that on the phone with LiteRT 2.5.0 and writes a bundle with the compiled model.
 
 ## Not established
 
