@@ -181,9 +181,11 @@ Both versions ran on POCO's own background display (2756x1268 at 520 dpi) on 22 
 
 Two paths were not run on the phone: taps found by image matching (`visual_focus.py`), and leaving a child page that Settings restored. The review of [#31](https://github.com/khoa412729/POCO/pull/31) found that the second path skipped the node count; it now has an offline test. Offline, 93 Python and 12 Node tests pass.
 
+The change was merged as [aa32063](https://github.com/khoa412729/POCO/commit/aa320634c362) and copied to the companion at 10:07:33. The backup is `companion-2f42fe3-20261222T030732.tar.gz`. The installed code then ran the first four groups once more: all 17 steps passed, Bluetooth included, and the main screen stayed on the launcher. In the guest 90 of 93 Python tests pass; the other three read the Kotlin source, as before.
+
 ### Found on the way, not changed here
 
-- **Settings on the wide display.** `settings.about` opens a page that shows only the version card, so its labels are not found and the route fails. It leaves Settings on that page, and later Settings routes then stop on an unknown page. `settings.bluetooth` fails because the row is not on the visible part of the home page.
+- **Settings on the wide display.** `settings.about` opens a page that shows only the version card, so its labels are not found and the route fails. It leaves Settings on that page, and later Settings routes then stop on an unknown page. `settings.bluetooth` fails when its row is not on the visible part of the home page, and passes at another scroll position.
 - **Retries that can never run.** `execution_engine.py`, `graph_runner.py`, `input_runtime.py` and `vision_agent.py` wait for texts such as `Node changed; observe again`. The app now sends `Node changed` and `Android rejected action`. The switch to image matching after a rejected click therefore never happens either.
 - **End of a list.** When `explore_label` reaches the end without the label, it reports `Android rejected action` instead of saying that the label was not found.
 - **A page without a readable window.** The system widget picker (`com.mi.globalminusscreen`) on the background display makes `ui-current` fail, and tab operations check `ui-current` before they open their own app. They stayed blocked until that page was closed.

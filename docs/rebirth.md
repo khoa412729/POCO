@@ -2,11 +2,14 @@
 
 ## Current handoff
 
-The phone runs AI Connector 5.2.11-poco/130 from [0e07350](https://github.com/khoa412729/POCO/commit/0e073501fa2c), installed by [50949670879](https://github.com/khoa412729/POCO/actions/runs/50949670879) at 09:06:42 on 22 December 2026. The Debian companion got the consolidated 27-module runtime of that commit at 09:08:53 and the file search fixes up to [2f42fe3](https://github.com/khoa412729/POCO/commit/2f42fe3df328) at 09:48:33; see [phone acceptance](audits/2026-12-22-POCO-Runtime-Map.md#release-and-phone-acceptance). AI Connector is the app's displayed name; POCO names the phone, the repository and the system. Status, checklist and next step are in the Master Plan's [Current state](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md#current-state); release, guest and companion detail is in the [handoff archive](archive/rebirth-handoffs.md). At each handoff replace this section, keep only the installed release and open items, and move the old detail to the archive. Write times in Vietnam time (ICT, UTC+7).
+The phone runs AI Connector 5.2.11-poco/130 from [0e07350](https://github.com/khoa412729/POCO/commit/0e073501fa2c), installed by [50949670879](https://github.com/khoa412729/POCO/actions/runs/50949670879) at 09:06:42 on 22 December 2026. The Debian companion got the consolidated 27-module runtime of that commit at 09:08:53 and the runtime of [aa32063](https://github.com/khoa412729/POCO/commit/aa320634c362) at 10:07:33, with the file search fixes and one shared settle loop; see [phone acceptance](audits/2026-12-22-POCO-Runtime-Map.md#release-and-phone-acceptance) and [the settle loop](audits/2026-12-22-POCO-Runtime-Map.md#one-settle-loop). AI Connector is the app's displayed name; POCO names the phone, the repository and the system. Status, checklist and next step are in the Master Plan's [Current state](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md#current-state); release, guest and companion detail is in the [handoff archive](archive/rebirth-handoffs.md). At each handoff replace this section, keep only the installed release and open items, and move the old detail to the archive. Write times in Vietnam time (ICT, UTC+7).
 
 **Open**
 
-None. The owner directed on 21 December that an issue that has not recurred for a while moves to monitoring instead of further fixing.
+1. The runtime's retries after a rejected or outdated click wait for error texts that the app no longer sends, so they never run.
+2. On POCO's own wide display the Settings route to About fails, and the one to Bluetooth fails at some scroll positions.
+
+Both are described in [the audit](audits/2026-12-22-POCO-Runtime-Map.md#found-on-the-way-not-changed-here). The owner directed on 21 December that an issue that has not recurred for a while moves to monitoring instead of further fixing.
 
 **Monitor** (reopen if it recurs)
 1. ttyd's WebSocket drops. Since 08d3a24 a drop no longer stops Debian, and the cause is unknown. A recurrence shows as a closed connection in ttyd's journal or Terminal finishing while Debian ran.
@@ -15,6 +18,7 @@ None. The owner directed on 21 December that an issue that has not recurred for 
 4. Terminal's 30 s wait for ttyd is covered by offline tests only. After the phone restart Terminal found ttyd in 15.8 s with a load average of 43. A timeout shows as `terminal_service_timeout` in `computing status`.
 
 **Known limitations**
+- A Xiaomi system app opened on the background display can still put an advertisement on the owner's main screen. Themes did on 22 December. The advertisement belongs to `com.miui.msa.global`, so closing the app does not remove it.
 - Android binds the IME to the top-focused display, which is the owner's. On POCO's own displays use Accessibility `set_text` or the SDK's `text_ascii`, both verified on 19 December. A native `commit_input` there would take the owner's keyboard focus.
 - A `VirtualSession` test display with the default size (720x1280 at 240 dpi) cuts off the Calculator's second tab, so its label cannot be read. Use the phone's own size, 1268x2756 at 520 dpi, for that app. POCO's own display (2756x1268 at 520 dpi), which plans use, is not affected.
 
