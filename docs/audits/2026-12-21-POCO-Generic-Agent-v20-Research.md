@@ -346,13 +346,27 @@ The calculator failures in §8 look alike: the model asks for `+`, and the key i
 | C: only step 1 of the goal, tap by line number | 8 of 8 | 6.3 s |
 | choose: one short question, 15 targets asked twice | 26 of 30 (13 of 15 targets) | 2.1 s |
 
-- **The wrong tap comes from the line number, not from the language.** With the same goal and screen, Nano copies "Giới thiệu điện thoại" correctly when it has to give the text, and gives the neighbouring number when it has to give a number. With a short goal the number is right too.
+- **Withdrawn at 18:35, see the next section:** "the wrong tap comes from the line number, not from the language". On this one prompt, with the same goal and screen, Nano copies "Giới thiệu điện thoại" correctly when it has to give the text, and gives the neighbouring number when it has to give a number. With a short goal the number is right too.
 - **Names are mostly understood.** The short question got `+`, `×`, `÷`, `=`, `%` and seven others right. It answered "bằng" for `-`. For "About phone" it named the right line in prose but did not call the tool, which counts as a miss.
 - **Against the rule fixed before the run:** B and C pass (8 of 8 against 0 of 8). The short question does not (87 %, needs 90 %).
 - **The rounds are not independent.** Every variant gave the same answer in every round, so 8 of 8 is one observation on one screen, repeated. It does not give a success rate for other screens.
 - **Scoring error, corrected.** The first scoring gave the short question 0 of 30, because it accepted only a bare number and Nano answers "#33 cộng". The raw answers are unchanged; `lineNo` in `grounding_lib.cjs` now reads both forms.
 
 **Change to the research tools** (`tools_lib_d.cjs`): `tap` takes only the visible text. If no element has that name, the answer lists the names on the screen and asks which one is meant. Tests without a phone: `test_tap.cjs` 5/5, `test_specs.cjs` 7/7, `test_grounding.cjs` 12/12. Not yet run as a whole task. An earlier tap that accepted text or a number did not help the calculator task (§8), so t0 has to be run again as well.
+
+### First whole runs with the new tap (18:31–18:35 ICT, on battery)
+
+Nine runs were planned (t4, the corrected browser task and t0, three each). Each waits until the battery is at 39.5 °C or less. The owner was using the phone, so it cooled slowly. Two starts before these ended without an agent step: the first script could have started on a warm phone, and the second time Android reopened the finished probe task instead of a new one.
+
+| Run | Tools | Result |
+|---|---|---|
+| t4-d0 | text-only tap, first version | stopped by the researcher at call 12. First tap right. It then took the HyperOS number 3.0.309.0 for the Android version, wrote an invented result, and typed digits into Settings, believing that it was in the calculator |
+| t4-d1 | with the two fixes below | fail at call 7. First tap "Trình cập nhật ứng dụng hệ thống", repeated six times |
+
+- **The line number is not the root cause.** t4-d1 names the wrong element by its text. Its prompt differs from the probe's only in the numbers of the formula and in the Wi-Fi line (off). So Nano's choice at this step turns on small details of the prompt, and eight equal rounds of one prompt could not show that. `next_step_probe2.cjs` repeats the measurement on eight different prompts and adds two candidates: naming what it looks for before the text, and Nano's own thinking mode. Not yet run.
+- **Tool error 1, fixed: a failed start was reported as a start.** `launch_app` answered `started: true` with the previous app's screen when Android could not open the package. It happened in t4-r1 and t4-d0 with `com.android.calculator2`, which is not installed. The model then acted as if the calculator were open. The tool now says that the app was not opened, that the previous app is still shown, and which installed packages have a similar name. `open_url` had the same fault. All 40 successful starts and 3 page openings in the older records contain `Status: ok`, which is what the tool now looks for.
+- **Tool error 2, fixed: a short text matched inside a longer name.** "0" tapped "3.0.309.0". Part of a name now matches only as whole words.
+- Tests without a phone: `test_tap.cjs` 12/12, seen failing (8/12) before the fixes.
 
 ## Evidence classification
 
@@ -376,7 +390,8 @@ The calculator failures in §8 look alike: the model asks for `+`, and the key i
 | Tap by visible text (v20b) | Executed, 1/3 oracle pass, 0/3 grounded (baseline 3/3 and 0/3) |
 | t3 and t4 again, one round | Executed: t4 fail, t3 stopped by the researcher (§10) |
 | t3 in the signed-in Chrome, round 2 | Executed, fail (§11); task invalid, the page has no heading (§12) |
-| Wrong first tap in t4 comes from giving a line number | Executed on one recorded screen, 0/8 by number against 8/8 by text (§12) |
+| First tap in t4 by number or by text | Executed: 0/8 against 8/8 on one repeated prompt, but wrong by text too in a whole run (§12); cause open |
+| `launch_app` reported a failed start as started | Verified in t4-r1 and t4-d0, fixed, tested without a phone (§12) |
 | Reporting repeated identical calls to the model | Executed, t0 3/3 PASS against 1/3 without (n=3 each, 0/3 grounded); t4 stopped by the researcher (§11) |
 
 ## Next
