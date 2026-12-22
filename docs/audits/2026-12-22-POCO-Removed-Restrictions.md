@@ -24,7 +24,7 @@ About 460 refusals in the Debian runtime, 90 coded ones in the app and the error
 
 ## App
 
-These take effect with the next installed version.
+Installed on 22 December 2026 at 22:48 ICT from `c64da7b`.
 
 | Removed | What it did |
 | --- | --- |
@@ -42,11 +42,15 @@ These take effect with the next installed version.
 - **The owner's screen.** An app open on the main display is not pulled to a background display. Explicit physical mode still works.
 - **Disconnect.** The owner's disconnect button in AI Connector still stops everything.
 - **Transfer size.** One message holds about 1.4 MB of picture. A picture is compressed until it fits.
+- **One reading, one action.** The app remembers only the newest reading of each display, and a gesture uses it up. The runtime reads again by itself; a direct caller has to.
+- **Time limits.** One scrolling search stops after 90 seconds. The guest's request to restore the connection expires after 120 seconds.
+- **Background jobs.** A job still states what the screen should show after each step; that is how it knows it succeeded.
 - **Wireless debugging.** AI Connector stops switching it back on after Android has reverted it four times.
 
 ## Checks
 
 - 125 Python and 160 Android unit tests pass on the build host. Sixteen new Python and four new Android tests cover the behaviour above; the Python ones failed on the old code.
 - The Debian part was copied to the phone from `54bd9e8` and `03488da`, with backups in the guest's `Checkpoints`. On background displays with the phone locked, a plan of ten steps over Settings, Calculator, Gallery and a file manager completed in 35 s. It found "Pin" in Settings after four scrolls, on a page the old rules refused. Receipts, routing and lost-connection tests pass.
-- **Open until the app is installed again:** returning to the top of a long Settings page can fail. The page was still gliding after a swipe, and the installed app refused the next swipe with `SCREEN_CHANGED`. The new app source no longer does that.
+- **After the installation**, with the phone locked: returning to the top of a long Settings page passed three times out of three, in 9 to 12 s. It failed before with `SCREEN_CHANGED`, because the page was still gliding after a swipe. Receipts, routing, Clock and Settings, and Accessibility rebind pass.
+- **Open:** `device_transport.py` failed once, right after the installation, and then passed three times out of three. The failed answer had no `state` field and was not recorded, so the cause is unknown.
 - `test_failure_codes`, `test_guest_restore` and `test_vm_startup_sync` have five tests that need the app's source and cannot run in the Debian copy.
