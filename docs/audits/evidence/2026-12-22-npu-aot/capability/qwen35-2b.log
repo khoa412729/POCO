@@ -1,0 +1,39 @@
+Q ok  want 42 got '42' tokens 28 18 s
+Q ok  want Tokyo got 'Tokyo' tokens 24 17 s
+Q ok  want Paris got 'Paris' tokens 27 1 s
+Q ok  want cat got 'with cats.' tokens 25 2 s
+Q ok  want 91 got '91' tokens 30 1 s
+Q ok  want 2 got '2' tokens 37 1 s
+Q ok  want ellow got 'Yellow' tokens 22 1 s
+Q ok  want "settings" got '{"app":"settings"}' tokens 27 2 s
+Q ok  want 144 got '144' tokens 28 2 s
+Q BAD want enohp got 'To spell the word **phone** backwards, we simply reverse the' tokens 20 5 s
+STEP ok  want 7 got '7' tokens 221 2 s
+STEP BAD want 6 got '1' tokens 223 2 s
+STEP ok  want 8 got '8' tokens 222 2 s
+STEP BAD want 5 got '3' tokens 224 2 s
+STEP BAD want 13 got '1' tokens 223 2 s
+STEP ok  want 8 got '8' tokens 225 2 s
+STEP ok  want 2 got '2' tokens 223 2 s
+STEP BAD want 14 got '1' tokens 225 2 s
+NAME ok  want Bluetooth got '#7 Bluetooth' tokens 221 2 s
+NAME BAD want Giới thiệu điện thoại got '#1 Màn hình' tokens 223 3 s
+NAME ok  want Hình nền got '#8 Hình nền' tokens 222 3 s
+NAME BAD want Bộ nhớ got '#11 Pin' tokens 224 3 s
+NAME BAD want Âm thanh & rung got '#12 Ngôn ngữ & bàn phím' tokens 223 4 s
+NAME ok  want Wi-Fi got '#8 Wi-Fi' tokens 225 3 s
+NAME BAD want Ứng dụng got '#1 Tìm kiếm' tokens 223 3 s
+NAME BAD want Ngôn ngữ & bàn phím got '#1' tokens 225 2 s
+LOOK ok  want 13 got '13' tokens 202 2 s
+LOOK ok  want 7 got '7' tokens 202 2 s
+LOOK ok  want 15 got '15' tokens 202 2 s
+LOOK ok  want 44 got '44' tokens 429 4 s
+LOOK ok  want 6 got '6' tokens 429 3 s
+LOOK ok  want 7 got '7' tokens 429 4 s
+LOOK ok  want 71 got '71' tokens 674 6 s
+LOOK ok  want 15 got '15' tokens 674 6 s
+LOOK ok  want 49 got '49' tokens 674 5 s
+LOOK ok  want 17 got '17' tokens 1432 10 s
+LOOK ok  want 132 got '132' tokens 1432 10 s
+LOOK ok  want 57 got '57' tokens 1432 11 s
+SUM hf35 {'Q': [9, 10], 'LOOK': [12, 12], 'STEP': [4, 8], 'NAME': [3, 8]}

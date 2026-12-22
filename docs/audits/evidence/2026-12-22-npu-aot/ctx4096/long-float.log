@@ -1,0 +1,5 @@
+LONG 20 want 13 got '3<|im_end|>\n<|endoftext|>' 9 s
+LONG 45 want 31 got '31<|im_end|>\n<|endoftext|>' 12 s
+LONG 72 want 57 got '38<|im_end|>\n<|endoftext|>' 13 s
+LONG 150 want 111 got '31<|im_end|>\n<|endoftext|>' 21 s
+LONG 300 want 217 got '385<|im_end|>\n<|endoftext|>' 38 s

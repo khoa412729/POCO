@@ -1,0 +1,10 @@
+split4.tflite mt6899 v9 rc=0 out=1035379520
+      6 ERROR: libmvpuop25_mtk_nn.so: cannot open shared object file: No such file or directory
+      6 ERROR: [OpenCL Initialize] SetMVPUConfigChip failed. Platform = mt6899
+      6 ERROR: Fail to create target. Ignore MVPU_2_5
+      4 ERROR: Fail to add target: MICROVM_1_0
+      1 INFO: [compiler_plugin.cc:1093] Partitioned subgraph<1>, selected 1578 ops, from a total of 1578 ops. resulted in 1 partitions.
+      1 INFO: [compiler_plugin.cc:1093] Partitioned subgraph<0>, selected 1616 ops, from a total of 1616 ops. resulted in 1 partitions.
+      1 ERROR: Please set the library path to include the TFLite library
+
+ELAPSED 38 PEAK_GB 5.9

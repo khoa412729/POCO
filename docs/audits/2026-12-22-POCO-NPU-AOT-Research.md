@@ -144,16 +144,43 @@ The phone prompts end with `/no_think` and the container prompts do not, so the 
 - Speed did not change: 0.95 s for the 678-token prompt, 26–31 tokens/s decode on the long prompts.
 - The ten short questions give 6 of 10 on the NPU, before and after the fix. The original model also gets 6.
 
+## Longer context and larger models (container only, from 09:00 ICT 22 Dec)
+
+Nothing in this section ran on the phone, which was left free for another session.
+
+### A 4,096-token build of the 0.6B model compiles
+
+- Same steps as above with `cache_length=4096`. Three more calibration prompts (1,347, 2,012 and 3,514 tokens) fill the later cache positions. Their ranges were merged with those of the 1,024-token build, and no tensor has a zero range.
+- The MediaTek compiler takes every operator: 1616 of 1616 for prefill and 1578 of 1578 for decode, one partition each.
+- Compiling took 38 s and 5.9 GB of memory in the container. The compiled graph is 1,035,379,520 bytes. The phone's own compiler has not been tried with this build. It needed 4.0 GB for the 1,024-token build.
+
+### Is the model good enough for the agent?
+
+Before building a larger model for the NPU, the original weights were tested on the container CPU (`cap.py`, float32, greedy, thinking off). The tests are small and home-made, so they rank models only roughly.
+
+| Test | Qwen3-0.6B | Qwen3-1.7B | Qwen3.5-2B |
+|---|---|---|---|
+| Ten short questions | 6/10 | 8/10 | 9/10 |
+| Find the line number of one item in a list of 20, 45, 72 or 150 lines | 3/12 | 8/12 | **12/12** |
+| Next tap on an 18-line Vietnamese settings screen, answer with the line number | 0/8 | 2/8 | 4/8 |
+| The same eight screens, answer with the item's text | 1/8 | 4/8 | 3/8 |
+
+- **The 0.6B model cannot choose the next step.** Its wrong lookups on the NPU come from the model: the original weights also get 0 of 9 on lists of 45 lines and more.
+- Qwen3.5-2B finds every item, also in the 150-line list, so reading a long screen is no longer the limit. Choosing the right item for a goal is.
+- Answering with the item's text is not reliably better than answering with a number.
+- 18 of the 24 layers of Qwen3.5-2B use linear attention, which works through the prompt step by step. Whether the NPU compiler takes these layers is open.
+- Its own thinking mode is too slow for single taps: 400 tokens were not enough to finish the one screen tried, and at about 30 tokens/s on the phone that is over 13 s.
+
 ## Not established
 
 - That the integer version keeps the quality of the original beyond the ten short questions and three long prompts above.
-- Context over 1,024 tokens, tool calling, and a model large enough to be useful for the agent.
+- A context over 1,024 tokens on the phone, tool calling, and a model large enough to be useful for the agent.
 - Power use, and speed when the phone is hot or on battery.
 - Use from an app. All runs were in the Android shell (uid 2000). Whether an app may load the 9.2.1 adapter is not tested.
 
 ## Next
 
-1. Repeat with a larger model (about 1.7B–4B) and a context of 4,096 tokens. Memory while compiling is the first risk: 0.6B already needs 4.1 GB.
+1. Build Qwen3.5-2B for the NPU with a context of 4,096 tokens. Two risks: its linear-attention layers, and memory while compiling (0.6B already needs 4.1 GB on the phone).
 2. Load the compiled model from the research APK instead of the shell.
 3. Measure power on battery against Gemini Nano and the CPU.
 

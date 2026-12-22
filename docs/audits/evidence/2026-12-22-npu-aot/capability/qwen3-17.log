@@ -1,0 +1,31 @@
+Q ok  want 42 got '23 + 19 = 42' tokens 28 2 s
+Q ok  want Tokyo got 'Tokyo' tokens 24 1 s
+Q ok  want Paris got 'Paris' tokens 28 1 s
+Q ok  want cat got 'with the cat' tokens 27 1 s
+Q ok  want 91 got '91' tokens 30 1 s
+Q BAD want 2 got 'Từ các tệp đã cho:  \n- a.txt  \n- b.png  \n- c.txt  \n\nCó **' tokens 41 5 s
+Q ok  want ellow got 'Yellow.' tokens 22 1 s
+Q ok  want "settings" got '```json\n{\n  "app": "settings"\n}\n```' tokens 27 3 s
+Q ok  want 144 got '144' tokens 28 1 s
+Q BAD want enohp got 'To spell the word **"phone"** backwards, follow these steps:' tokens 20 5 s
+STEP BAD want 7 got '6' tokens 215 2 s
+STEP BAD want 6 got '15' tokens 218 2 s
+STEP ok  want 8 got '#8' tokens 216 2 s
+STEP BAD want 5 got '1' tokens 220 2 s
+STEP BAD want 13 got '17' tokens 218 2 s
+STEP BAD want 8 got '1\n\nClicking on #1 "' tokens 219 3 s
+STEP BAD want 2 got '1' tokens 218 2 s
+STEP ok  want 14 got '14' tokens 220 2 s
+LOOK BAD want 13 got '#3' tokens 202 2 s
+LOOK ok  want 7 got '7' tokens 202 2 s
+LOOK ok  want 15 got '15' tokens 202 2 s
+LOOK ok  want 44 got '44' tokens 429 3 s
+LOOK ok  want 6 got '#6' tokens 429 3 s
+LOOK ok  want 7 got '7' tokens 429 3 s
+LOOK BAD want 71 got '#70' tokens 674 5 s
+LOOK ok  want 15 got '15' tokens 674 5 s
+LOOK ok  want 49 got '#49' tokens 674 5 s
+LOOK ok  want 17 got '#17' tokens 1432 10 s
+LOOK BAD want 132 got '133' tokens 1432 10 s
+LOOK BAD want 57 got '55' tokens 1432 9 s
+SUM hf17 {'Q': [8, 10], 'LOOK': [8, 12], 'STEP': [2, 8]}

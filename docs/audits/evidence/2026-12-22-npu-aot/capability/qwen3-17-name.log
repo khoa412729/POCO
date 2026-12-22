@@ -1,0 +1,9 @@
+NAME BAD want Bluetooth got '#7' tokens 215 2 s
+NAME BAD want Giới thiệu điện thoại got '#5' tokens 218 2 s
+NAME BAD want Hình nền got '#8' tokens 216 2 s
+NAME BAD want Bộ nhớ got '#5' tokens 220 2 s
+NAME ok  want Âm thanh & rung got '#13 Âm thanh & rung' tokens 218 3 s
+NAME ok  want Wi-Fi got '#8 Wi-Fi [clickable]' tokens 219 3 s
+NAME ok  want Ứng dụng got '#2 Ứng dụng' tokens 218 2 s
+NAME ok  want Ngôn ngữ & bàn phím got '#14 Ngôn ngữ & bàn phím' tokens 220 3 s
+SUM hf17 {'Q': [0, 0], 'LOOK': [0, 0], 'STEP': [0, 0], 'NAME': [4, 8]}

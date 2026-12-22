@@ -1,0 +1,3 @@
+SHORT ok  want Bluetooth got '#7 Bluetooth' new tokens 13 4 s
+THINK BAD want Bluetooth got '' new tokens 400 86 s
+SHORT BAD want Giới thiệu điện thoại got '#1 Màn hình [clickable]' new tokens 46 10 s

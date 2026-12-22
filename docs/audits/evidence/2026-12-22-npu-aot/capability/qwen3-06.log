@@ -1,0 +1,31 @@
+Q ok  want 42 got '23 + 19 = 42' tokens 28 1 s
+Q ok  want Tokyo got 'Tokyo' tokens 24 0 s
+Q ok  want Paris got 'Paris.' tokens 28 0 s
+Q BAD want cat got 'con me.' tokens 27 0 s
+Q ok  want 91 got '91 is larger than 19.' tokens 30 1 s
+Q BAD want 2 got 'Từ các tệp `a.txt`, `b.png`, `c.txt`, có **1** tệp `.' tokens 41 2 s
+Q BAD want ellow got 'Red' tokens 22 0 s
+Q ok  want "settings" got '{"app": "settings"}' tokens 27 1 s
+Q ok  want 144 got '144' tokens 28 0 s
+Q BAD want enohp got 'phone backwards would be **nepht**.' tokens 20 1 s
+STEP BAD want 7 got '#1' tokens 215 1 s
+STEP BAD want 6 got '12' tokens 218 1 s
+STEP BAD want 8 got '#1' tokens 216 1 s
+STEP BAD want 5 got '11' tokens 220 1 s
+STEP BAD want 13 got '10' tokens 218 1 s
+STEP BAD want 8 got '16' tokens 219 1 s
+STEP BAD want 2 got '13' tokens 218 1 s
+STEP BAD want 14 got '15' tokens 220 1 s
+LOOK ok  want 13 got '#13' tokens 202 1 s
+LOOK ok  want 7 got '7' tokens 202 1 s
+LOOK ok  want 15 got '15' tokens 202 1 s
+LOOK BAD want 44 got '34' tokens 429 1 s
+LOOK BAD want 6 got '36' tokens 429 1 s
+LOOK BAD want 7 got '37' tokens 429 1 s
+LOOK BAD want 71 got '37' tokens 674 2 s
+LOOK BAD want 15 got '35' tokens 674 2 s
+LOOK BAD want 49 got '39' tokens 674 2 s
+LOOK BAD want 17 got '37' tokens 1432 3 s
+LOOK BAD want 132 got '33' tokens 1432 3 s
+LOOK BAD want 57 got '37' tokens 1432 3 s
+SUM hf {'Q': [6, 10], 'LOOK': [3, 12], 'STEP': [0, 8]}
