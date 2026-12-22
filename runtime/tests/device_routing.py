@@ -21,7 +21,7 @@ def verify():
         call = s.call
         serial = local_target(call("capability", {"op": "adb_status"}))
         assert serial and call("capability", {"op": "jobs"})["active"] == 0
-        host = call("ui-current", {"display_id": 0})["package"]
+        host = vb.activities(serial).get(0)
         baseline = vb.displays(serial)
         with vb.VirtualSession(serial, CLOCK) as display:
             assert display.check().get(0) == host
@@ -90,7 +90,7 @@ def verify():
             assert display.check().get(0) == host
             print("Pending job completed on fresh binding, exactly one verified receipt")
         assert vb.displays(serial) == baseline
-        assert call("ui-current", {"display_id": 0})["package"] == host
+        assert vb.activities(serial).get(0) == host
         assert not active()
         print("PASS")
 

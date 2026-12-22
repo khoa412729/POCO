@@ -151,7 +151,7 @@ if __name__ == "__main__":
         factory = vb.VirtualSession
         displays = lambda: vb.displays(args.serial)
     with Session() as session:
-        host = session.call("ui-current")["package"]
+        host = vb.activities(args.serial).get(0)
         baseline = displays()
         with factory(args.serial, CLOCK) as display:
             print("display", display.did, args.mode)
@@ -161,6 +161,6 @@ if __name__ == "__main__":
                 assert display.check().get(0) == host
             else:
                 recovery(args.serial, session, display)
-        assert session.call("ui-current")["package"] == host
+        assert vb.activities(args.serial).get(0) == host
         assert displays() == baseline
         print("PASS")

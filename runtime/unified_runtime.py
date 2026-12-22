@@ -31,6 +31,10 @@ READ_ONLY=META|LOCAL_READ|{"interaction_status","runtime_status","check_local_se
     "check_navigation_target","read_foreground_text","wait_control","locate_label",
     "locate_label_in_control","locate_visual_template","locate_visual_variant"}
 
+# These open the app they name, so the page that is open now need not be readable.
+OPENS_APP={"navigate","navigate_tab_auto","discover_navigation","open_text_file","prepare_local_search",
+    "inspect_app","discover_app","extract_visible_text","explore_label","sample_ui","perceive"}
+
 def resumable_read(d,plan):
     n=d["next"]
     return (d["state"]=="IN_FLIGHT" and n<len(plan) and
@@ -275,6 +279,7 @@ def guard(c,op):
         reason=rr.screen_reason(status)
         if reason:raise InteractionUnavailable(reason)
         raise RuntimeError("Runtime readiness not verified")
+    if op in OPENS_APP:return True
     try:pkg=c("ui-current").get("package")
     except RuntimeError as err:
         if u.failure_code(err) in u.WINDOW_UNAVAILABLE:raise InteractionUnavailable("NO_ACCESSIBLE_WINDOW") from None

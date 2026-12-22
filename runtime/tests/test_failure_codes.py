@@ -89,6 +89,28 @@ class Restore(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             link.inspect(Mock(side_effect=RuntimeError("Connection closed; outcome uncertain")),restore=True)
 
+class UnreadablePage(unittest.TestCase):
+    """A page nobody can read does not hold back a step that opens its own app."""
+    def setUp(self):
+        self.core={"protocol":2,"general_ui":True,"verified_edit":True,"window_geometry":True,"window_screenshot":True,
+                   "accessibility":{"bound":True,"locked":True,"window_available":True}}
+    def call(self,action,params=None):
+        if action=="ui-current":raise refused("WINDOW_UNAVAILABLE")
+        return {"core":self.core,"ping":{"pong":True},"apps":{"apps":[{"package":"test.app"}]}}[action]
+    def test_plan_starts_an_operation_that_opens_its_app(self):
+        for op in ("navigate","navigate_tab_auto","discover_navigation","open_text_file","prepare_local_search","perceive",
+                   "inspect_app","discover_app","extract_visible_text","explore_label","sample_ui"):
+            with self.subTest(op):self.assertTrue(unified.guard(self.call,op))
+        for op in ("read_foreground_text","edit_focused_text","locate_label"):
+            with self.subTest(op),self.assertRaisesRegex(unified.InteractionUnavailable,"NO_ACCESSIBLE_WINDOW"):unified.guard(self.call,op)
+    def test_tab_navigation_and_inspection_go_on_to_open_it(self):
+        import adaptive_navigation as nav
+        nav.ready(self.call)
+        opened=Mock(frame={"nodes":[]})
+        with patch.object(gw.rt,"open_app",return_value=opened) as start:
+            self.assertIs(gw.stable_screen(self.call,"test.app"),opened.frame)
+        start.assert_called_once()
+
 class AppReadiness(unittest.TestCase):
     """The app decides what is ready; Debian passes that on instead of working it out again."""
     def core(self,screen,**access):

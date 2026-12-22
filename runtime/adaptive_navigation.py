@@ -86,7 +86,6 @@ def classify(f,pkg):
 def ready(c):
     if (u.BASE/"visual-focus-pending.json").exists():raise RuntimeError("Pending input recovery")
     if not rr.production_status(c)["available"]["semantic"]:raise RuntimeError("Runtime not ready")
-    if not c("ui-current").get("package"):raise RuntimeError("Foreground unavailable")
 def observe(c,pkg,*,open_app=True):
     ready(c)
     a=rt.open_app(pkg,c,include_text=True) if open_app else u.Agent(pkg,c)

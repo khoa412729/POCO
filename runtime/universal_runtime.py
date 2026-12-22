@@ -122,12 +122,14 @@ def restore_parent(pkg,c,child,key=window_key):
     parent=u.Agent(pkg,c)
     settled_window(parent,True,lambda f:f.get("package")==pkg and sum(n.get("view_id")==vid and n.get("text")==label for n in f["nodes"])==1,key=key)
     return parent
-def open_app(pkg,c,*,include_text=False,key=window_key):
-    a=u.Agent(pkg,c)
-    try:current=c("ui-current",{"package":pkg}).get("package")
+def current_app(c,params=None):
+    """The app that is open, or None while its page has no window to read."""
+    try:return (c("ui-current",params) if params else c("ui-current")).get("package")
     except RuntimeError as e:
         if u.failure_code(e)!="WINDOW_UNAVAILABLE":raise
-        current=None
+def open_app(pkg,c,*,include_text=False,key=window_key):
+    a=u.Agent(pkg,c)
+    current=current_app(c,{"package":pkg})
     if current!=pkg:
         c("ui-open",{"package":pkg})
         # Launch may restore a child activity in the same Android task.
@@ -135,10 +137,7 @@ def open_app(pkg,c,*,include_text=False,key=window_key):
         if any(parent==pkg for parent,_ in RESTORED_CHILDREN):
             deadline=time.monotonic()+2.5
             while time.monotonic()<deadline:
-                try:current=c("ui-current").get("package")
-                except RuntimeError as e:
-                    if u.failure_code(e)!="WINDOW_UNAVAILABLE":raise
-                    current=None
+                current=current_app(c)
                 if current==pkg:break
                 if (pkg,current) in RESTORED_CHILDREN:
                     return restore_parent(pkg,c,current,key)

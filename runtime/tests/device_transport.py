@@ -100,7 +100,7 @@ def run(serial, auto=False):
         port = sock.getsockname()[1]
     assert port != 5037
     with Session() as session:
-        host = session.call("ui-current")["package"]
+        host = vb.activities(serial).get(0)
         baseline = vb.displays(serial)
         address = "tcp:localhost:" + str(port)
         env = dict(os.environ, ADB_MDNS_AUTO_CONNECT="0")
@@ -113,7 +113,7 @@ def run(serial, auto=False):
             if daemon.poll() is None:
                 daemon.terminate()
                 daemon.wait(timeout=8)
-        assert session.call("ui-current")["package"] == host
+        assert vb.activities(serial).get(0) == host
         assert vb.displays(serial) == baseline
         print("PASS")
 
