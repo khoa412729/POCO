@@ -54,4 +54,5 @@ Research-only checkpoint; continued experiments do not imply adopting any backen
 
 ## Clean Foundation
 
+- [Commands and states: map and proposal (2026-12-22)](2026-12-22-POCO-Command-and-State-Proposal.md): item G. Four command lists, six places where the reported state is not true, and three steps to one description, one result vocabulary and one readiness report. Not implemented.
 - [Runtime map and consolidation proposal (2026-12-22)](2026-12-22-POCO-Runtime-Map.md): callers, planners, import cycle and a three-step consolidation for items A and B, with the implementation record of steps 1 and 2.
