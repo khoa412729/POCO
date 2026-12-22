@@ -306,7 +306,34 @@ So the local agent works without any network, on battery and with the phone lock
 
 ### t3_browser-r2
 
-Fail, 17 calls, 192 s. The model stayed on example.com and Chrome's own menus. It wrote the page's description text as both the heading and the first sentence, and its own check accepted that. On the way it tapped Chrome's "read this page aloud"; the media volume was 0, and playback had stopped by the time the run ended. t3 is now 0 of 3 (one of them not scored).
+Fail, 17 calls, 192 s. The model stayed on example.com and Chrome's own menus. It wrote the page's description text as both the heading and the first sentence, and its own check accepted that. On the way it tapped Chrome's "read this page aloud"; the media volume was 0, and playback had stopped by the time the run ended. t3 is now 0 of 3 (one of them not scored). (Corrected in §12: the task could not be passed.)
+
+## 12. Why t3 and t4 failed (17:45–18:00 ICT 22 Dec)
+
+Read from the recorded runs. No new agent run was made. Files: [`evidence/2026-12-22-agent-grounding/`](evidence/2026-12-22-agent-grounding/).
+
+### Correction: t3 could not be passed
+
+t3 asks for the "main heading" of `https://example.com`, and its oracle expects "Example Domain". The page has no heading today. Its source (577 bytes, fetched from the phone and from the research container) holds the title "Example Domain", one paragraph and no `h1`–`h6`. The screen listing in all three runs starts with the paragraph, which is correct.
+
+So the three t3 results say nothing about whether Nano can do a browser task, and "0 of 3" must not be quoted as a success rate. The records stay as they are. They still show what the model does when a goal cannot be met: it wanders into Chrome's menus, or writes the paragraph as the heading.
+
+The replacement uses a page with a heading (`https://www.iana.org/help/example-domains`). Its oracle reads the heading and first sentence from the live page source, and marks the task invalid if either is missing. It has not been run.
+
+### t4: the wrong line at the first decision
+
+All t4 runs start on the same Settings screen as t1. Line 2 is "Giới thiệu điện thoại" (About phone).
+
+| Task | First tap on that screen |
+|---|---|
+| t1, goal says "an 'About phone' style page (in Vietnamese)" | line 2 in 5 of 5 runs |
+| t4, goal says "the About phone page", then two more steps | lines 0, 3 and 3 in 3 runs |
+
+The calculator failures in §8 look alike: the model asks for `+`, and the key is listed as "cộng". In both cases the name in the model's request differs from the name on the screen. Whether the cause is the language, the line number or the length of the goal is not known yet.
+
+- **Reading the symbol from the picture does not solve it.** In four recorded OCR listings of the calculator, `+` was read, but `=` and several digits were not. Capture and OCR took 5 to 6 seconds per screen.
+- **Next measurement:** `next_step_probe.cjs` shows Nano recorded screens and asks for one step. It opens and touches no app. Variants: the t4 goal by line number (A), the same goal by visible text (B), only step 1 of the goal (C), and one short question per target, such as "Which line is: + ?" (choose).
+- **Rule fixed before the run:** a variant is worth building into the agent if it is right in at least 7 of 8 rounds while A is right in at most 4 of 8. For the short question, at least 90 % of the targets.
 
 ## Evidence classification
 
@@ -317,7 +344,7 @@ Fail, 17 calls, 192 s. The model stayed on example.com and Chrome's own menus. I
 | Observe, act, capture and open on a virtual display under keyguard | Executed |
 | Nano inference while the phone sleeps on battery | Executed, stalled in 3/3 runs; worked once while charging (E1); cause not isolated |
 | Generic tools on an unseen Settings task | Executed, 1/1 PASS (n=1, not a reliability estimate) |
-| Generic tools on file, browser and multi-app tasks | Executed, 0/3 PASS |
+| Generic tools on file, browser and multi-app tasks | Executed, 0/3 PASS; the browser task could not be passed (§12) |
 | Repetition and drift as the dominant failure | Observed in 3/3 failures; untested remedies need the owner's decision |
 | Device-wide offline task success, on battery, locked, held awake | Executed, 2/2 PASS (one run each of two tasks, §11) |
 | Cross-process checkpoint/resume (`--respawn`) | Feasible but untested in v20 |
@@ -329,7 +356,7 @@ Fail, 17 calls, 192 s. The model stayed on example.com and Chrome's own menus. I
 | Memory conditions on three new tasks (C) | Executed, 2 rounds: no change in full pass rate; shorter runs and the correct date on c1 with any added text, including the generic control (n=2 per cell) |
 | Tap by visible text (v20b) | Executed, 1/3 oracle pass, 0/3 grounded (baseline 3/3 and 0/3) |
 | t3 and t4 again, one round | Executed: t4 fail, t3 stopped by the researcher (§10) |
-| t3 in the signed-in Chrome, round 2 | Executed, fail (§11) |
+| t3 in the signed-in Chrome, round 2 | Executed, fail (§11); task invalid, the page has no heading (§12) |
 | Reporting repeated identical calls to the model | Executed, t0 3/3 PASS against 1/3 without (n=3 each, 0/3 grounded); t4 stopped by the researcher (§11) |
 
 ## Next
@@ -340,3 +367,4 @@ Fail, 17 calls, 192 s. The model stayed on example.com and Chrome's own menus. I
    - The three runs with screen-off time were repeated by 08:38 ICT (§8, §9). The queue is finished.
 2. Done: E1 offline after PR #23 (§11).
 3. Reporting repeated calls ended the loops in the research runner (§11). Whether the product's loop should do it is the owner's decision.
+4. Run the one-step probe and the corrected browser task (§12).
