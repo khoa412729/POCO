@@ -1,0 +1,2 @@
+// one-shot loopback copy: serves each file once on 127.0.0.1:47671+i, then exits
+const net=require('net'),fs=require('fs');let left=process.argv.length-2;process.argv.slice(2).forEach((f,i)=>{const s=net.createServer(c=>{s.close();fs.createReadStream(f,{highWaterMark:1<<20}).pipe(c);c.on('close',()=>{if(!--left)process.exit(0)})}).listen(47671+i,'127.0.0.1')});setTimeout(()=>process.exit(1),120000);

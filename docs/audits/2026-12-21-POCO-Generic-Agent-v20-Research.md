@@ -235,12 +235,12 @@ Baseline t0 was oracle 3/3 and grounded 0/3, so tapping by visible text has not 
 
 ## 9. C — memory study, two rounds (07:09–08:15 ICT 22 Dec)
 
-Three new tasks, four conditions, two rounds, `agent_run2` with the stuck stop at 6. Data: `c_aggregate.json` (`aggregate_c.cjs`). c0 none-r1 and c0 generic-r1 were spoiled by phone sleep (§8) and will be repeated, so c0 has one valid run in those two cells.
+Three new tasks, four conditions, two rounds, `agent_run2` with the stuck stop at 6. Data: `c_aggregate.json` (`aggregate_c.cjs`). c0 none-r1 and c0 generic-r1 were spoiled by phone sleep (§8) and repeated at 08:32–08:35; the table uses the repeats.
 
 | Task | Measure | none | generic text | textual memory | structured memory |
 |---|---|---|---|---|---|
-| c0 multiplication | oracle pass | 1/1 | 1/1 | 2/2 | 1/2 |
-| | grounded pass | 0/1 | 0/1 | 0/2 | 0/2 |
+| c0 multiplication | oracle pass | 2/2 | 2/2 | 2/2 | 1/2 |
+| | grounded pass | 0/2 | 0/2 | 0/2 | 0/2 |
 | c1 About phone, new fields | full pass | 0/2 | 0/2 | 0/2 | 0/2 |
 | | security patch date correct | 0/2 | 2/2 | 2/2 | 1/2 |
 | | median calls / time | 23.5 / 127 s | 7.5 / 68 s | 6 / 45 s | 9.5 / 65 s |
@@ -256,7 +256,21 @@ Three new tasks, four conditions, two rounds, `agent_run2` with the stuck stop a
 - **c0 is never grounded**, as in the baseline: the product did not appear in any observation. A pass there measures Nano's arithmetic.
 - **Structured memory did not beat textual memory** in any cell.
 
-**Limits.** Two rounds, one frozen memory with known wrong lessons (§7), and one spoiled run in two cells. A 1.5 GB download and a model rebuild for the NPU test ran at low priority beside c2 generic-r2 and textual-r2, so the times of these two runs are not clean. c2 none-r2 ended with an AICore inference error after 18 calls.
+**Limits.** Two rounds and one frozen memory with known wrong lessons (§7). A 1.5 GB download and a model rebuild for the NPU test ran at low priority beside c2 generic-r2 and textual-r2, so the times of these two runs are not clean. The same holds for the repeat of c0 none-r1. c2 none-r2 ended with an AICore inference error after 18 calls.
+
+## 10. t3 and t4 again, one round (08:18–08:32 ICT 22 Dec)
+
+Same tasks and tools as batch A (§4), stuck stop off, phone charging with the screen on.
+
+| Run | Oracle | Calls / time | What happened |
+|---|---|---|---|
+| t3_browser-r1 | not scored; it would have failed | stopped at 29 | The model left example.com and opened a news article. It then tapped inside Chrome's share sheet while Chrome was signed in to the owner's account. I stopped this run, which I had started, at 08:23:01. Only the row showing the page address had been tapped there, and nothing was sent. The file it had written held the article's title. |
+| t4_multiapp-r1 | fail, no file written | 40 / 263 s | The model opened the system app updater and never the "About phone" page. (The oracle's "version seen" flag is true, so a "16" did appear on some screen.) It then asked for `com.android.calculator2`, which is not installed here, and landed on an app store page for another calculator. From call 15 on it repeated `tap 17` although the tool answered "valid 0..2" every time. Nothing was installed. |
+
+- **Same failure as in batch A:** drift away from the goal, then the same call repeated until the limit. In t4, 26 of 40 calls were one identical rejected call.
+- **The error message did not help.** The model was told the valid range 26 times and did not change the call.
+- **Round 2 of both is deferred.** t3-r2 waits for the owner's decision about the signed-in Chrome profile. t4-r2 was deferred at 08:32 because the owner may unplug the phone. Neither decision looked at a verdict: t4-r1 was still running, but its repetition was already visible.
+- **No screens from these runs are committed.** They contain the owner's account and app names. The raw data stays on the phone.
 
 ## Evidence classification
 
@@ -283,7 +297,7 @@ Three new tasks, four conditions, two rounds, `agent_run2` with the stuck stop a
 
 1. Done: baseline n=3 (§7), v20b (§8, b1 to be repeated) and C with two rounds (§9; round 3 deferred).
    - **Owner's decisions, 07:03 ICT 22 Dec:** run t3 and t4 again; add no pause on low memory; the phone stays idle and charging for the queue.
-   - t3 and t4 run since 08:18 ICT, two rounds; round 3 was deferred at 08:12 ICT, before either task started, because the owner asked to go faster (`queue_t34.sh`), with the same tasks and tools as batch A. Their evidence needs a privacy check before any of it is committed.
+   - t3 and t4 ran one round (§10). Rounds 2 and 3 are deferred because the owner asked to go faster and may unplug the phone.
    - Runs with screen-off time are repeated last (`queue_rerun.sh`, §8).
 2. Re-run E1 offline after PR #23, when the owner agrees to cut the network.
 3. Decide with the owner whether the loop should report repeated identical calls back to the model. That is a behaviour change, not a guard, but it still needs the owner's yes.
