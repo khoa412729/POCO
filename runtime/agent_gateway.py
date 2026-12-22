@@ -173,8 +173,7 @@ def resolve(step,results):
 def stable_screen(c,pkg,include_text=False):
     # Foreground identity already proves this package is installed.
     # Keep installation discovery for an actual app transition only.
-    current=c("ui-current").get("package")
-    if current!=pkg:
+    if rt.current_app(c)!=pkg:
         apps=c("apps")["apps"]
         if sum(a.get("package")==pkg for a in apps)!=1:raise RuntimeError("App not installed or ambiguous")
     # A page that is still loading gains nodes after its window has settled.
