@@ -197,6 +197,24 @@ At 22:37:02 I started t0, t1 and t2, three times each and interleaved. I held ba
 - Harness time per call fell from 5.1 s to 3.6 s.
 - Inference was also faster in the morning run, so the total speed-up is not all due to the runner.
 
+## 8. Nano stalls while the phone sleeps on battery (06:55–07:31 ICT 22 Dec)
+
+Three runs of the long queue stalled. Each stall coincides with the phone sleeping (`PowerManagerService`), on battery:
+
+| Phone asleep | Run | Effect |
+|---|---|---|
+| 06:55:41–06:56:13 (timeout) | t0_calc-b1 | one inference took 33.1 s and returned at 06:56:14 |
+| 06:56:26–07:00:37 (power button) | t0_calc-b1 | the next inference never returned; the 90 s timeout fired 162 s late, at 07:00:38, and ended the run |
+| 07:09:39–07:29:17 (timeout; woken by plugging in) | c0_calc_mul__none-r1 | 3 calls, then nothing until the 15-minute run limit; afterwards AICore answered `ErrorCode 30: Background usage is blocked` |
+| same period | c0_calc_mul__generic-r1 | 0 calls; the 90 s timeout fired 193 s late, at 07:29:17 |
+
+- The Node runner kept sampling throughout without gaps, so only the research app and its Nano calls stopped, not the whole phone.
+- **This limits §3.** Observe, act and capture work on a sleeping, locked phone, but they do not call Nano. In these three runs Nano did not work while the phone slept on battery.
+- **E1 is the counter-example.** On 21 Dec Nano answered with the screen off and the phone locked, while charging (§2). Charging is therefore the likely difference. It is not isolated: E1 also used an earlier research app.
+- **For the running queue.** The phone has been charging since 07:29:17. Its existing setting `stay_on_while_plugged_in=15` keeps the screen on while plugged in, so I changed no Android setting. The next run made 12 calls in its first 90 s.
+- **Handling of the data.** Every v20b, C, t3 or t4 run with at least one screen-off sample is set aside as `screenoff-…` and repeated, whatever its verdict (`screenoff_list.cjs`, `queue_rerun.sh`, after t3/t4). At 07:31 these were t0_calc-b1, c0 none-r1 and c0 generic-r1. No n=3 baseline run had a screen-off sample.
+- **For E (runtime independence).** An unattended agent on battery needs a way to keep Nano usable while the phone sleeps. Not tested yet: screen off while charging with the v20 app, and a wake lock on battery.
+
 ## Evidence classification
 
 | Claim | Class |
@@ -204,6 +222,7 @@ At 22:37:02 I started t0, t1 and t2, three times each and interleaved. I held ba
 | Runtime guards removed and the APK installed from `efa9c6e` | Executed / Verified (installed SHA-256, `file_remove {name}` succeeds) |
 | Nano tool calling with the whole device offline | Executed (E1) |
 | Observe, act, capture and open on a virtual display under keyguard | Executed |
+| Nano inference while the phone sleeps on battery | Executed, stalled in 3/3 runs; worked once while charging (E1); cause not isolated |
 | Generic tools on an unseen Settings task | Executed, 1/1 PASS (n=1, not a reliability estimate) |
 | Generic tools on file, browser and multi-app tasks | Executed, 0/3 PASS |
 | Repetition and drift as the dominant failure | Observed in 3/3 failures; untested remedies need the owner's decision |
@@ -214,12 +233,13 @@ At 22:37:02 I started t0, t1 and t2, three times each and interleaved. I held ba
 | t2 file organisation with generic tools | Executed, 0/4 under the fixed oracle; the same misfiling in 4/4 |
 | Stale Terminal process blocks guest restart; force-stop plus `vm_start` is the documented recovery | Observed twice (22:42–22:55 and 06:43–06:49) |
 | Memory-pressure kill of POCO and then the guest VM during research load plus heavy owner use | Observed (logcat, 22:41 ICT) |
-| Tap by visible text (v20b) | Unit-tested offline; not yet run on the phone |
+| Tap by visible text (v20b) | Executed; results pending, one of three runs is being repeated (§8) |
 
 ## Next
 
 1. Done: baseline n=3 (§7). Running since 06:50 ICT 22 Dec: v20b t0 ×3, then C (3 tasks × 4 conditions × 3) through `long_queue.sh`. Compare v20b with the baseline by grounded pass, and C by condition.
    - **Owner's decisions, 07:03 ICT 22 Dec:** run t3 and t4 again; add no pause on low memory; the phone stays idle and charging for the queue.
    - t3 and t4 ×3 are queued behind the long queue (`queue_t34.sh`), with the same tasks and tools as batch A. Their evidence needs a privacy check before any of it is committed.
+   - Runs with screen-off time are repeated last (`queue_rerun.sh`, §8).
 2. Re-run E1 offline after PR #23, when the owner agrees to cut the network.
 3. Decide with the owner whether the loop should report repeated identical calls back to the model. That is a behaviour change, not a guard, but it still needs the owner's yes.
