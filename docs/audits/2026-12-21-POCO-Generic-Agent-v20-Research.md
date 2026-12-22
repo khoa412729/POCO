@@ -368,11 +368,48 @@ Nine runs were planned (t4, the corrected browser task and t0, three each). Each
 After these three runs the batch was stopped at 40.8 °C with six runs left. The wake lock is now held only during a run, because it kept the screen on while the phone was meant to cool.
 
 - **The line number is not the root cause.** t4-d1 names the wrong element by its text. Its prompt differs from the probe's only in the numbers of the formula and in the Wi-Fi line (off). So Nano's choice at this step turns on small details of the prompt, and eight equal rounds of one prompt could not show that. `next_step_probe2.cjs` repeats the measurement on eight different prompts and adds two candidates: naming what it looks for before the text, and Nano's own thinking mode. Not yet run.
-- **Tool error 1, fixed: a failed start was reported as a start.** `launch_app` answered `started: true` with the previous app's screen when Android could not open the package. It happened in t4-r1 and t4-d0 with `com.android.calculator2`, which is not installed. The model then acted as if the calculator were open. The tool now says that the app was not opened, that the previous app is still shown, and which installed packages have a similar name. `open_url` had the same fault. All 40 successful starts and 3 page openings in the older records contain `Status: ok`, which is what the tool now looks for.
+- **Tool error 1, fixed (in use only from v20e, see below): a failed start was reported as a start.** `launch_app` answered `started: true` with the previous app's screen when Android could not open the package. It happened in t4-r1 and t4-d0 with `com.android.calculator2`, which is not installed. The model then acted as if the calculator were open. The tool now says that the app was not opened, that the previous app is still shown, and which installed packages have a similar name. `open_url` had the same fault. All 40 successful starts and 3 page openings in the older records contain `Status: ok`, which is what the tool now looks for.
 - **Tool error 2, fixed: a short text matched inside a longer name.** "0" tapped "3.0.309.0". Part of a name now matches only as whole words.
 - **The answer with the names on the screen helped once.** In t0-d1 the model asked for `+`, was given the names, and tapped "cộng" in its next call. In §8 it repeated `+` up to 37 times. For `44` and `=` it gave up and wrote its own sum.
 - **The browser failure is a reading fault of the tools, not drift.** Chrome reports the paragraph in five pieces ("A number of domains such as", "example.com", "and", "example.org", "are maintained …"), and the listing cuts every text at 90 characters; the sentence has 98. The model copied the first piece. `screen_text.cjs` joins such pieces (`test_screen.cjs` 7/7, with made-up bounds; to be checked on a recorded screen before use).
 - Tests without a phone: `test_tap.cjs` 12/12, seen failing (8/12) before the fixes.
+
+### Second one-step probe: why the first tap goes wrong (19:02–19:20 ICT, charging)
+
+`next_step_probe2.cjs` repeats the first decision of t4 on different prompts: another formula in every case, and two recorded screens (Wi-Fi on, Wi-Fi off). No app was opened or touched. Results: `steps2.json`.
+
+| Variant | Right element | Median inference, two turns |
+|---|---|---|
+| A: line number | 0 of 6 (lines 3, 1, 3, 3, 3, 0) | 5.0 s |
+| B: visible text | 6 of 6 | 5.0 s |
+| C: only step 1 of the goal, line number | 2 of 2 | 4.7 s |
+| F: say what is looked for, then the visible text | 6 of 6 | 5.5 s |
+| T: as B with Nano's thinking mode | 0 of 2, scrolled instead of tapping | 27.3 s |
+
+B was right in all cases, but the whole run t4-d1 used the same tap and failed. So the prompt of t4-d1 was replayed word for word:
+
+| Variant | Right element |
+|---|---|
+| exact: the whole prompt of t4-d1 | 0 of 1, the same wrong element, the same prompt length (1,316 tokens) |
+| K: "exact" with the task folder called `none` instead of `poco-research-00eea4fb` | 1 of 1 |
+| O: "exact" with the older text of `observe` | 0 of 1 |
+| G: tool texts of a real run, another formula and another folder name in every case | 4 of 6 |
+| H: as G, and `tap` first asks what is looked for | 5 of 5, among them one case that G got wrong |
+| E: the final tool texts of v20e (below), cases 0 to 5 | 6 of 6, among them both cases that G got wrong |
+| Ex: E with the goal of t4-d1 | 1 of 1 |
+
+- **The random folder name is enough to turn the choice.** The runner puts the name of the task folder into three tool texts, and it is new in every run. On the prompt of t4-d1, changing only that name turned the wrong element into the right one. This also explains why runs of the same task differ although Nano answers one prompt the same way every time.
+- **The name is a trigger, not the whole cause.** Four of six other names did no harm. Nano's choice between neighbouring rows is weak for this long goal, and any small change can tip it. A fixed text removes the variation between runs, not the weakness.
+- **Saying what is looked for makes the choice stronger.** Nano wrote "About phone" in all 18 cases of F, H, E and Ex and then copied the right row. The cost is 0.3 to 0.5 s per tap. The two cases that G got wrong were 0 and 3. H was run on 3 only, E on both.
+- **What this does not show:** all cases ask for the same element on two versions of one screen. The planned eight cases were cut to six because the battery reached 43 to 44 °C.
+- **Thinking mode is not worth it here:** five times slower and no right tap in two cases.
+
+**Third version of the research tools** (`tools_lib_e.cjs`, `specs_e.cjs`, on `tools_base_e.cjs`):
+
+- The tool texts no longer name the task folder, so they are the same in every run.
+- `tap` asks for `looking_for`, then `text`. The first is recorded and not checked.
+- A sentence that Chrome reports in pieces is shown as one line, and text that cannot be tapped is cut at 400 characters instead of 90.
+- **Correction:** the corrected `launch_app` and `open_url` were tested, but `specs_d.cjs` replaced only `tap`, so t4-d1, t3b-d1 and t0-d1 still ran with the old ones. The results stand, because every app and page that the model asked for did open. `test_tools_e.cjs` now checks the tools inside the tasks (8/8; 3/8 against the version of the recorded runs).
 
 ## Evidence classification
 
@@ -396,7 +433,8 @@ After these three runs the batch was stopped at 40.8 °C with six runs left. The
 | Tap by visible text (v20b) | Executed, 1/3 oracle pass, 0/3 grounded (baseline 3/3 and 0/3) |
 | t3 and t4 again, one round | Executed: t4 fail, t3 stopped by the researcher (§10) |
 | t3 in the signed-in Chrome, round 2 | Executed, fail (§11); task invalid, the page has no heading (§12) |
-| First tap in t4 by number or by text | Executed: 0/8 against 8/8 on one repeated prompt, but wrong by text too in a whole run (§12); cause open |
+| First tap in t4 by number or by text | Executed: 0/6 against 6/6 on different prompts; by text it is still 4/6 with the tool texts of a real run, because the random folder name in them can turn the choice (§12) |
+| Asking what is looked for before the tap | Executed, 18/18 right first taps on two recorded screens (§12); one target, not yet a rate for other screens |
 | `launch_app` reported a failed start as started | Verified in t4-r1 and t4-d0, fixed, tested without a phone (§12) |
 | Reporting repeated identical calls to the model | Executed, t0 3/3 PASS against 1/3 without (n=3 each, 0/3 grounded); t4 stopped by the researcher (§11) |
 
