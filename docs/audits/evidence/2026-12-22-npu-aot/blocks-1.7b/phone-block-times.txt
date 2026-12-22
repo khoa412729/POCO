@@ -1,0 +1,28 @@
+Single compiled blocks of Qwen3-1.7B on the phone's NPU, 22 Dec 2026, 14:34-14:36 ICT, npu_time, 20 runs each, screen on, on battery, 35.8 C, 4.3-4.7 GB available.
+Block size: decode_1 202481604 bytes, prefill_128_1 202478168, decode_7 (output layer) 312587096. RssAnon etc. in MB.
+
+run 1 (zero inputs)
+TIME decode_1.tflite load_ms 413 npu=1 in 12 out 9 runs 20 first_ms 21.3 min_ms 9.3 median_ms 12.9 max_ms 39.1 avail_MB 4650->4191
+TIME prefill_128_1.tflite load_ms 390 npu=1 in 12 out 9 runs 20 first_ms 83.8 min_ms 63.2 median_ms 73.7 max_ms 121.0 avail_MB 4620->4127
+TIME decode_7.tflite load_ms 605 npu=1 in 1 out 1 runs 20 first_ms 9.9 min_ms 7.6 median_ms 9.9 max_ms 13.6 avail_MB 4633->4122
+
+run 2 (zero inputs, memory at each stage)
+STAGE start avail_MB 4433 RssAnon 1 RssFile 7 RssShmem 0
+STAGE loaded avail_MB 4066 RssAnon 203 RssFile 45 RssShmem 0
+STAGE ran avail_MB 3995 RssAnon 203 RssFile 47 RssShmem 0
+TIME decode_1.tflite load_ms 414 runs 20 first_ms 31.1 min_ms 8.6 median_ms 9.7 max_ms 31.1
+STAGE start avail_MB 4436 RssAnon 1 RssFile 7 RssShmem 0
+STAGE loaded avail_MB 3860 RssAnon 307 RssFile 44 RssShmem 0
+TIME decode_7.tflite load_ms 566 runs 20 first_ms 20.6 min_ms 8.7 median_ms 10.5 max_ms 20.6
+
+run 3 (fixed pseudo-random inputs, private copy released after loading; SAME compares all output bytes)
+STAGE start avail_MB 4307 RssAnon 1; loaded 3940 RssAnon 203; ran 3869 RssAnon 203
+DROP 192 MB rw-p rc 0
+STAGE dropped avail_MB 4046 RssAnon 10 RssFile 48
+SAME repeat=1 after_drop=1 ea28e2b1ec10de83
+TIME decode_1.tflite load_ms 558 runs 20 first_ms 33.0 min_ms 9.4 median_ms 12.1 max_ms 33.0
+STAGE start avail_MB 4308 RssAnon 1; loaded 3745 RssAnon 307; ran 3731 RssAnon 308
+DROP 297 MB rw-p rc 0
+STAGE dropped avail_MB 4027 RssAnon 10 RssFile 48
+SAME repeat=1 after_drop=1 9d78844fe3cfd383
+TIME decode_7.tflite load_ms 667 runs 20 first_ms 12.8 min_ms 8.3 median_ms 10.1 max_ms 16.5

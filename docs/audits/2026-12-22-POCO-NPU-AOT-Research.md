@@ -226,17 +226,34 @@ With the owner's agreement the joined model was loaded once (14:04:33 ICT, one s
 - The speed is one run under memory pressure. It is not a benchmark, and it is not comparable with the 0.6B medians above.
 - **In this form the 1.7B model is not usable next to normal phone use.** The prefill blocks (1.38 GB) and the decode blocks (1.73 GB) each carry their own copy of the weights. A build that reads the prompt with the decode blocks alone would need roughly half the memory, at the price of slow prompt reading. That is untested.
 
+### Why the 1.7B model needs so much memory, and what removes it
+
+Single blocks were loaded and timed alone on the phone (`npu_time`, `phone-block-times.txt`), with over 4 GB available, so without memory pressure:
+
+| Block | Size | Median time per call | Memory taken after loading |
+|---|---:|---:|---:|
+| Four decode layers, 1 token | 202 MB | 9.7–12.9 ms | about 0.45 GB |
+| Four prefill layers, 128 tokens | 202 MB | 73.7 ms | about 0.49 GB |
+| Output layer | 313 MB | 9.9–10.5 ms | about 0.6 GB |
+
+- **Every block is held twice.** One copy is in the NPU's memory. The other, of the same size, is ordinary private memory (`RssAnon` 203 MB for a 202 MB block). LiteRT's source says that `NeuronModel_restoreFromCompiledNetwork` copies the bytecode and that only the V3 call avoids it. V3 needs NeuronAdapter 10; this phone's 9.2.1 library does not contain it.
+- **The private copy can be given back.** After loading, `madvise(MADV_DONTNEED)` on that region returned 0.18–0.3 GB per block. Twenty more runs gave the same output bytes as before, for a layer block and for the output layer. This relies on undocumented behaviour of the 9.2.1 library.
+- **A second saving is one set of weights** for reading and writing. MediaTek's `--extract-static-data` does this in principle, but one 50 MB layer did not finish in 45 s and used 4.8 GB. One graph with a small token window for both jobs would also do it. Its speed is not measured.
+
+Estimates from these numbers, not measurements of the whole model: about 10–13 tokens/s for decode and about 250 tokens/s for prefill. Memory would fall from more than 6 GB to about 3.4 GB by releasing the copies, and to about 2 GB with one set of weights as well.
+
 ## Not established
 
 - That the integer versions keep the quality of the originals beyond the short tests above.
-- The speed of the 1.7B model without memory pressure.
+- The speed of the whole 1.7B model without memory pressure (only single blocks were timed).
+- That releasing the private copies is safe over a long session or with all 15 blocks.
 - A context over 1,024 tokens on the phone, tool calling, and a model large enough to be useful for the agent.
 - Power use, and speed when the phone is hot or on battery.
 - Use from an app. All runs were in the Android shell (uid 2000). Whether an app may load the 9.2.1 adapter is not tested.
 
 ## Next
 
-1. Reduce the memory of the 1.7B model (one copy of the weights) before loading it again. Until then the 0.6B build is the one that fits.
+1. Release each private copy as soon as its block is loaded, then load the whole 1.7B model again with the owner's agreement. After that, try one graph for reading and writing.
 2. Load the compiled model from the research APK instead of the shell.
 3. Measure power on battery against Gemini Nano and the CPU.
 
