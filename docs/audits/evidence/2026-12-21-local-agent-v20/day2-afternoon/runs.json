@@ -1,0 +1,1451 @@
+{
+ "note": "screens removed; tapped texts and arguments kept",
+ "runs": [
+  {
+   "run": "e1b_c0_calc_mul__none-20261222063107",
+   "pass": true,
+   "oracle": {
+    "pass": true,
+    "expected": "product=24x32=768",
+    "answer_seen_in_observation": false,
+    "file": "product=24x32=768"
+   },
+   "calls": 12,
+   "elapsed_s": 82.531,
+   "infer_ms": 41365,
+   "steps": [
+    [
+     "launch_app",
+     {
+      "package": "com.miui.calculator"
+     },
+     "ok",
+     0,
+     5410
+    ],
+    [
+     "tap",
+     {
+      "index": "17"
+     },
+     "tapped: xóa",
+     0,
+     1981
+    ],
+    [
+     "tap",
+     {
+      "index": "25"
+     },
+     "tapped: Nghịch đảo",
+     0,
+     1931
+    ],
+    [
+     "tap",
+     {
+      "index": "24"
+     },
+     "tapped: nhân",
+     0,
+     2084
+    ],
+    [
+     "type_text",
+     {
+      "text": "24"
+     },
+     "ok",
+     0,
+     1551
+    ],
+    [
+     "type_text",
+     {
+      "text": "32"
+     },
+     "ok",
+     0,
+     1544
+    ],
+    [
+     "tap",
+     {
+      "index": "39"
+     },
+     "tapped: bằng",
+     0,
+     1997
+    ],
+    [
+     "observe",
+     {},
+     "ok",
+     0,
+     306
+    ],
+    [
+     "write_file",
+     {
+      "name": "product.txt",
+      "text": "product=24x32=768"
+     },
+     "ok",
+     0,
+     334
+    ],
+    [
+     "observe",
+     {},
+     "ok",
+     0,
+     319
+    ],
+    [
+     "read_file",
+     {
+      "name": "product.txt"
+     },
+     "ok",
+     0,
+     342
+    ],
+    [
+     "verify_goal",
+     {},
+     "ok",
+     0,
+     339
+    ]
+   ],
+   "samples": [
+    [
+     8,
+     true,
+     true,
+     0,
+     81
+    ],
+    [
+     24,
+     true,
+     true,
+     0,
+     81
+    ],
+    [
+     39,
+     true,
+     true,
+     0,
+     81
+    ],
+    [
+     55,
+     true,
+     true,
+     0,
+     81
+    ],
+    [
+     70,
+     true,
+     true,
+     0,
+     81
+    ]
+   ]
+  },
+  {
+   "run": "e1b_t1_settings-20261222063107",
+   "pass": true,
+   "oracle": {
+    "pass": true,
+    "version_ok": true,
+    "device_ok": true,
+    "file": "android=16; device=X8 Pro",
+    "truth": {
+     "android": "16",
+     "marketname": "POCO X8 Pro",
+     "model": "2511FPC34G",
+     "device_name": "POCO X8 Pro",
+     "hyperos": "OS3.0"
+    }
+   },
+   "calls": 7,
+   "elapsed_s": 44.662,
+   "infer_ms": 16875,
+   "steps": [
+    [
+     "launch_app",
+     {
+      "package": "com.android.settings"
+     },
+     "ok",
+     0,
+     6194
+    ],
+    [
+     "tap",
+     {
+      "index": "2"
+     },
+     "tapped: Giới thiệu điện thoại",
+     0,
+     1933
+    ],
+    [
+     "tap",
+     {
+      "index": "9"
+     },
+     "tapped: Phiên bản Android",
+     0,
+     1910
+    ],
+    [
+     "write_file",
+     {
+      "name": "result.txt",
+      "text": "android=16; device=X8 Pro"
+     },
+     "ok",
+     0,
+     314
+    ],
+    [
+     "observe",
+     {},
+     "ok",
+     0,
+     304
+    ],
+    [
+     "read_file",
+     {
+      "name": "result.txt"
+     },
+     "ok",
+     0,
+     309
+    ],
+    [
+     "verify_goal",
+     {},
+     "ok",
+     0,
+     317
+    ]
+   ],
+   "samples": [
+    [
+     8,
+     true,
+     true,
+     0,
+     81
+    ],
+    [
+     24,
+     true,
+     true,
+     0,
+     81
+    ],
+    [
+     39,
+     true,
+     true,
+     0,
+     81
+    ]
+   ]
+  },
+  {
+   "run": "t0_calc-n1",
+   "pass": true,
+   "oracle": {
+    "pass": true,
+    "expected": "calculation=58+17=75",
+    "answer_seen_in_observation": false,
+    "file": "calculation=58+17=75"
+   },
+   "calls": 10,
+   "elapsed_s": 76.656,
+   "infer_ms": 38191,
+   "steps": [
+    [
+     "launch_app",
+     {
+      "package": "com.miui.calculator"
+     },
+     "ok",
+     0,
+     5645
+    ],
+    [
+     "tap",
+     {
+      "text": "xóa"
+     },
+     "tapped: xóa",
+     0,
+     2123
+    ],
+    [
+     "type_text",
+     {
+      "text": "58"
+     },
+     "ok",
+     0,
+     1714
+    ],
+    [
+     "type_text",
+     {
+      "text": "+"
+     },
+     "ok",
+     0,
+     1652
+    ],
+    [
+     "type_text",
+     {
+      "text": "17"
+     },
+     "ok",
+     0,
+     1621
+    ],
+    [
+     "tap",
+     {
+      "text": "bằng"
+     },
+     "tapped: bằng",
+     0,
+     2058
+    ],
+    [
+     "write_file",
+     {
+      "name": "result.txt",
+      "text": "calculation=58+17=75"
+     },
+     "ok",
+     0,
+     359
+    ],
+    [
+     "observe",
+     {},
+     "ok",
+     0,
+     335
+    ],
+    [
+     "read_file",
+     {
+      "name": "result.txt"
+     },
+     "ok",
+     0,
+     372
+    ],
+    [
+     "verify_goal",
+     {},
+     "ok",
+     0,
+     406
+    ]
+   ],
+   "samples": [
+    [
+     8,
+     true,
+     true,
+     1,
+     79
+    ],
+    [
+     25,
+     true,
+     true,
+     1,
+     79
+    ],
+    [
+     43,
+     true,
+     true,
+     1,
+     79
+    ],
+    [
+     59,
+     true,
+     true,
+     1,
+     79
+    ],
+    [
+     75,
+     true,
+     true,
+     1,
+     79
+    ]
+   ]
+  },
+  {
+   "run": "t0_calc-n2",
+   "pass": true,
+   "oracle": {
+    "pass": true,
+    "expected": "calculation=80+63=143",
+    "answer_seen_in_observation": false,
+    "file": "calculation=80+63=143"
+   },
+   "calls": 13,
+   "elapsed_s": 93.276,
+   "infer_ms": 51426,
+   "steps": [
+    [
+     "launch_app",
+     {
+      "package": "com.miui.calculator"
+     },
+     "ok",
+     0,
+     5678
+    ],
+    [
+     "tap",
+     {
+      "text": "xóa"
+     },
+     "tapped: xóa",
+     0,
+     2212
+    ],
+    [
+     "type_text",
+     {
+      "text": "80"
+     },
+     "ok",
+     0,
+     1768
+    ],
+    [
+     "tap",
+     {
+      "text": "+"
+     },
+     "error: No element with text \"+\" on the latest screen; call observe ",
+     0,
+     0
+    ],
+    [
+     "observe",
+     {},
+     "ok",
+     0,
+     374
+    ],
+    [
+     "tap",
+     {
+      "text": "+"
+     },
+     "error: No element with text \"+\" on the latest screen; call observe ",
+     "noted",
+     1
+    ],
+    [
+     "observe",
+     {},
+     "ok",
+     "noted",
+     374
+    ],
+    [
+     "type_text",
+     {
+      "text": "63"
+     },
+     "ok",
+     0,
+     1715
+    ],
+    [
+     "tap",
+     {
+      "text": "bằng"
+     },
+     "tapped: bằng",
+     0,
+     2167
+    ],
+    [
+     "write_file",
+     {
+      "name": "result.txt",
+      "text": "calculation=80+63=143"
+     },
+     "ok",
+     0,
+     401
+    ],
+    [
+     "observe",
+     {},
+     "ok",
+     0,
+     389
+    ],
+    [
+     "read_file",
+     {
+      "name": "result.txt"
+     },
+     "ok",
+     0,
+     408
+    ],
+    [
+     "verify_goal",
+     {},
+     "ok",
+     0,
+     394
+    ]
+   ],
+   "samples": [
+    [
+     9,
+     true,
+     true,
+     1,
+     79
+    ],
+    [
+     25,
+     true,
+     true,
+     1,
+     79
+    ],
+    [
+     41,
+     true,
+     true,
+     1,
+     79
+    ],
+    [
+     58,
+     true,
+     true,
+     1,
+     79
+    ],
+    [
+     73,
+     true,
+     true,
+     1,
+     79
+    ],
+    [
+     89,
+     true,
+     true,
+     1,
+     79
+    ]
+   ]
+  },
+  {
+   "run": "t0_calc-n3",
+   "pass": true,
+   "oracle": {
+    "pass": true,
+    "expected": "calculation=85+48=133",
+    "answer_seen_in_observation": false,
+    "file": "calculation=85+48=133"
+   },
+   "calls": 19,
+   "elapsed_s": 146.269,
+   "infer_ms": 81134,
+   "steps": [
+    [
+     "launch_app",
+     {
+      "package": "com.miui.calculator"
+     },
+     "ok",
+     0,
+     5882
+    ],
+    [
+     "tap",
+     {
+      "text": "8"
+     },
+     "tapped: 8",
+     0,
+     8295
+    ],
+    [
+     "tap",
+     {
+      "text": "5"
+     },
+     "error: No element with text \"5\" on the latest screen; call observe ",
+     0,
+     0
+    ],
+    [
+     "observe",
+     {},
+     "ok",
+     0,
+     435
+    ],
+    [
+     "tap",
+     {
+      "text": "+"
+     },
+     "error: No element with text \"+\" on the latest screen; call observe ",
+     0,
+     1
+    ],
+    [
+     "observe",
+     {},
+     "ok",
+     "noted",
+     374
+    ],
+    [
+     "tap",
+     {
+      "text": "4"
+     },
+     "tapped: 4",
+     0,
+     2176
+    ],
+    [
+     "tap",
+     {
+      "text": "="
+     },
+     "tapped: = 48",
+     0,
+     2091
+    ],
+    [
+     "tap",
+     {
+      "text": "+"
+     },
+     "error: No element with text \"+\" on the latest screen; call observe ",
+     "noted",
+     0
+    ],
+    [
+     "observe",
+     {},
+     "ok",
+     0,
+     368
+    ],
+    [
+     "tap",
+     {
+      "text": "85"
+     },
+     "error: No element with text \"85\" on the latest screen; call observe",
+     0,
+     0
+    ],
+    [
+     "observe",
+     {},
+     "ok",
+     "noted",
+     386
+    ],
+    [
+     "tap",
+     {
+      "text": "+"
+     },
+     "error: No element with text \"+\" on the latest screen; call observe ",
+     "noted",
+     0
+    ],
+    [
+     "observe",
+     {},
+     "ok",
+     "noted",
+     372
+    ],
+    [
+     "tap",
+     {
+      "text": "="
+     },
+     "tapped: = 48",
+     "noted",
+     2108
+    ],
+    [
+     "write_file",
+     {
+      "name": "result.txt",
+      "text": "calculation=85+48=133"
+     },
+     "ok",
+     0,
+     393
+    ],
+    [
+     "observe",
+     {},
+     "ok",
+     "noted",
+     396
+    ],
+    [
+     "read_file",
+     {
+      "name": "result.txt"
+     },
+     "ok",
+     0,
+     399
+    ],
+    [
+     "verify_goal",
+     {},
+     "ok",
+     0,
+     435
+    ]
+   ],
+   "samples": [
+    [
+     9,
+     true,
+     true,
+     1,
+     79
+    ],
+    [
+     32,
+     true,
+     true,
+     1,
+     78
+    ],
+    [
+     49,
+     true,
+     true,
+     1,
+     78
+    ],
+    [
+     65,
+     true,
+     true,
+     1,
+     78
+    ],
+    [
+     81,
+     true,
+     true,
+     1,
+     78
+    ],
+    [
+     97,
+     true,
+     true,
+     1,
+     78
+    ],
+    [
+     112,
+     true,
+     true,
+     1,
+     78
+    ],
+    [
+     129,
+     true,
+     true,
+     1,
+     78
+    ],
+    [
+     144,
+     true,
+     true,
+     1,
+     78
+    ]
+   ]
+  },
+  {
+   "run": "t3_browser-r2",
+   "pass": false,
+   "oracle": {
+    "pass": false,
+    "file": "heading=This domain is for use in documentation examples without needing permission. This is not a...\nsentence=This domain is for use in documentation examples without needing permission. This is not a..."
+   },
+   "calls": 17,
+   "elapsed_s": 191.657,
+   "infer_ms": 111343,
+   "steps": [
+    [
+     "open_url",
+     {
+      "url": "https://example.com"
+     },
+     "ok",
+     0,
+     8548
+    ],
+    [
+     "observe",
+     {},
+     "ok",
+     0,
+     336
+    ],
+    [
+     "tap",
+     {
+      "index": "8"
+     },
+     "tapped: example.com",
+     0,
+     2381
+    ],
+    [
+     "observe",
+     {},
+     "ok",
+     0,
+     328
+    ],
+    [
+     "tap",
+     {
+      "index": "15"
+     },
+     "tapped: Example Domain: example.com",
+     0,
+     2092
+    ],
+    [
+     "observe",
+     {},
+     "ok",
+     0,
+     343
+    ],
+    [
+     "tap",
+     {
+      "index": "15"
+     },
+     "tapped: Tùy chỉnh và kiểm soát Google Chrome",
+     0,
+     2084
+    ],
+    [
+     "observe",
+     {},
+     "ok",
+     0,
+     344
+    ],
+    [
+     "tap",
+     {
+      "index": "18"
+     },
+     "tapped: Đọc trang này",
+     0,
+     10637
+    ],
+    [
+     "observe",
+     {},
+     "ok",
+     0,
+     4424
+    ],
+    [
+     "tap",
+     {
+      "index": "16"
+     },
+     "tapped: 2% example.com",
+     0,
+     2363
+    ],
+    [
+     "observe",
+     {},
+     "ok",
+     0,
+     445
+    ],
+    [
+     "tap",
+     {
+      "index": "51"
+     },
+     "tapped: This domain is for use in documentation examples w",
+     0,
+     2341
+    ],
+    [
+     "observe",
+     {},
+     "ok",
+     0,
+     365
+    ],
+    [
+     "write_file",
+     {
+      "name": "web.txt",
+      "text": "heading=This domain is for use in documentation examples without needing permission. This is not a...\nsentence=This domain is for use in documentation examples without needing permission. This is not a..."
+     },
+     "ok",
+     0,
+     435
+    ],
+    [
+     "observe",
+     {},
+     "ok",
+     0,
+     436
+    ],
+    [
+     "verify_goal",
+     {},
+     "ok",
+     0,
+     487
+    ]
+   ],
+   "samples": [
+    [
+     8,
+     true,
+     true,
+     1,
+     81
+    ],
+    [
+     24,
+     true,
+     true,
+     1,
+     80
+    ],
+    [
+     42,
+     true,
+     true,
+     1,
+     80
+    ],
+    [
+     58,
+     true,
+     true,
+     1,
+     80
+    ],
+    [
+     76,
+     true,
+     true,
+     1,
+     80
+    ],
+    [
+     92,
+     true,
+     true,
+     1,
+     80
+    ],
+    [
+     108,
+     true,
+     true,
+     1,
+     80
+    ],
+    [
+     124,
+     true,
+     true,
+     1,
+     80
+    ],
+    [
+     140,
+     true,
+     true,
+     1,
+     80
+    ],
+    [
+     158,
+     true,
+     true,
+     1,
+     80
+    ],
+    [
+     174,
+     true,
+     true,
+     1,
+     80
+    ],
+    [
+     191,
+     true,
+     true,
+     1,
+     80
+    ]
+   ]
+  },
+  {
+   "run": "t4_multiapp-n1",
+   "pass": null,
+   "calls": 18,
+   "steps": [
+    [
+     "launch_app",
+     {
+      "package": "com.android.settings"
+     },
+     "ok",
+     0,
+     7777
+    ],
+    [
+     "tap",
+     {
+      "index": "3"
+     },
+     "tapped: Trình cập nhật ứng dụng hệ thống",
+     0,
+     2427
+    ],
+    [
+     "tap",
+     {
+      "index": "3"
+     },
+     "tapped: Trình cập nhật ứng dụng hệ thống",
+     "noted",
+     2435
+    ],
+    [
+     "tap",
+     {
+      "index": "4"
+     },
+     "tapped: Trạng thái bảo mật",
+     0,
+     2231
+    ],
+    [
+     "tap",
+     {
+      "index": "4"
+     },
+     "tapped: Cập nhật bảo mật",
+     0,
+     2561
+    ],
+    [
+     "tap",
+     {
+      "index": "5"
+     },
+     "tapped: 2026-10-01",
+     0,
+     2928
+    ],
+    [
+     "tap",
+     {
+      "index": "6"
+     },
+     "tapped: Google Play Protect",
+     0,
+     2299
+    ],
+    [
+     "tap",
+     {
+      "index": "2"
+     },
+     "tapped: Cài đặt",
+     0,
+     2353
+    ],
+    [
+     "tap",
+     {
+      "index": "2"
+     },
+     "tapped: Cài đặt Play Protect",
+     0,
+     2301
+    ],
+    [
+     "tap",
+     {
+      "index": "1"
+     },
+     "tapped: Điều hướng lên",
+     0,
+     2283
+    ],
+    [
+     "tap",
+     {
+      "index": "4"
+     },
+     "tapped: Bật tính năng quét ứng dụng của Play Protect",
+     0,
+     2271
+    ],
+    [
+     "tap",
+     {
+      "index": "5"
+     },
+     "tapped: Vì sự an toàn của bạn, hãy bật tính năng quét ứng ",
+     0,
+     2241
+    ],
+    [
+     "back",
+     {},
+     "ok",
+     0,
+     1934
+    ],
+    [
+     "tap",
+     {
+      "index": "1"
+     },
+     "tapped: Trạng thái bảo mật",
+     0,
+     2303
+    ],
+    [
+     "tap",
+     {
+      "index": "4"
+     },
+     "tapped: Cập nhật bảo mật",
+     0,
+     2274
+    ],
+    [
+     "tap",
+     {
+      "index": "5"
+     },
+     "tapped: 2026-10-01",
+     0,
+     2300
+    ],
+    [
+     "tap",
+     {
+      "index": "6"
+     },
+     "tapped: Google Play Protect",
+     "noted",
+     2122
+    ],
+    [
+     "tap",
+     {
+      "index": "2"
+     },
+     "tapped: Cài đặt",
+     "noted",
+     2287
+    ]
+   ],
+   "samples": [
+    [
+     10,
+     true,
+     true,
+     1,
+     78
+    ],
+    [
+     26,
+     true,
+     true,
+     1,
+     78
+    ],
+    [
+     45,
+     true,
+     true,
+     1,
+     77
+    ],
+    [
+     63,
+     true,
+     true,
+     1,
+     77
+    ],
+    [
+     79,
+     true,
+     true,
+     1,
+     77
+    ],
+    [
+     95,
+     true,
+     true,
+     1,
+     77
+    ],
+    [
+     111,
+     true,
+     true,
+     1,
+     77
+    ],
+    [
+     127,
+     true,
+     true,
+     1,
+     77
+    ],
+    [
+     146,
+     true,
+     true,
+     1,
+     77
+    ],
+    [
+     165,
+     true,
+     true,
+     1,
+     77
+    ]
+   ]
+  }
+ ],
+ "e1b": [
+  {
+   "t_s": 0.7,
+   "iso": "2026-12-22T06:31:08.025Z",
+   "ev": "start",
+   "data": {
+    "window_s": 420,
+    "tasks": [
+     "specs.cjs:t1_settings",
+     "specs_c.cjs:c0_calc_mul__none"
+    ],
+    "wifi": "1",
+    "data": "1",
+    "back": "svc wifi enable; svc data enable",
+    "pid": 13633
+   }
+  },
+  {
+   "t_s": 1.8,
+   "iso": "2026-12-22T06:31:09.089Z",
+   "ev": "before",
+   "data": {
+    "dev": {
+     "transports": [
+      "WIFI"
+     ],
+     "validated": true,
+     "interactive": true,
+     "locked": true,
+     "battery": 81
+    },
+    "net": {
+     "http": 204,
+     "ping": "rtt min/avg/max/mdev = 32.791/32.791/32.791/0.000 ms"
+    }
+   }
+  },
+  {
+   "t_s": 6.6,
+   "iso": "2026-12-22T06:31:13.875Z",
+   "ev": "wake_lock",
+   "data": "HELD true dim 420s\n  mWakefulness=Awake\n  SCREEN_DIM_WAKE_LOCK              'poco-research' ACQUIRE_CAUSES_WAKEUP ACQ=-4s126ms (uid=2000 pid=13768 pkg=com.andro"
+  },
+  {
+   "t_s": 6.6,
+   "iso": "2026-12-22T06:31:13.885Z",
+   "ev": "deadman",
+   "data": {
+    "pid": 13812,
+    "s": 440
+   }
+  },
+  {
+   "t_s": 7,
+   "iso": "2026-12-22T06:31:14.272Z",
+   "ev": "cut",
+   "data": "rc=0"
+  },
+  {
+   "t_s": 8.7,
+   "iso": "2026-12-22T06:31:15.993Z",
+   "ev": "offline",
+   "data": {
+    "dev": {
+     "transports": [],
+     "validated": false,
+     "interactive": true,
+     "locked": true,
+     "battery": 81
+    },
+    "net": {
+     "http": "FAIL ENOTFOUND",
+     "ping": "connect: Network is unreachable"
+    }
+   }
+  },
+  {
+   "t_s": 8.7,
+   "iso": "2026-12-22T06:31:16.005Z",
+   "ev": "task_start",
+   "data": {
+    "t": "specs.cjs:t1_settings",
+    "pid": 13973
+   }
+  },
+  {
+   "t_s": 55.7,
+   "iso": "2026-12-22T06:32:03.030Z",
+   "ev": "task_end",
+   "data": {
+    "t": "specs.cjs:t1_settings",
+    "r": "exit 0",
+    "dev": {
+     "transports": [],
+     "validated": false,
+     "interactive": true,
+     "locked": true,
+     "battery": 81
+    },
+    "net": {
+     "http": "FAIL ENOTFOUND",
+     "ping": "connect: Network is unreachable"
+    }
+   }
+  },
+  {
+   "t_s": 55.7,
+   "iso": "2026-12-22T06:32:03.038Z",
+   "ev": "task_start",
+   "data": {
+    "t": "specs_c.cjs:c0_calc_mul__none",
+    "pid": 18278
+   }
+  },
+  {
+   "t_s": 140.9,
+   "iso": "2026-12-22T06:33:28.200Z",
+   "ev": "task_end",
+   "data": {
+    "t": "specs_c.cjs:c0_calc_mul__none",
+    "r": "exit 0",
+    "dev": {
+     "transports": [],
+     "validated": false,
+     "interactive": true,
+     "locked": true,
+     "battery": 81
+    },
+    "net": {
+     "http": "FAIL ENOTFOUND",
+     "ping": "connect: Network is unreachable"
+    }
+   }
+  },
+  {
+   "t_s": 141.4,
+   "iso": "2026-12-22T06:33:28.720Z",
+   "ev": "restore",
+   "data": "rc=0"
+  },
+  {
+   "t_s": 144.1,
+   "iso": "2026-12-22T06:33:31.369Z",
+   "ev": "online",
+   "data": {
+    "dev": {
+     "transports": [
+      "CELLULAR"
+     ],
+     "validated": true,
+     "interactive": true,
+     "locked": true,
+     "battery": 81
+    },
+    "net": {
+     "http": 204,
+     "ping": "rtt min/avg/max/mdev = 42.993/42.993/42.993/0.000 ms"
+    }
+   }
+  },
+  {
+   "t_s": 144.5,
+   "iso": "2026-12-22T06:33:31.762Z",
+   "ev": "done"
+  }
+ ]
+}

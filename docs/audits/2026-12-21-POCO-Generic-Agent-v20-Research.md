@@ -273,6 +273,41 @@ Same tasks and tools as batch A (§4), stuck stop off, phone charging with the s
 - **Round 2 of both is deferred.** t3-r2 waits for the owner's decision about the signed-in Chrome profile. t4-r2 was deferred at 08:32 because the owner may unplug the phone. Neither decision looked at a verdict: t4-r1 was still running, but its repetition was already visible.
 - **No screens from these runs are committed.** They contain the owner's account and app names. The raw data stays on the phone.
 
+## 11. Whole phone offline, t3 again, and reporting repeated calls (13:30–13:47 ICT 22 Dec)
+
+The owner allowed the open questions until 14:00 ICT: cutting the network, one more t3 run in the signed-in Chrome, and telling the model about repeated calls. The phone was on battery, locked, 81 % to 78 %. A small helper (`e1b/WakeHold.java`) held one ordinary Android wake lock, because Nano stalls when the phone sleeps (§8). Results without screens: `day2-afternoon/runs.json`.
+
+### E1b: tasks finish with no network at all
+
+`e1b/e1b.cjs` turned Wi-Fi and mobile data off, ran two tasks and turned both on again. Two independent timers would have restored the network if the script had died.
+
+| Check | Result |
+|---|---|
+| Network during the tasks | no transport; an HTTPS request failed with `ENOTFOUND`; ping said "Network is unreachable" (checked before, between and after the tasks) |
+| t1_settings | PASS, 7 calls, 44.7 s |
+| c0_calc_mul, no memory | PASS, 12 calls, 82.5 s |
+| Restore | validated network 2.7 s after the restore command; offline for about 134 s in total |
+
+So the local agent works without any network, on battery and with the phone locked, as long as the phone is kept awake. This is one run per task, and in the calculator task the product did not come from the calculator's display.
+
+### Telling the model that it repeats itself
+
+`agent_run3.cjs` adds one sentence to a tool result when the same call has already returned the same result: "This is call number N with exactly the same arguments and the same result. Repeating it changes nothing. Do something different." It blocks nothing.
+
+| Task | Without the sentence | With it |
+|---|---|---|
+| t0_calc, tap by visible text | 1/3 pass; the failures repeated one call until the limit of 40 | 3/3 pass in 10, 13 and 19 calls |
+| t4_multiapp | fail, 26 identical calls of 40 | stopped by the researcher at call 18; no run of identical calls, but still off course |
+
+- The sentence appeared in two of the three t0 runs (2 and 7 times). n1 never repeated a call, so its pass says nothing about the sentence.
+- With three runs each, 3/3 against 1/3 can still be chance.
+- It stops the loop, not the misunderstanding. All three t0 runs worked the sum out in the model; the calculator never showed the result (0/3 grounded, as before).
+- **t4-n1 was stopped at 13:46.** The model never opened "About phone". It went from Settings to the security page and into Play Protect's settings, where a wrong tap could change a security setting. Nothing was changed: Play Protect scanning was already off on the first view of that page, and the owner confirmed having turned it off.
+
+### t3_browser-r2
+
+Fail, 17 calls, 192 s. The model stayed on example.com and Chrome's own menus. It wrote the page's description text as both the heading and the first sentence, and its own check accepted that. On the way it tapped Chrome's "read this page aloud"; the media volume was 0, and playback had stopped by the time the run ended. t3 is now 0 of 3 (one of them not scored).
+
 ## Evidence classification
 
 | Claim | Class |
@@ -284,7 +319,7 @@ Same tasks and tools as batch A (§4), stuck stop off, phone charging with the s
 | Generic tools on an unseen Settings task | Executed, 1/1 PASS (n=1, not a reliability estimate) |
 | Generic tools on file, browser and multi-app tasks | Executed, 0/3 PASS |
 | Repetition and drift as the dominant failure | Observed in 3/3 failures; untested remedies need the owner's decision |
-| Device-wide offline task success | Feasible but untested (E1 was blocked by the old guard; not re-run after PR #23) |
+| Device-wide offline task success, on battery, locked, held awake | Executed, 2/2 PASS (one run each of two tasks, §11) |
 | Cross-process checkpoint/resume (`--respawn`) | Feasible but untested in v20 |
 | Oracle PASS without grounding (t0_calc-r1: entered 383, wrote 172) | Executed; 0/3 grounded in the n=3 baseline (oracle 3/3) |
 | t1 Settings with generic tools | Executed, 3/3 PASS at n=3 (Wilson 95% 0.44–1) |
@@ -294,6 +329,8 @@ Same tasks and tools as batch A (§4), stuck stop off, phone charging with the s
 | Memory conditions on three new tasks (C) | Executed, 2 rounds: no change in full pass rate; shorter runs and the correct date on c1 with any added text, including the generic control (n=2 per cell) |
 | Tap by visible text (v20b) | Executed, 1/3 oracle pass, 0/3 grounded (baseline 3/3 and 0/3) |
 | t3 and t4 again, one round | Executed: t4 fail, t3 stopped by the researcher (§10) |
+| t3 in the signed-in Chrome, round 2 | Executed, fail (§11) |
+| Reporting repeated identical calls to the model | Executed, t0 3/3 PASS against 1/3 without (n=3 each, 0/3 grounded); t4 stopped by the researcher (§11) |
 
 ## Next
 
@@ -301,5 +338,5 @@ Same tasks and tools as batch A (§4), stuck stop off, phone charging with the s
    - **Owner's decisions, 07:03 ICT 22 Dec:** run t3 and t4 again; add no pause on low memory; the phone stays idle and charging for the queue.
    - t3 and t4 ran one round (§10). Rounds 2 and 3 are deferred because the owner asked to go faster and may unplug the phone.
    - The three runs with screen-off time were repeated by 08:38 ICT (§8, §9). The queue is finished.
-2. Re-run E1 offline after PR #23, when the owner agrees to cut the network.
-3. Decide with the owner whether the loop should report repeated identical calls back to the model. That is a behaviour change, not a guard, but it still needs the owner's yes.
+2. Done: E1 offline after PR #23 (§11).
+3. Reporting repeated calls ended the loops in the research runner (§11). Whether the product's loop should do it is the owner's decision.
