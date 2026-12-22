@@ -475,6 +475,29 @@ The runner also waited on a stale temperature: `dumpsys battery` stayed at 40.7 
 - `test_steps.cjs` 26/26. Data: `step_runs.json`, without screen texts.
 
 
+### The value probe was stopped, and which model has been tested (20:30–20:42 ICT, charging)
+
+The owner agreed to item 6 below, then asked what the final goal is. I stopped the probe after 9 of 68 questions. No app was opened, and the three whole runs were not started.
+
+`part_probe.cjs` asks for one value out of a written screen line in four ways:
+
+| Way of asking | Version number, wants `16` | Build number, wants `BP2A…` |
+|---|---|---|
+| `now`: the question of s3 | wrong | right |
+| `later`: the same question with the later steps | wrong | right |
+| `fill`: rewrite the step with the whole line | 1 of 2 (formula right, file text unanswered) | wrong (placeholder kept) |
+| `use`: the step asks which part belongs in it | wrong, 2 of 2 | not reached |
+
+This is 9 answers, so it is not a rate. It does show that knowing the later steps did not correct the choice in the one case tried. No way was right in both cases.
+
+**The final goal, in the owner's words:** like ChatGPT or Claude without a network, and able to use the phone the way an assistant does through Remote Desktop Commander. The owner also recalled that this is research and that the [roadmap](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md) is unfinished. There, this goal belongs to phase 5 (Native Intelligence & Adoption); phase 1 is active.
+
+**Which model the results are about:**
+
+- Every v20 result is about `nano-v4-fast`. Google describes [Gemma 4 on Android](https://android-developers.googleblog.com/2026/04/AI-Core-Developer-Preview.html) as two sizes: E2B (fast) and E4B (full, for complex tasks). So the agent has only been tested with the small size.
+- **AICore did not give the large size here (Executed, one question, 20:38).** With `model_pref: FULL` the app still logged `nano-v4-fast`, without an error. It answered 8 to "Ba cộng bốn bằng bao nhiêu?".
+- **The large size can be downloaded (Verified, not downloaded).** `gemma-4-E4B-it.litertlm` in [litert-community](https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm) is 3,486,040,064 bytes and needs no sign-in. Google reports 22 tokens/s for it on a Galaxy S26 Ultra GPU. Speed, memory and task results on this phone are unknown.
+
 ## Evidence classification
 
 | Claim | Class |
@@ -516,4 +539,5 @@ The runner also waited on a stale temperature: `dumpsys battery` stayed at 40.7 
 3. Reporting repeated calls ended the loops in the research runner (§11). Whether the product's loop should do it is the owner's decision.
 4. Done: both one-step probes and the nine whole runs (§12). The browser task passes; t4 fails on long goals.
 5. Done, 0/3: Nano gets one short step at a time (§12, "One short step at a time"). It repaired the order of the steps and the invented results, not the choice of the value.
-6. Proposed, not started: **leave the value whole and let the step that uses it take the part it needs.** The rewrite question would get `Phiên bản Android = 16 BP2A.250605.031.A3` and the step with the formula. It can be tried first as a one-step probe on recorded lines, without opening an app. The owner asked to stop after s3, so nothing is running.
+6. Paused by the owner after 9 probe answers: leave the value whole and let the step that uses it take the part it needs (§12, "The value probe was stopped"). The three whole runs on one fixed version were not started.
+7. For phase 5, not started: give the same tasks to Gemma 4 E4B through LiteRT-LM. This needs a 3.5 GB download and a memory check beside POCO and the Debian VM, both with the owner's agreement.
