@@ -240,20 +240,22 @@ Single blocks were loaded and timed alone on the phone (`npu_time`, `phone-block
 - **The private copy can be given back.** After loading, `madvise(MADV_DONTNEED)` on that region returned 0.18–0.3 GB per block. Twenty more runs gave the same output bytes as before, for a layer block and for the output layer. This relies on undocumented behaviour of the 9.2.1 library.
 - **A second saving is one set of weights** for reading and writing. MediaTek's `--extract-static-data` does this in principle, but one 50 MB layer did not finish in 45 s and used 4.8 GB. One graph with a small token window for both jobs would also do it. Its speed is not measured.
 
+**The release now happens during loading** (`release_copy.h`, used by `npu_run`): when the next block is loaded, the previous copy is given back. With the Qwen3-0.6B bundle, ordinary private memory after loading fell from 1,098 MB to 176 MB. The 13 answers were byte-identical, also in a second round, and the program ended normally (`phone-release-copy.txt`). A first version also released the allocator's header and died in cleanup, after all answers; the fixed version leaves the edges of the region alone.
+
 Estimates from these numbers, not measurements of the whole model: about 10–13 tokens/s for decode and about 250 tokens/s for prefill. Memory would fall from more than 6 GB to about 3.4 GB by releasing the copies, and to about 2 GB with one set of weights as well.
 
 ## Not established
 
 - That the integer versions keep the quality of the originals beyond the short tests above.
 - The speed of the whole 1.7B model without memory pressure (only single blocks were timed).
-- That releasing the private copies is safe over a long session or with all 15 blocks.
+- That releasing the private copies is safe over a long session or with all 15 blocks of the 1.7B model.
 - A context over 1,024 tokens on the phone, tool calling, and a model large enough to be useful for the agent.
 - Power use, and speed when the phone is hot or on battery.
 - Use from an app. All runs were in the Android shell (uid 2000). Whether an app may load the 9.2.1 adapter is not tested.
 
 ## Next
 
-1. Release each private copy as soon as its block is loaded, then load the whole 1.7B model again with the owner's agreement. After that, try one graph for reading and writing.
+1. Load the whole 1.7B model again with the new `npu_run`, with the owner's agreement. After that, try one graph for reading and writing.
 2. Load the compiled model from the research APK instead of the shell.
 3. Measure power on battery against Gemini Nano and the CPU.
 

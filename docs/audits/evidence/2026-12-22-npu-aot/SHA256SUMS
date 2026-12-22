@@ -29,6 +29,7 @@ d84c43ddb5b51281a66ef6bf70735da8a942cff59862bb7b42f915cc95b0fd1b  blocks-1.7b/pa
 06a11b4238d5adbbb6cc1fb84e6d73c59bc6f0fae972a78356162b70dc15a36f  blocks-1.7b/phone-block-times.txt
 7902f8e5e009fae708f8cc34a3d037fcbc563467bf2735ca79c02d1cc80c2791  blocks-1.7b/phone-blocks.txt
 399232aabe9cb97b3daf923e4d620551c15a68345af2b2592798aa8ad06aad9d  blocks-1.7b/phone-load.txt
+6166ab3005d6ed26a5a8569b56e1b84fea2066d392880aa3947da354e6812a81  blocks-1.7b/phone-release-copy.txt
 3dabafd3ba3adbbe7452f7c9ce01872d98e80b0e3af7753f387c23844488ace6  blocks-1.7b/piece.py
 b2b8fbd70dc40b6785b31ac0bc46ce5c5cb9b9b334f92c41d4f358798d2a5261  blocks-1.7b/pieces17.sh
 0319407e8502fec6345590615bac76b790b999e87f6e861fe5c7312721737404  blocks-1.7b/quality-1.7b-int.log

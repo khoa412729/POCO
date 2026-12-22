@@ -1,0 +1,10 @@
+Releasing the adapter's private copy (release_copy.h), 22 Dec 2026, 14:54-14:56 ICT, phone asleep and held awake by a wake lock, on battery, 31-32 C.
+The answers are compared by the SHA-256 of all OUT lines (13 prompts of prompts.txt, greedy, Qwen3-0.6B bundle qwen3_npu5.litertlm).
+
+decode_1 of Qwen3-1.7B: RssAnon 203 MB loaded, 10 MB after the release, output sum ea28e2b1ec10de83 (same as before without release).
+
+Qwen3-0.6B            INIT_MS  RssAnon after init  peak RSS   lowest available  answers           end
+release, first try    3138     122076 kB           1386348 kB 3043 MB           b03f03959c19b42d  died in cleanup, no DONE (allocator header had been released)
+no release            2313     1097892 kB          1813924 kB 2835 MB           b03f03959c19b42d  DONE
+release, header kept  1468     175940 kB           1422604 kB not sampled       b03f03959c19b42d (two rounds)  DONE, exit code 0
+Released in both cases: 2 copies, 982-983 MB.
