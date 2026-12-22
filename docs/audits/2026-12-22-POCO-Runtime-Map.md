@@ -142,4 +142,8 @@ Both fixes were merged in [#28](https://github.com/khoa412729/POCO/pull/28) and 
 
 `open_text_file` passed on the first call and stopped on the next two with `Unknown File Manager page`. It leaves the file's viewer open, and the route back to Downloads did not know that page. The five passes recorded before the merge had hidden this, because the test script pressed Back after each file.
 
-`downloads()` now leaves the viewer with Back when nobody is typing in it. With that change loaded for the test, four calls in a row on two files passed (6.4 to 6.6 s each), then the return to Downloads and one more file. All Enter keys went to the file manager. With an unsaved edit in the viewer, Back opened File Manager's own "Save / Don't save" dialog and the file stayed unchanged, so leaving the viewer does not discard text. This change still has to be copied to the companion.
+`downloads()` now leaves the viewer with Back when nobody is typing in it. With that change loaded for the test, four calls in a row on two files passed (6.4 to 6.6 s each), then the return to Downloads and one more file. All Enter keys went to the file manager. With an unsaved edit in the viewer, Back opened File Manager's own "Save / Don't save" dialog and the file stayed unchanged, so leaving the viewer does not discard text.
+
+The change was merged in [#29](https://github.com/khoa412729/POCO/pull/29) and copied to the companion at 09:48:33; the backup is `companion-6fbe069-20261222T024832.tar.gz`. The installed code then ran one plan through `unified_runtime.py --execute`: three `open_text_file` steps in a row and the return to Downloads. All four steps passed, and all three Enter keys went to the file manager.
+
+In the guest 86 of 89 Python tests pass; the other three read the Kotlin source, as before. `test_unified_runtime` also failed once while the live plan was running and passes without one, so run the tests and a live plan one after the other.
