@@ -9,6 +9,8 @@ import universal_runtime as rt
 import unified_runtime as unified
 import poco_connect as link
 import vision_agent as vision
+import realtime_runtime as live
+import agent_gateway as gw
 
 def refused(code,message="câu khác",**data):
     return rt.CommandError({"ok":False,"status":"FAILED","code":code,"error":message,"data":data or None})
@@ -86,3 +88,27 @@ class Restore(unittest.TestCase):
     def test_restore_without_an_answer_still_fails(self):
         with self.assertRaises(RuntimeError):
             link.inspect(Mock(side_effect=RuntimeError("Connection closed; outcome uncertain")),restore=True)
+
+class AppReadiness(unittest.TestCase):
+    """The app decides what is ready; Debian passes that on instead of working it out again."""
+    def core(self,screen,**access):
+        return {"protocol":2,"general_ui":True,"verified_edit":True,"window_geometry":True,"window_screenshot":True,
+                "accessibility":{"bound":False,"locked":False,"window_available":False,**access},
+                "readiness":{"state":"PARTIALLY_CONNECTED","title":"Partially Connected","parts":{"screen":screen}}}
+    def test_reason_is_the_apps_code(self):
+        for screen,reason in (({"state":"needs_owner","code":"ACCESSIBILITY_DISABLED"},"ACCESSIBILITY_DISABLED"),
+                              ({"state":"starting","code":"ACCESSIBILITY_UNBOUND"},"ACCESSIBILITY_UNBOUND")):
+            core=self.core(screen)
+            call=lambda action,params=None:{"core":core,"ping":{"pong":True}}[action]
+            self.assertEqual(live.production_status(call)["app"],core["readiness"])
+            self.assertEqual(gw.interaction_status(call)["reason"],reason)
+            with self.assertRaisesRegex(unified.InteractionUnavailable,reason):unified.guard(call,"inspect_app")
+    def test_window_and_lock_words_stay_the_same(self):
+        for code,access,reason in (("WINDOW_UNAVAILABLE",{},"NO_ACCESSIBLE_WINDOW"),("DEVICE_LOCKED",{"locked":True},"DEVICE_LOCKED")):
+            core=self.core({"state":"ready","code":code},bound=True,**access)
+            call=lambda action,params=None:{"core":core,"ping":{"pong":True}}[action]
+            self.assertEqual(gw.interaction_status(call)["reason"],reason)
+    def test_connection_report_carries_the_apps_report(self):
+        report={"state":"READY","title":"Ready","parts":{}}
+        self.assertEqual(link.snapshot({"readiness":report},{})["readiness"],report)
+        self.assertIsNone(link.snapshot({},{})["readiness"])

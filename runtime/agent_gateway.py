@@ -96,11 +96,7 @@ def interaction_status(c):
     import realtime_runtime as real
     ready=real.production_status(c)
     if not ready["available"]["semantic"]:
-        checks=ready["checks"]
-        reason=("CAPTURE_ACTIVE" if ready["live_projection"] else
-                "ACCESSIBILITY_UNBOUND" if checks.get("accessibility_bound") is False else
-                "DEVICE_LOCKED" if checks.get("unlocked") is False else
-                "NO_ACCESSIBLE_WINDOW" if checks.get("window_available") is False else "RUNTIME_NOT_READY")
+        reason="CAPTURE_ACTIVE" if ready["live_projection"] else real.screen_reason(ready) or "RUNTIME_NOT_READY"
         return {"verified":True,"available":False,"reason":reason}
     try:pkg=c("ui-current").get("package")
     except RuntimeError as err:

@@ -272,9 +272,8 @@ def guard(c,op):
     capability=("visual" if op in {"locate_visual_template","locate_visual_variant","visual_switch_tab","locate_label_in_control"}
                 else "edit" if op in EDIT else "semantic")
     if not status.get("available",{}).get(capability,status["verified"]):
-        for key,reason in (("accessibility_bound","ACCESSIBILITY_UNBOUND"),("unlocked","DEVICE_LOCKED"),
-                           ("window_available","NO_ACCESSIBLE_WINDOW")):
-            if status["checks"].get(key) is False:raise InteractionUnavailable(reason)
+        reason=rr.screen_reason(status)
+        if reason:raise InteractionUnavailable(reason)
         raise RuntimeError("Runtime readiness not verified")
     try:pkg=c("ui-current").get("package")
     except RuntimeError as err:

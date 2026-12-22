@@ -211,7 +211,7 @@ def snapshot(core, catalog):
     vm = computing.get("terminal", {})
     return {
         "agent": "POCO", "version": core.get("version"), "version_code": core.get("version_code"),
-        "listener": core.get("listener", {}).get("state"),
+        "listener": core.get("listener", {}).get("state"), "readiness": core.get("readiness"),
         "accessibility": core.get("accessibility"),
         "rdc_phase": computing.get("rdc_phase"), "rdc_diagnostic": computing.get("diagnostic"),
         "rdc_enabled": computing.get("enabled"), "enrollment_present": computing.get("enrollment_present"),
