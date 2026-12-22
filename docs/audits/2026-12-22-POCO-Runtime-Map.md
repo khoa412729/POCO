@@ -98,7 +98,7 @@ Differences from the proposal:
 - The `rish` branch is gone. File search always sends Enter through the shell that Debian already uses.
 - The 34 typed operations and the rest of `--capabilities` are unchanged. The modules now have 4,730 lines and the Python tests number 87.
 
-Left: the separate stable-screen loops. Merging them can change timing on the device, so it needs runs on the phone for each caller.
+The separate stable-screen loops were left for runs on the phone; see [One settle loop](#one-settle-loop).
 
 ## Release and phone acceptance
 
@@ -147,3 +147,43 @@ Both fixes were merged in [#28](https://github.com/khoa412729/POCO/pull/28) and 
 The change was merged in [#29](https://github.com/khoa412729/POCO/pull/29) and copied to the companion at 09:48:33; the backup is `companion-6fbe069-20261222T024832.tar.gz`. The installed code then ran one plan through `unified_runtime.py --execute`: three `open_text_file` steps in a row and the return to Downloads. All four steps passed, and all three Enter keys went to the file manager.
 
 In the guest 86 of 89 Python tests pass; the other three read the Kotlin source, as before. `test_unified_runtime` also failed once while the live plan was running and passes without one, so run the tests and a live plan one after the other.
+
+## One settle loop
+
+This finishes step 3. Six places waited for a page to settle, each with its own loop. They now share `settled_window` in `universal_runtime.py`; the caller says what must stay the same (`key`) and for how long (`hold`).
+
+| Caller | What must stay the same |
+| --- | --- |
+| Opening an app, handing off to another app, tab results | Window and geometry, 0.45 s |
+| `inspect_app`, `discover_app`, `extract_visible_text`, `sample_ui` | Also the number of nodes |
+| Tab goals, Downloads, file search, visual taps | Also the controls and their positions, in two frames in a row |
+| Settings routes | Also the recognized page, in two frames in a row |
+| Peer tabs | Window and geometry, 0.35 s, with the wanted tab selected |
+| Scrolling to a label | The content of the scrolled list, 0.45 s |
+
+- The plan was to move everything to the old `settled_window`. It only compared the window, not its content, so the click on a sliding search result would have come back.
+- The loop observes again only for errors that the app sends during a transition. Four texts from an earlier app version are gone from that list, and `Window geometry unavailable` is new in it.
+- A Settings route on an unknown page now stops with `No known navigation state`. Before, its receipt said `UNKNOWN_STATE`. The operation fails in both cases.
+- The waits inside a text editor stay separate. They watch the cursor and the input method before typing, not a page.
+
+### On the phone
+
+Both versions ran on POCO's own background display (2756x1268 at 520 dpi) on 22 December, about 09:58–10:05 ICT, one after the other. Each time is the sum of one run, so small differences mean nothing.
+
+| Group | Installed `2f42fe3` | New code | Result |
+| --- | --- | --- | --- |
+| Calculator and Gallery tabs (4 steps) | 12.4 s | 11.7 s | All pass |
+| Settings routes, `inspect_app`, `discover_app` (6) | 8.4 s | 7.3 s | Bluetooth fails in both |
+| Downloads, two text files, file search (5) | 17.7 s | 17.5 s | All pass |
+| Clock tabs (2) | 7.1 s | 6.3 s | All pass |
+| Sound Recorder tabs, the generic tab reader (2) | 7.5 s | 7.7 s | All pass |
+| Scrolling Settings down and back up (3) | 21.9 s | 21.3 s | The downward search fails in both |
+
+Taps found by image matching (`visual_focus.py`) were not run on the phone. Offline, 92 Python and 12 Node tests pass.
+
+### Found on the way, not changed here
+
+- **Settings on the wide display.** `settings.about` opens a page that shows only the version card, so its labels are not found and the route fails. It leaves Settings on that page, and later Settings routes then stop on an unknown page. `settings.bluetooth` fails because the row is not on the visible part of the home page.
+- **Retries that can never run.** `execution_engine.py`, `graph_runner.py`, `input_runtime.py` and `vision_agent.py` wait for texts such as `Node changed; observe again`. The app now sends `Node changed` and `Android rejected action`. The switch to image matching after a rejected click therefore never happens either.
+- **End of a list.** When `explore_label` reaches the end without the label, it reports `Android rejected action` instead of saying that the label was not found.
+- **A page without a readable window.** The system widget picker (`com.mi.globalminusscreen`) on the background display makes `ui-current` fail, and tab operations check `ui-current` before they open their own app. They stayed blocked until that page was closed.
