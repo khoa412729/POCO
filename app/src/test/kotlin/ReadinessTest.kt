@@ -86,6 +86,10 @@ class ReadinessTest {
             assertEquals(STARTING to stage.uppercase(), debian(stage))
         assertEquals(OFF to "POWEROFF_SSH_CLOSED", debian("poweroff_ssh_closed"))
         assertEquals(FAILED to "PROBE_FAILED", debian("probe_failed"))
+        // Seen on the phone: Debian is asked before remote access has unpacked its runtime.
+        val early = well.copy(debian = "RUNTIME_NOT_READY")
+        assertEquals(STARTING to "RUNTIME_NOT_READY", part("debian", early.copy(remotePhase = "preparing")))
+        assertEquals(FAILED to "RUNTIME_NOT_READY", part("debian", early))
         assertEquals(FAILED to "ECONNREFUSED", debian("ECONNREFUSED"))
         assertEquals(FAILED to "VM_START_FAILED", debian("IllegalStateException"))
     }

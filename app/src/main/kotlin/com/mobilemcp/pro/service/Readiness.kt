@@ -103,6 +103,8 @@ internal class Readiness(private val s: Signals) {
         !s.debianConfigured -> Part(PartState.OFF, "NOT_CONFIGURED")
         s.debian == "ready" -> Part(PartState.READY)
         s.debian in setOf("background_requested", "guest_service_active", "launch_deferred") -> Part(PartState.STARTING, s.debian.uppercase())
+        // Asked while remote access is still unpacking the runtime that reaches Debian.
+        s.debian == "RUNTIME_NOT_READY" && remoteAccess().state == PartState.STARTING -> Part(PartState.STARTING, s.debian)
         s.debian in setOf("idle", "shutting_down", "poweroff_ssh_closed") -> Part(PartState.OFF, s.debian.uppercase())
         else -> Part(PartState.FAILED, stateCode(s.debian) ?: FailureCode.VM_START_FAILED.name)
     }

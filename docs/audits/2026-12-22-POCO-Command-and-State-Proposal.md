@@ -2,7 +2,7 @@
 
 Date: 22 December 2026, Vietnam time (ICT, UTC+7). Source read: `61e25ac` (`main`); the app code equals the installed `0e07350`, and the Debian code equals the installed `8326d21`. This covers item G of the [Master Plan](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md).
 
-**Status: proposal. No code changed and nothing ran on the phone.** Findings come from reading the source, unless a line says otherwise. Counts can be repeated with [`inventory.py`](evidence/2026-12-22-command-inventory/inventory.py).
+**Status: implemented and installed on 22 December 2026.** The owner approved all three steps and one installation; see [what was built and measured](#result). The sections before it describe the source as it was at `61e25ac` and come from reading it. Repeat their counts with [`inventory.py`](evidence/2026-12-22-command-inventory/inventory.py) in a checkout of that commit; it does not read the new table.
 
 ## In short
 
@@ -80,3 +80,36 @@ Removing any of the 72 operations, any new permission step or limit, a new dashb
 - Tests before release: each listed command runs, each command that runs is listed, declared arguments equal those the code reads, every state maps to one of the five words, and each point above has a test that fails on today's source.
 - Baseline on this source, without a phone: 95 Python and 12 Node transport tests pass. The Android tests run in the release build.
 - One release at the end for all three steps, then the Debian copy, then a check on the phone: `--discover`, one plan, one failed ADB connection, one status question during a download, and the home screen while remote access reconnects.
+
+## Result
+
+[#36](https://github.com/khoa412729/POCO/pull/36) holds the change. Release [`48bef4c`](https://github.com/khoa412729/POCO/actions/runs/51086426134) installed it at 21:53:33 ICT, still as version 5.2.11-poco (130). The Debian copy followed at 21:54, with a backup of the 17 replaced files (`companion-7cd0262-20261222T145426.tar.gz` in the guest's `Checkpoints`); all 77 runtime files then matched the release.
+
+**What a client sees now**
+
+- `catalog.commands` lists 149 entries: the 72 app operations, the wire commands, the screen and job actions, and the actions of `computing` and `connectivity`. Each has its name, group, arguments with types, whether it only reads, and its queue. The table is [`CommandCatalog.kt`](../../app/src/main/kotlin/com/mobilemcp/pro/service/CommandCatalog.kt). `--discover` shows these and Debian's 34 operations in one shape.
+- Every answer has one of the five words. A failure adds `code`, and `data.argument` when an argument is at fault. The [README](../../README.md) describes both.
+- `catalog`, `core_info` and Debian's `runtime_status` carry `readiness`. The home screen title, its light and the notification use the same report. **The light is now yellow while the title says "Partially Connected" or "Reconnecting"**, for example on mobile data without ADB.
+
+Found while writing the tests, and corrected: three install commands read an argument, `user_action`, that no list mentioned, and a cancelled install session was reported as failed.
+
+**Measured on the phone (locked, on Wi-Fi)**
+
+| Check | Result |
+| --- | --- |
+| `--discover` | 149 app and 34 Debian entries, one shape; the 72 operations equal those in the table |
+| One plan of two steps | `COMPLETED` |
+| Failed ADB connection (port 1) | `FAILED`, `ADB_NOT_CONNECTED`, `connected: false`; then reconnected by discovery in 284 ms |
+| Six wrong requests | Each `FAILED` with `INVALID_ARGUMENT`, `STATE_MISMATCH` or `UNKNOWN_COMMAND` and the argument, for a job `steps[0].target` |
+| Status questions during a 12.8 MB download (8.9 s) | 33 rounds of three questions, slowest 47 ms |
+| Readiness while the app restarted | "Starting" and yellow from 21:53:36, "Ready" and green from 21:53:48; the notification showed the same title within about 3 s |
+
+Tests: 156 Android (also run on the phone by the release), 107 Python, 17 transport, 9 host, 12 packaging and 8 deploy tests pass.
+
+**Not checked:** the home screen itself was not opened, because the owner's screen is left alone; its title and light come from the tested report. "Reconnecting" and "Partially Connected" were tested without the phone only.
+
+**Left over**
+
+- For about 7 s after a restart the Debian part said `failed` instead of `starting`; the title was right. Corrected in the source after this installation, so it reaches the phone with the next release.
+- A plan that Debian rejects before running it still ends in a Python error without a code.
+- The app keeps sending sentences next to codes. The clients' fallback for an app without codes can go once the next release is installed.
