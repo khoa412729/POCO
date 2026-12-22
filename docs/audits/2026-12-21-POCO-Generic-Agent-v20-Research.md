@@ -354,7 +354,7 @@ The calculator failures in §8 look alike: the model asks for `+`, and the key i
 
 **Change to the research tools** (`tools_lib_d.cjs`): `tap` takes only the visible text. If no element has that name, the answer lists the names on the screen and asks which one is meant. Tests without a phone: `test_tap.cjs` 5/5, `test_specs.cjs` 7/7, `test_grounding.cjs` 12/12. Not yet run as a whole task. An earlier tap that accepted text or a number did not help the calculator task (§8), so t0 has to be run again as well.
 
-### First whole runs with the new tap (18:31–18:35 ICT, on battery)
+### First whole runs with the new tap (18:31–18:56 ICT, on battery)
 
 Nine runs were planned (t4, the corrected browser task and t0, three each). Each waits until the battery is at 39.5 °C or less. The owner was using the phone, so it cooled slowly. Two starts before these ended without an agent step: the first script could have started on a warm phone, and the second time Android reopened the finished probe task instead of a new one.
 
@@ -362,10 +362,16 @@ Nine runs were planned (t4, the corrected browser task and t0, three each). Each
 |---|---|---|
 | t4-d0 | text-only tap, first version | stopped by the researcher at call 12. First tap right. It then took the HyperOS number 3.0.309.0 for the Android version, wrote an invented result, and typed digits into Settings, believing that it was in the calculator |
 | t4-d1 | with the two fixes below | fail at call 7. First tap "Trình cập nhật ứng dụng hệ thống", repeated six times |
+| t3b-d1 (18:52) | same as t4-d1 | fail, 7 calls, 45 s, by its own path: opened the page, read it, wrote the file, checked it, finished. Heading right. Sentence cut to "A number of domains such as" |
+| t0-d1 (18:52) | same as t4-d1 | pass, 12 calls, 72 s, not grounded: the calculator showed "83+", the sum came from the model |
+
+After these three runs the batch was stopped at 40.8 °C with six runs left. The wake lock is now held only during a run, because it kept the screen on while the phone was meant to cool.
 
 - **The line number is not the root cause.** t4-d1 names the wrong element by its text. Its prompt differs from the probe's only in the numbers of the formula and in the Wi-Fi line (off). So Nano's choice at this step turns on small details of the prompt, and eight equal rounds of one prompt could not show that. `next_step_probe2.cjs` repeats the measurement on eight different prompts and adds two candidates: naming what it looks for before the text, and Nano's own thinking mode. Not yet run.
 - **Tool error 1, fixed: a failed start was reported as a start.** `launch_app` answered `started: true` with the previous app's screen when Android could not open the package. It happened in t4-r1 and t4-d0 with `com.android.calculator2`, which is not installed. The model then acted as if the calculator were open. The tool now says that the app was not opened, that the previous app is still shown, and which installed packages have a similar name. `open_url` had the same fault. All 40 successful starts and 3 page openings in the older records contain `Status: ok`, which is what the tool now looks for.
 - **Tool error 2, fixed: a short text matched inside a longer name.** "0" tapped "3.0.309.0". Part of a name now matches only as whole words.
+- **The answer with the names on the screen helped once.** In t0-d1 the model asked for `+`, was given the names, and tapped "cộng" in its next call. In §8 it repeated `+` up to 37 times. For `44` and `=` it gave up and wrote its own sum.
+- **The browser failure is a reading fault of the tools, not drift.** Chrome reports the paragraph in five pieces ("A number of domains such as", "example.com", "and", "example.org", "are maintained …"), and the listing cuts every text at 90 characters; the sentence has 97. The model copied the first piece. `screen_text.cjs` joins such pieces (`test_screen.cjs` 7/7, with made-up bounds; to be checked on a recorded screen before use).
 - Tests without a phone: `test_tap.cjs` 12/12, seen failing (8/12) before the fixes.
 
 ## Evidence classification
