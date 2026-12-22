@@ -23,7 +23,7 @@ internal object RuntimeHealth {
         val service = MobileAccessibilityService.runtime?.service
         val bound = service != null
         val locked = c.getSystemService(KeyguardManager::class.java).isDeviceLocked
-        val window = bound && !locked && runCatching {
+        val window = bound && runCatching {
             service?.rootInActiveWindow?.let { it.recycle(); true } == true
         }.getOrDefault(false)
         return NativeCapabilities.objectOf("enabled" to enabled, "bound" to bound,

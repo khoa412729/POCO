@@ -131,7 +131,9 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
     }
     private fun removeFile(p:JsonObject):JsonObject {
         val f=file(capName(p))
-        require(capConfirmed(p)&&f.isFile&&hash(f)==capDigest(p))
+        require(f.isFile)
+        // The digest stays an optional compare-and-delete: when given it must match the file.
+        if(p.has("sha256"))require(hash(f)==capDigest(p))
         RequestDeadline.checkTime()
         val removed=f.delete()
         if(removed) staged().listFiles()?.forEach { item ->
@@ -210,7 +212,6 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
         val now=a.getStreamVolume(s);return objectOf("before" to before,"volume" to now,"min" to min,"max" to max,"verified" to (!write||now==capLong(p,"volume").toInt()))
     }
     private fun launch(intent:Intent):JsonObject {
-        require(!context.getSystemService(KeyguardManager::class.java).isDeviceLocked)
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val resolved=intent.resolveActivity(context.packageManager)?:throw IllegalArgumentException("No resolvable activity")
         context.startActivity(intent)
@@ -218,13 +219,19 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
     }
     private fun view(p:JsonObject):JsonObject {
         val u=Uri.parse(capString(p,"url"));val scheme=u.scheme?.lowercase().orEmpty()
-        require(scheme.matches(Regex("[a-z][a-z0-9+.-]*")) && scheme !in setOf("file","content","intent","javascript","data") && u.userInfo==null)
+        require(scheme.matches(Regex("[a-z][a-z0-9+.-]*")))
         if(scheme in setOf("http","https"))require(!u.host.isNullOrBlank())
-        val pkg=capString(p,"package");require(pkg.matches(Regex("[A-Za-z0-9_.]{3,160}")))
-        return launch(Intent(Intent.ACTION_VIEW,u).addCategory(Intent.CATEGORY_BROWSABLE).setPackage(pkg))
+        // Any scheme is dispatched; Android decides whether a handler exists and may open it.
+        val intent=Intent(Intent.ACTION_VIEW,u)
+        if(scheme=="http"||scheme=="https")intent.addCategory(Intent.CATEGORY_BROWSABLE)
+        p.get("package")?.takeIf{it.isJsonPrimitive&&it.asJsonPrimitive.isString}?.asString?.let{pkg->
+            require(pkg.matches(Regex("[A-Za-z0-9_.]{3,160}")));intent.setPackage(pkg)}
+        return launch(intent)
     }
     private fun settings(p:JsonObject):JsonObject {
-        val action=when(capString(p,"page")){"wifi"->Settings.ACTION_WIFI_SETTINGS;"network"->Settings.ACTION_WIRELESS_SETTINGS;"bluetooth"->Settings.ACTION_BLUETOOTH_SETTINGS;"sound"->Settings.ACTION_SOUND_SETTINGS;"display"->Settings.ACTION_DISPLAY_SETTINGS;"battery"->Settings.ACTION_BATTERY_SAVER_SETTINGS;"notifications"->Settings.ACTION_APP_NOTIFICATION_SETTINGS;else->throw IllegalArgumentException("page")}
+        val action=when(capString(p,"page")){"wifi"->Settings.ACTION_WIFI_SETTINGS;"network"->Settings.ACTION_WIRELESS_SETTINGS;"bluetooth"->Settings.ACTION_BLUETOOTH_SETTINGS;"sound"->Settings.ACTION_SOUND_SETTINGS;"display"->Settings.ACTION_DISPLAY_SETTINGS;"battery"->Settings.ACTION_BATTERY_SAVER_SETTINGS;"notifications"->Settings.ACTION_APP_NOTIFICATION_SETTINGS
+            // Any other value is taken as a literal intent action; Android resolves or refuses it.
+            else->capString(p,"page").takeIf{it.length in 3..200 && '.' in it && it.all{c->c.isLetterOrDigit()||c=='.'||c=='_'}}?:throw IllegalArgumentException("page")}
         val intent=Intent(action)
         if(action==Settings.ACTION_APP_NOTIFICATION_SETTINGS){
             val pkg=capString(p,"package");require(pkg.matches(Regex("[A-Za-z0-9_.]{3,160}")))

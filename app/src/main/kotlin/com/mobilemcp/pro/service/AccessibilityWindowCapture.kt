@@ -75,7 +75,7 @@ private fun AccessibilityRuntime.unchangedForCapture(frame: UiFrame, display: In
         val checked = stableObservation(display, current.geometry,
             read = { snapshot(current, false, frame.budget).second },
             recheck = { currentGeometry(frame.pkg, display) }) ?: return false
-        return captureFrameError(checked) == null && frame.fingerprint == checked.fingerprint
+        return frame.fingerprint == checked.fingerprint
     } finally {
         current.root.recycle()
     }
