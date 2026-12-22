@@ -47,3 +47,5 @@ Research-only checkpoint; continued experiments do not imply adopting any backen
 - [Native Android agent and receipt learning (2026-12-21)](2026-12-21-POCO-Native-Receipt-Learning-Research.md) — native no-ADB loop, goal recovery, automatically extracted structured experience, resource evidence; final-outcome versus sequence compliance distinguished.
 
 - [Open runtime guards, locked-screen execution and generic-tool agent v20 (2026-12-21)](2026-12-21-POCO-Generic-Agent-v20-Research.md) — runtime guards removed (Android's kept), device-wide offline Nano run, observe/act under keyguard, one generic tool set on unseen tasks: Settings PASS, files/browser/multi-app FAIL by repetition and drift; private surfaces reached, evidence redacted.
+
+- [Compiling an LLM for the MT6899 NPU (2026-12-22)](2026-12-22-POCO-NPU-AOT-Research.md) — the compiler accepts MT6899; the generic Qwen3-0.6B is rejected for its format, on the Dimensity 9400 too; nothing run on the phone yet.
