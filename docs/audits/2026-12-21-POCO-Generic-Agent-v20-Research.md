@@ -223,15 +223,16 @@ Three runs of the long queue stalled. Each stall coincides with the phone sleepi
 
 - **NPU test between tasks.** `queue_t34.sh` and its child were paused (SIGSTOP) between runs so that short NPU tests could use the phone alone. No agent run was paused or stopped. Every pause is noted in the queue log.
 
-### v20b (tap by visible text), before the repeat of b1
+### v20b (tap by visible text)
 
 | Run | Oracle | Grounded | Calls / time | Detail |
 |---|---|---|---|---|
-| b1 | fail | no | 38 / 557 s | `tap "+"` found nothing because the label is "cộng"; `tap "="` matched the result text; screen off in 18 of 35 samples, to be repeated |
+| b1 (repeat, 08:35) | fail | no | 40 / 171 s | from call 4 to call 40 it repeated `tap "+"`, which finds nothing because the label is "cộng"; no file; screen on in 10 of 10 samples |
+| b1 (first, set aside) | fail | no | 38 / 557 s | the same `tap "+"` problem; `tap "="` matched the result text; screen off in 18 of 35 samples |
 | b2 | pass | no | 10 / 63 s | wrote the correct sum without it appearing in an observation |
 | b3 | fail | no | 40 / 452 s | empty result file; prompt grew to 11.7k tokens; screen on throughout |
 
-Baseline t0 was oracle 3/3 and grounded 0/3, so tapping by visible text has not helped so far.
+v20b is oracle 1/3 and grounded 0/3. The baseline by line number was 3/3 and 0/3, so tapping by visible text did not help here. The cause is visible: the model asks for the symbol, but the calculator names its key in words.
 
 ## 9. C — memory study, two rounds (07:09–08:15 ICT 22 Dec)
 
@@ -291,13 +292,14 @@ Same tasks and tools as batch A (§4), stuck stop off, phone charging with the s
 | Stale Terminal process blocks guest restart; force-stop plus `vm_start` is the documented recovery | Observed twice (22:42–22:55 and 06:43–06:49) |
 | Memory-pressure kill of POCO and then the guest VM during research load plus heavy owner use | Observed (logcat, 22:41 ICT) |
 | Memory conditions on three new tasks (C) | Executed, 2 rounds: no change in full pass rate; shorter runs and the correct date on c1 with any added text, including the generic control (n=2 per cell) |
-| Tap by visible text (v20b) | Executed; results pending, one of three runs is being repeated (§8) |
+| Tap by visible text (v20b) | Executed, 1/3 oracle pass, 0/3 grounded (baseline 3/3 and 0/3) |
+| t3 and t4 again, one round | Executed: t4 fail, t3 stopped by the researcher (§10) |
 
 ## Next
 
-1. Done: baseline n=3 (§7), v20b (§8, b1 to be repeated) and C with two rounds (§9; round 3 deferred).
+1. Done: baseline n=3 (§7), v20b (§8) and C with two rounds (§9; round 3 deferred).
    - **Owner's decisions, 07:03 ICT 22 Dec:** run t3 and t4 again; add no pause on low memory; the phone stays idle and charging for the queue.
    - t3 and t4 ran one round (§10). Rounds 2 and 3 are deferred because the owner asked to go faster and may unplug the phone.
-   - Runs with screen-off time are repeated last (`queue_rerun.sh`, §8).
+   - The three runs with screen-off time were repeated by 08:38 ICT (§8, §9). The queue is finished.
 2. Re-run E1 offline after PR #23, when the owner agrees to cut the network.
 3. Decide with the owner whether the loop should report repeated identical calls back to the model. That is a behaviour change, not a guard, but it still needs the owner's yes.

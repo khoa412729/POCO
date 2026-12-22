@@ -1,0 +1,11 @@
+ANS True '23 + 19 = 42<|im_end|>\n<|endoftext|>' 37 s
+ANS False 'Japan<|im_end|>\n<|endoftext|>' 20 s
+ANS True 'Thủ đô của Pháp là **Paris**.<|im_end|>\n<|endoftext|>' 36 s
+ANS False 'con mèo.<|im_end|>\n<|endoftext|>' 28 s
+ANS True '91 is larger.<|im_end|>\n<|endoftext|>' 28 s
+ANS False 'Số lượng tệp .txt trong các tệp a.txt, b.png, c.txt là: **1**' 57 s
+ANS False 'The answer is: **Green**.<|im_end|>\n<|endoftext|>' 34 s
+ANS True '```json\n{\n  "app": "settings"\n}\n```<|im_end|>\n<|endoftext|>' 42 s
+ANS True '144<|im_end|>\n<|endoftext|>' 24 s
+ANS False 'The word "phone" spelled backwards is **"nepoeh".**<|im_end|>\n<|endoftext|>' 47 s
+QUANT rb3/d.litertlm 5 / 10

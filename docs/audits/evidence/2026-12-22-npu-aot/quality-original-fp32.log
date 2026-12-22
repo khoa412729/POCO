@@ -1,0 +1,11 @@
+True '23 + 19 = 42'
+True 'Tokyo'
+True 'Paris.'
+False 'con me.'
+True '91 is larger than 19.'
+False 'Từ các tệp `a.txt`, `b.png`, `c.txt`, có **1** tệp `.'
+False 'Red'
+True '{"app": "settings"}'
+True '144'
+False 'phone backwards would be **nepht**.'
+TORCH 6 / 10
