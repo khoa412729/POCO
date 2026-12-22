@@ -104,8 +104,8 @@ def catalog():
         'arbitrary_action_api': False,
         'semantic_dispatch': 'explicit exact node, effect and authorization; dispatch acknowledgement is not task outcome',
         'adaptive_graph': {
-            'max_stages': gw.owner_count('MAX_STAGES'),
-            'max_steps': gw.owner_count('MAX_ADAPTIVE_STEPS'),
+            'max_stages': ar.owner_count('MAX_STAGES'),
+            'max_steps': ar.owner_count('MAX_ADAPTIVE_STEPS'),
             'forward_only': True,
             'resume_supported': True,
             'resume': '--adaptive-resume ID GRAPH',
@@ -234,7 +234,7 @@ def result_verified(op,out):
               "navigate","handoff","switch_tab","visual_switch_tab","edit_focused_text"}:
         return out.get("verified") is True
     if op in {"match_image_files","locate_visual_template","match_image_variant","locate_visual_variant"}:return out.get("verified") is True and out.get("read_only") is True and type(out.get("matched")) is bool
-    if op=="explore_label":return out.get("verified") is True and type(out.get("matched")) is bool and type(out.get("actions")) is int and 0<=out["actions"] and (gw.owner_count("MAX_SCROLLS") is None or out["actions"]<=gw.owner_count("MAX_SCROLLS")) and out.get("read_only") is True and out.get("stored_frames")==0
+    if op=="explore_label":return out.get("verified") is True and type(out.get("matched")) is bool and type(out.get("actions")) is int and 0<=out["actions"] and (ar.owner_count("MAX_SCROLLS") is None or out["actions"]<=ar.owner_count("MAX_SCROLLS")) and out.get("read_only") is True and out.get("stored_frames")==0
     if op in {"check_navigation_target","check_local_search"}:return out.get("verified") is True and out.get("read_only") is True and type(out.get("matched")) is bool
     if op=="discover_navigation":return out.get("verified") is True and type(out.get("supported")) is bool and out.get("read_only") is True
     if op=="navigate_tab_auto":return out.get("verified") is True and out.get("status") in {"PASS","ALREADY_DONE"} and out.get("actions") in {0,1}
@@ -278,8 +278,8 @@ def advance(c,plan,d,path,*,limit=None,budget=None,dispatch=gw.dispatch,gate=gua
         raise RuntimeError("Review required; no replay")
     if d["state"]=="DONE":return d,{}
     import math
-    if limit is None:limit=gw.owner_count("MAX_PLAN_STEPS",len(plan))
-    if budget is None:budget=gw.owner_time()
+    if limit is None:limit=ar.owner_count("MAX_PLAN_STEPS",len(plan))
+    if budget is None:budget=ar.owner_time()
     if type(limit) is not int or limit<1 or isinstance(budget,bool) or not isinstance(budget,(int,float)) or not math.isfinite(budget) or budget<=0:raise ValueError("Plan budget")
     start=time.monotonic();outputs=restore(d,plan);count=0
     if resumable_read(d,plan):

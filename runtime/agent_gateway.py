@@ -1,6 +1,5 @@
 """Typed plan gateway. ChatGPT plans; POCO executes bounded, verified capabilities."""
-import time,re,os
-from pathlib import Path
+import time,re
 import ui_agent as u,universal_runtime as rt,execution_engine as ex,adaptive_navigation as nav,adaptive_runtime as ad
 BASE=u.BASE
 from autonomous_runtime import owner_count,owner_duration,count_ok
@@ -47,7 +46,7 @@ OUTPUTS={name:spec[2] for name,spec in CAPABILITIES.items()}
 TAB_GOALS={group+"."+state for group,(_,tabs) in nav.TABS.items() for state in tabs}
 NAV=TAB_GOALS|ex.settings_goals()|{"files.downloads"}
 # Named app routes can prepare a search. Explicit package|view_id uses an already focused editor.
-LOCAL_SEARCH_APPS={name:ex.SEARCH[name] for name in ("filemanager_plus","google_files")}
+LOCAL_SEARCH_APPS=ex.SEARCH
 def local_search_identity(app):
     if app in LOCAL_SEARCH_APPS:return LOCAL_SEARCH_APPS[app]
     package,sep,view_id=app.partition("|")
@@ -155,8 +154,6 @@ def literal(v,t):
     if t=="language" and not re.fullmatch(r"[\w-]+(?:\+[\w-]+)*",v):raise ValueError("Invalid OCR language")
     if t=="view_id" and not re.fullmatch(r"[A-Za-z0-9_.]+:id/[A-Za-z0-9_]+",v):raise ValueError("Invalid exact view ID")
     return v
-def owner_time(default=90):
-    return owner_duration("BUDGET_SECONDS",default)
 def validate(plan):
     if not isinstance(plan,list) or not count_ok(len(plan),"MAX_PLAN_STEPS"):raise ValueError("Invalid plan size or owner limit")
     seen={}
@@ -273,7 +270,7 @@ def text_view_verified(f,expected,name):
     return "\n".join(n["text"] for n in editors)==expected
 def search_download_row(c,name):
     """Use the existing local search editor plus Android's authorized Enter key."""
-    import subprocess,input_runtime as ir
+    import input_runtime as ir
     pkg="com.alphainventor.filemanager"
     e,_=ex.search_editor(c,"filemanager_plus")
     ir.focused_edit(c,pkg,pkg+":id/edit","",name,"all")
@@ -281,12 +278,8 @@ def search_download_row(c,name):
     if c("ui-current").get("package")!=pkg or n.get("view_id")!=pkg+":id/edit" or not n.get("focused") or ir.value(n)!=name:
         raise RuntimeError("Search editor changed")
     # This is a local file search only; the command is fixed and no data is interpolated.
-    rish=Path.home()/".local/bin/rish"
-    if rish.is_file() and os.access(rish,os.X_OK):
-        subprocess.run([str(rish),"-c","input keyevent 66"],capture_output=True,text=True,timeout=9,check=True)
-    else:
-        from surface_display import shell
-        shell("input keyevent 66",timeout=9)
+    from surface_display import shell
+    shell("input keyevent 66",timeout=9)
     a=e.a
     deadline=time.monotonic()+7
     while time.monotonic()<deadline:

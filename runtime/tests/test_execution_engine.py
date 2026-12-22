@@ -1,41 +1,45 @@
 """Offline contract checks for execution_engine.py."""
 import sys,unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from execution_engine import SEARCH,dismiss_reviewed_overlay,invoke,selector,settings_goals,xiaomi_ad_overlay
+import execution_engine as ex
+from execution_engine import SEARCH,invoke,selector,settings_goals
 
 class ExecutionEngineTests(unittest.TestCase):
     def test_contract(self):
         assert selector("google_files",{"editable":True,"showing_hint":True,"view_id":SEARCH["google_files"][0]+":id/search_bar"})
-        assert not selector("chrome",{"editable":True,"view_id":SEARCH["chrome"][1]})
+        assert not selector("google_files",{"editable":True,"view_id":SEARCH["google_files"][1]})
         assert not selector("filemanager_plus",{"clickable":True,"view_id":"wrong"})
         assert {"settings.home","settings.wifi","settings.bluetooth"}<=settings_goals()
         try:invoke(None,"settings.missing");assert False
         except ValueError:pass
-        pkg=SEARCH["xiaomi_files"][0]
-        frame={"package":pkg,"geometry":{"window_bounds_verified":True,"display_id":0,"window_bounds":[0,0,100,200],"display_size":[100,200]},"nodes":[{"view_id":pkg+":id/columbus_privacy_ad_os","text":"QC"},{"view_id":"__mimg","class":"android.widget.ImageButton"}]}
-        assert xiaomi_ad_overlay(frame)
-        for bad in ({**frame,"truncated":True},{**frame,"sensitive_fields_omitted":True},{**frame,"package":"other.app"},{**frame,"nodes":frame["nodes"]+[{"editable":True}]},{**frame,"nodes":frame["nodes"][:1]}):assert not xiaomi_ad_overlay(bad)
-        frame["window"]=7
-        dest={**frame,"window":8,"nodes":[{"view_id":"android:id/input","editable":True,"focused":True,"showing_hint":True}]}
-        class FakeOverlay:
-            def __init__(self):self.pkg=pkg;self.actions=[]
-            def act(self,action):self.actions.append(action)
-        def settle(a,include_text,predicate):
-            z=dest if a.actions else frame
-            if not predicate(z):raise RuntimeError("State not verified")
-            return z
-        ready=lambda z:len(z["nodes"])==1 and z["nodes"][0].get("view_id")=="android:id/input"
-        a=FakeOverlay();assert dismiss_reviewed_overlay(a,frame,xiaomi_ad_overlay,ready,settle)==(dest,1) and a.actions==["back"]
-        a=FakeOverlay()
-        try:dismiss_reviewed_overlay(a,{**frame,"truncated":True},xiaomi_ad_overlay,ready,settle);assert False
-        except RuntimeError:assert not a.actions
-        a=FakeOverlay()
-        try:dismiss_reviewed_overlay(a,frame,xiaomi_ad_overlay,lambda z:False,settle);assert False
-        except RuntimeError:assert a.actions==["back"]
-        a=FakeOverlay()
-        def changed(a,include_text,predicate):raise RuntimeError("State changed")
-        try:dismiss_reviewed_overlay(a,frame,xiaomi_ad_overlay,ready,changed);assert False
-        except RuntimeError:assert not a.actions
+
+    def search(self,name,frames):
+        """Open a search editor on scripted frames; return the action count and the controls used."""
+        pkg,resource=SEARCH[name];used=[];frames=iter(frames)
+        def click(a,match):used.append(next(n for n in a.frame["nodes"] if match(n)))
+        def stable(a):a.frame={"package":pkg,"nodes":next(frames)};return a.frame
+        with patch.object(ex.rt,"open_app",lambda p,c:SimpleNamespace(pkg=p)),patch.object(ex.ad,"stable",stable),\
+             patch.object(ex,"navigate_control",click),patch.object(ex.vf,"get_editor",lambda a:SimpleNamespace(view_id=resource)):
+            editor,actions=ex.search_editor(None,name)
+        self.assertEqual(editor.view_id,resource)
+        return actions,[n.get("view_id") for n in used]
+
+    def test_search_routes(self):
+        pkg,resource=SEARCH["filemanager_plus"]
+        home=[{"text":"Downloads","view_id":pkg+":id/name"}]
+        folder=[{"text":"Downloads","view_id":pkg+":id/title"},{"clickable":True,"view_id":pkg+":id/menu_search"}]
+        editor={"editable":True,"focused":True,"showing_hint":True,"view_id":resource}
+        self.assertEqual(self.search("filemanager_plus",[home,folder]),(2,[pkg+":id/name",pkg+":id/menu_search"]))
+        self.assertEqual(self.search("filemanager_plus",[folder]),(1,[pkg+":id/menu_search"]))
+        self.assertEqual(self.search("filemanager_plus",[[editor]]),(0,[]))
+        with self.assertRaisesRegex(RuntimeError,"nonempty editor"):
+            self.search("filemanager_plus",[[dict(editor,text="draft",showing_hint=False)]])
+        pkg,_=SEARCH["google_files"]
+        bar={"editable":True,"showing_hint":True,"view_id":pkg+":id/search_bar"}
+        for landing in (bar,dict(bar,focused=True)):
+            self.assertEqual(self.search("google_files",[[landing]]),(1,[pkg+":id/search_bar"]))
 
 if __name__=="__main__":unittest.main()

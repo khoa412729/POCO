@@ -1,6 +1,6 @@
 """Structural peer navigation; no arbitrary click API or application-specific routes."""
 import re,time
-import ui_agent as u,universal_runtime as rt,realtime_runtime as rr
+import universal_runtime as rt,realtime_runtime as rr
 # Identify tab peers from their current structure and selection, independent of locale.
 LAYOUTS={"android.widget.FrameLayout","android.widget.LinearLayout","android.widget.RelativeLayout"}
 def admitted(label):return isinstance(label,str) and bool(label.strip())
@@ -27,7 +27,7 @@ def groups(f,pkg):
     valid=[]
     for (family,cls,t,b),rows in by.items():
         rows.sort(key=lambda x:x[0]["bounds"][0]);labels=[x[1] for x in rows]
-        from agent_gateway import count_ok
+        from autonomous_runtime import count_ok
         if len(rows)<2 or not count_ok(len(rows),"MAX_PEER_TABS") or len(set(labels))!=len(labels) or sum(x[2] for x in rows)!=1:continue
         if family=="resource_tab" and len({x[0]["view_id"] for x in rows})!=len(rows):continue
         if any(rows[i-1][0]["bounds"][2]>rows[i][0]["bounds"][0] for i in range(1,len(rows))):continue

@@ -1,6 +1,6 @@
 """Bounded semantic viewport exploration, no arbitrary clicks or raw text export."""
 import hashlib,json,time
-import ui_agent as u,universal_runtime as rt,realtime_runtime as rr,adaptive_navigation as nav
+import universal_runtime as rt,realtime_runtime as rr,adaptive_navigation as nav
 CLASSES={"androidx.recyclerview.widget.RecyclerView","android.widget.ListView","android.widget.ScrollView","androidx.core.widget.NestedScrollView"}
 def scope(f,pkg):
     if f.get("package")!=pkg or not rt.geometry_valid(f) or any(n.get("editable") for n in f["nodes"]):
@@ -57,7 +57,7 @@ def explore(c,pkg,label,direction):
         if z["window"]!=f["window"] or z["geometry"]!=f["geometry"] or not match(z,label):raise RuntimeError("Label changed")
         return result(True,0,"ALREADY_VISIBLE")
     n=scope(f,pkg);key=binding(n);window=f["window"];geometry=f["geometry"]
-    from agent_gateway import owner_count,owner_time
+    from autonomous_runtime import owner_count,owner_time
     cap=owner_count("MAX_SCROLLS")
     end=time.monotonic()+owner_time()
     i=0;seen=set()

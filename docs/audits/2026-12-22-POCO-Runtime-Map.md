@@ -91,4 +91,11 @@ Differences from the proposal:
 - `--discover` no longer returns `acc_mobile`, `messenger_self_configured` or `goal_agent`, and `adoption_revision` is 8.
 - Run records already on the phone (`agent-runs`, `task-runs`, `gateway-runs`, `acc-receipts.sqlite3`) are left in place. An unfinished goal task from `agent-runs` can no longer be resumed.
 
-Left for step 3: the import cycle and the separate stable-screen loops; the Xiaomi and Chrome search routes in `execution_engine.py`, which only the removed suites used; and the `rish` branch above.
+### Part of step 3, prepared while the phone was in use
+
+- Owner limits are read from `autonomous_runtime`, where they are defined. The cycle of 23 modules is now three groups of 5, 3 and 2, counting imports inside functions; no cycle remains between top-level imports.
+- The Xiaomi and Chrome search routes and the advertisement overlay code are gone from `execution_engine.py`. No typed operation reached them. The two remaining routes give the same steps as before on scripted screens.
+- The `rish` branch is gone. File search always sends Enter through the shell that Debian already uses.
+- The 34 typed operations and the rest of `--capabilities` are unchanged. The modules now have 4,730 lines and the Python tests number 87.
+
+Left: the separate stable-screen loops. Merging them can change timing on the device, so it needs runs on the phone for each caller.

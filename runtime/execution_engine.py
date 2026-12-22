@@ -7,20 +7,16 @@ import input_runtime as ir,graph_runner as gr
 BASE=u.BASE
 SEARCH={
  "google_files":("com.google.android.apps.nbu.files","com.google.android.apps.nbu.files:id/search_box"),
- "xiaomi_files":("com.mi.android.globalFileexplorer","android:id/input"),
  "filemanager_plus":("com.alphainventor.filemanager","com.alphainventor.filemanager:id/edit"),
- "chrome":("com.android.chrome","com.android.chrome:id/url_bar"),
 }
 def selector(name,n):
     p,_=SEARCH[name]
     if name=="google_files":return n.get("editable") and n.get("showing_hint") and n.get("view_id")==p+":id/search_bar"
-    if name=="xiaomi_files":return n.get("clickable") and n.get("description")=="Tìm kiếm"
     if name=="filemanager_plus":return n.get("clickable") and n.get("view_id")==p+":id/menu_search"
-    if name=="chrome":return n.get("editable") and n.get("showing_hint") and n.get("view_id")==p+":id/search_box_text"
     return False
-def navigate_control(a,match,*,frame=None):
+def navigate_control(a,match):
     """Use a unique semantic control first; vision only for non-clickable labels or rejected actions."""
-    f=ad.stable(a) if frame is None else frame
+    f=ad.stable(a)
     if f.get("sensitive_fields_omitted"):raise RuntimeError("Sensitive window")
     if not rt.geometry_valid(f):raise RuntimeError("Navigation window unverified")
     n=vf.unique(f,match)
@@ -46,71 +42,14 @@ def navigate_control(a,match,*,frame=None):
             if n.get("clickable"):node=n["id"]
             else:node=gr.target_node(f,n["text"])
     raise RuntimeError("Navigation not verified")
-def xiaomi_ad_overlay(f):
-    pkg=SEARCH["xiaomi_files"][0]
-    if f.get("package")!=pkg or not rt.geometry_valid(f):return False
-    nodes=f["nodes"]
-    return (any(n.get("view_id")==pkg+":id/columbus_privacy_ad_os" and n.get("text")=="QC" for n in nodes)
-        and any(n.get("view_id")=="__mimg" and n.get("class")=="android.widget.ImageButton" for n in nodes)
-        and not any(n.get("editable") or selector("xiaomi_files",n) for n in nodes))
-def dismiss_reviewed_overlay(a,f,overlay,destination,settle=rt.settled_window):
-    # Generic bounded recovery for explicitly reviewed, non-editing overlays.
-    # No click on advertisement, privacy control or guessed coordinates.
-    if (BASE/"visual-focus-pending.json").exists():raise RuntimeError("Pending input recovery")
-    def valid(z):
-        return z.get("package")==a.pkg and rt.geometry_valid(z) and not any(n.get("editable") for n in z["nodes"]) and overlay(z)
-    if not valid(f):raise RuntimeError("Overlay not verified; no action")
-    old=(f["window"],f["geometry"])
-    fresh=settle(a,True,lambda z:valid(z) and (z["window"],z["geometry"])==old)
-    if not valid(fresh) or (fresh["window"],fresh["geometry"])!=old:raise RuntimeError("Overlay changed; no action")
-    a.act("back")
-    # No second Back or automatic relaunch if outcome is not verified.
-    result=settle(a,True,lambda z:z.get("package")==a.pkg and rt.geometry_valid(z) and not overlay(z) and destination(z))
-    if result.get("package")!=a.pkg or not rt.geometry_valid(result) or overlay(result) or not destination(result):raise RuntimeError("Overlay destination not verified")
-    return result,1
-def search_page_kind(f,name):
-    pkg,resource=SEARCH[name]
-    if f.get("package")!=pkg or not rt.geometry_valid(f):return None
-    if name=="xiaomi_files" and xiaomi_ad_overlay(f):return "overlay"
-    editors=[n for n in f["nodes"] if n.get("editable")]
-    focused=[n for n in editors if n.get("focused")]
-    if len(focused)==1 and focused[0].get("view_id")==resource:
-        n=focused[0]
-        if len(editors)!=1 or not n.get("enabled",True) or ir.value(n)!="":raise RuntimeError("Unexpected or nonempty editor")
-        return "editor"
-    if name=="xiaomi_files" and editors:
-        # A previously focused search page may be restored without input focus.
-        # Wait for it; never overwrite a draft or guess another control.
-        if len(editors)!=1 or editors[0].get("view_id")!=resource or ir.value(editors[0])!="":raise RuntimeError("Unexpected or nonempty editor")
-        return None
-    if sum(bool(n.get("enabled",True) and selector(name,n)) for n in f["nodes"])==1:return "entry"
-    return None
-def settled_search_page(a,name):
-    # A stable window is not necessarily a ready search page.
-    # Require the same reviewed semantic state over successive observations.
-    previous=None
-    def ready(f):
-        nonlocal previous
-        kind=search_page_kind(f,name)
-        if kind is None:
-            previous=None
-            return False
-        key=(f["window"],kind,tuple((n.get("view_id"),n.get("class"),n.get("bounds")) for n in f["nodes"] if n.get("editable") or selector(name,n)))
-        same=key==previous;previous=key
-        return same
-    return rt.settled_window(a,True,ready,timeout=8)
-def await_search_page(a,f,name):
-    if name!="xiaomi_files" or not xiaomi_ad_overlay(f):return f,0
-    return dismiss_reviewed_overlay(a,f,xiaomi_ad_overlay,lambda z:search_page_kind(z,name) in {"editor","entry"})
 def search_editor(c,name):
     pkg,resource=SEARCH[name]
     a=rt.open_app(pkg,c)
-    f=settled_search_page(a,name) if name=="xiaomi_files" else ad.stable(a)
-    f,overlay_actions=await_search_page(a,f,name)
+    f=ad.stable(a)
     hits=[n for n in f["nodes"] if n.get("editable") and n.get("focused")]
     if hits:
         if len(hits)!=1 or ir.value(hits[0])!="":raise RuntimeError("Unexpected or nonempty editor")
-        if hits[0].get("view_id")==resource:return vf.get_editor(a),overlay_actions
+        if hits[0].get("view_id")==resource:return vf.get_editor(a),0
         # Google Files exposes the focused landing search bar before opening its actual search editor.
         if name!="google_files" or not selector(name,hits[0]):raise RuntimeError("Unexpected editor resource")
 
@@ -120,12 +59,10 @@ def search_editor(c,name):
         if not any(n.get("view_id","").endswith(":id/title") and n.get("text")=="Downloads" for n in f["nodes"]):raise RuntimeError("Downloads not verified")
         actions=1
     else:actions=0
-    # For Xiaomi use the already verified frame, not a second independent
-    # stability probe that might observe a different overlay/transition.
-    navigate_control(a,lambda n:selector(name,n),frame=f if name=="xiaomi_files" else None)
+    navigate_control(a,lambda n:selector(name,n))
     e=vf.get_editor(a)
     if e.view_id!=resource:raise RuntimeError("Unexpected editor resource")
-    return e,actions+1+overlay_actions
+    return e,actions+1
 def reconcile_inventory(expected,actual):
     """Exact filename/byte-length multiset comparison; report missing and extra entries."""
     from collections import Counter

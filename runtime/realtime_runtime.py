@@ -98,7 +98,7 @@ def select_observation(f):
 def phrase_matches(words,label_text,width,height):
     """Exact contiguous same-line OCR words; no fuzzy or cross-row matches."""
     tokens=normalize_label(label_text).split()
-    from agent_gateway import count_ok
+    from autonomous_runtime import count_ok
     if not count_ok(len(tokens),"MAX_OCR_PHRASE_WORDS"):raise ValueError("OCR phrase budget")
     lines={}
     for w in words:
@@ -141,7 +141,7 @@ def locate_label(c,pkg,label_text,mode="auto",language="eng+vie",*,anchor_view_i
         if not contains(g["window_bounds"],n.get("bounds",[])):raise RuntimeError("Semantic label outside window")
         return {"package":pkg,"backend":"accessibility","verified":True,"matches":1,"bounds":n.get("bounds"),"elapsed_ms":ms(now()-start),"read_only":True}
     if mode=="semantic":raise RuntimeError("Semantic label absent")
-    from agent_gateway import count_ok
+    from autonomous_runtime import count_ok
     if not count_ok(len(normalize_label(label_text).split()),"MAX_OCR_PHRASE_WORDS"):raise RuntimeError("Visual phrase budget")
     def capture_checked():
         f,d,raw=v.capture(pkg,c);valid(f,pkg,window);screen=vf.mapping(f,d)
