@@ -335,6 +335,25 @@ The calculator failures in §8 look alike: the model asks for `+`, and the key i
 - **Next measurement:** `next_step_probe.cjs` shows Nano recorded screens and asks for one step. It opens and touches no app. Variants: the t4 goal by line number (A), the same goal by visible text (B), only step 1 of the goal (C), and one short question per target, such as "Which line is: + ?" (choose).
 - **Rule fixed before the run:** a variant is worth building into the agent if it is right in at least 7 of 8 rounds while A is right in at most 4 of 8. For the short question, at least 90 % of the targets.
 
+### Result of the one-step probe (18:01–18:13 ICT, on battery)
+
+`steps.json`: 54 short runs, no app opened or touched, no wake lock left behind.
+
+| Variant | Right line | Median inference for the whole run |
+|---|---|---|
+| A: t4 goal, tap by line number | 0 of 8, always line 3 | 6.4 s |
+| B: t4 goal, tap by visible text | 8 of 8 | 6.6 s |
+| C: only step 1 of the goal, tap by line number | 8 of 8 | 6.3 s |
+| choose: one short question, 15 targets asked twice | 26 of 30 (13 of 15 targets) | 2.1 s |
+
+- **The wrong tap comes from the line number, not from the language.** With the same goal and screen, Nano copies "Giới thiệu điện thoại" correctly when it has to give the text, and gives the neighbouring number when it has to give a number. With a short goal the number is right too.
+- **Names are mostly understood.** The short question got `+`, `×`, `÷`, `=`, `%` and seven others right. It answered "bằng" for `-`. For "About phone" it named the right line in prose but did not call the tool, which counts as a miss.
+- **Against the rule fixed before the run:** B and C pass (8 of 8 against 0 of 8). The short question does not (87 %, needs 90 %).
+- **The rounds are not independent.** Every variant gave the same answer in every round, so 8 of 8 is one observation on one screen, repeated. It does not give a success rate for other screens.
+- **Scoring error, corrected.** The first scoring gave the short question 0 of 30, because it accepted only a bare number and Nano answers "#33 cộng". The raw answers are unchanged; `lineNo` in `grounding_lib.cjs` now reads both forms.
+
+**Change to the research tools** (`tools_lib_d.cjs`): `tap` takes only the visible text. If no element has that name, the answer lists the names on the screen and asks which one is meant. Tests without a phone: `test_tap.cjs` 5/5, `test_specs.cjs` 7/7, `test_grounding.cjs` 12/12. Not yet run as a whole task. An earlier tap that accepted text or a number did not help the calculator task (§8), so t0 has to be run again as well.
+
 ## Evidence classification
 
 | Claim | Class |
@@ -357,6 +376,7 @@ The calculator failures in §8 look alike: the model asks for `+`, and the key i
 | Tap by visible text (v20b) | Executed, 1/3 oracle pass, 0/3 grounded (baseline 3/3 and 0/3) |
 | t3 and t4 again, one round | Executed: t4 fail, t3 stopped by the researcher (§10) |
 | t3 in the signed-in Chrome, round 2 | Executed, fail (§11); task invalid, the page has no heading (§12) |
+| Wrong first tap in t4 comes from giving a line number | Executed on one recorded screen, 0/8 by number against 8/8 by text (§12) |
 | Reporting repeated identical calls to the model | Executed, t0 3/3 PASS against 1/3 without (n=3 each, 0/3 grounded); t4 stopped by the researcher (§11) |
 
 ## Next
@@ -367,4 +387,4 @@ The calculator failures in §8 look alike: the model asks for `+`, and the key i
    - The three runs with screen-off time were repeated by 08:38 ICT (§8, §9). The queue is finished.
 2. Done: E1 offline after PR #23 (§11).
 3. Reporting repeated calls ended the loops in the research runner (§11). Whether the product's loop should do it is the owner's decision.
-4. Run the one-step probe and the corrected browser task (§12).
+4. Done: one-step probe (§12). Next: t4, the corrected browser task and t0 with the text-only tap, three runs each.
