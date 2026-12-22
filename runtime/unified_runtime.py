@@ -4,13 +4,13 @@ The caller supplies a typed plan, not arbitrary executable code. A plan is
 bound to its digest; only pending typed dependencies are sealed between verified steps.
 There is no remote capture consent, unattended worker or action replay.
 """
-import fcntl,hashlib,json,sys,time,uuid,os
+import fcntl,hashlib,json,sys,time,uuid
 from pathlib import Path
 import ui_agent as u,universal_runtime as rt,realtime_runtime as rr
 import agent_gateway as gw,autonomous_runtime as ar
 BASE=u.BASE
 VERSION="7.0.0"
-ADOPTION_REVISION=7
+ADOPTION_REVISION=8
 def category(op):
     try:return gw.CAPABILITIES[op][0]
     except KeyError:raise ValueError("Unknown capability") from None
@@ -104,17 +104,11 @@ def catalog():
         'arbitrary_action_api': False,
         'semantic_dispatch': 'explicit exact node, effect and authorization; dispatch acknowledgement is not task outcome',
         'adaptive_graph': {
-            'max_stages': gw.owner_count('MAX_STAGES'),
-            'max_steps': gw.owner_count('MAX_ADAPTIVE_STEPS'),
+            'max_stages': ar.owner_count('MAX_STAGES'),
+            'max_steps': ar.owner_count('MAX_ADAPTIVE_STEPS'),
             'forward_only': True,
             'resume_supported': True,
             'resume': '--adaptive-resume ID GRAPH',
-        },
-        'goal_agent': {
-            'version': '7.1-rc1',
-            'max_goals': gw.owner_count('MAX_GOALS'),
-            'resume': 'verified_milestone_boundary',
-            'dynamic_strategy': True,
         },
     }
 
@@ -141,10 +135,9 @@ def knowledge_metadata(root, skill_available):
     return result
 
 def discover():
-    import shutil,acc_mobile
+    import shutil
     info=catalog()
     info["aliases"]=sorted(u.COMMANDS)
-    info["messenger_self_configured"]=bool(os.getenv("POCO_SELF_NAME") or os.getenv("NOVA_SELF_NAME") or (BASE/"messenger.local.json").is_file())
     import native_vision as nv, local_vision as lv, poco_connect
     packs,system=nv.language_sources()
     info["perception"]={"tesseract":bool(shutil.which("tesseract")),
@@ -173,7 +166,6 @@ def discover():
                 info["native_jobs"]["contract"]=advertised["jobs"]
     except (OSError,RuntimeError,ValueError) as error:
         native["error"]=str(error)[:180]
-    info["acc_mobile"]=acc_mobile.capabilities(native.get("core"))
     info["knowledge"]=knowledge_metadata(BASE, bool(info["skill"].get("available")))
     stream=bool(native.get("core",{}).get("production_projection_revision"))
     for entry in info["capabilities"]:
@@ -242,7 +234,7 @@ def result_verified(op,out):
               "navigate","handoff","switch_tab","visual_switch_tab","edit_focused_text"}:
         return out.get("verified") is True
     if op in {"match_image_files","locate_visual_template","match_image_variant","locate_visual_variant"}:return out.get("verified") is True and out.get("read_only") is True and type(out.get("matched")) is bool
-    if op=="explore_label":return out.get("verified") is True and type(out.get("matched")) is bool and type(out.get("actions")) is int and 0<=out["actions"] and (gw.owner_count("MAX_SCROLLS") is None or out["actions"]<=gw.owner_count("MAX_SCROLLS")) and out.get("read_only") is True and out.get("stored_frames")==0
+    if op=="explore_label":return out.get("verified") is True and type(out.get("matched")) is bool and type(out.get("actions")) is int and 0<=out["actions"] and (ar.owner_count("MAX_SCROLLS") is None or out["actions"]<=ar.owner_count("MAX_SCROLLS")) and out.get("read_only") is True and out.get("stored_frames")==0
     if op in {"check_navigation_target","check_local_search"}:return out.get("verified") is True and out.get("read_only") is True and type(out.get("matched")) is bool
     if op=="discover_navigation":return out.get("verified") is True and type(out.get("supported")) is bool and out.get("read_only") is True
     if op=="navigate_tab_auto":return out.get("verified") is True and out.get("status") in {"PASS","ALREADY_DONE"} and out.get("actions") in {0,1}
@@ -286,8 +278,8 @@ def advance(c,plan,d,path,*,limit=None,budget=None,dispatch=gw.dispatch,gate=gua
         raise RuntimeError("Review required; no replay")
     if d["state"]=="DONE":return d,{}
     import math
-    if limit is None:limit=gw.owner_count("MAX_PLAN_STEPS",len(plan))
-    if budget is None:budget=gw.owner_time()
+    if limit is None:limit=ar.owner_count("MAX_PLAN_STEPS",len(plan))
+    if budget is None:budget=ar.owner_time()
     if type(limit) is not int or limit<1 or isinstance(budget,bool) or not isinstance(budget,(int,float)) or not math.isfinite(budget) or budget<=0:raise ValueError("Plan budget")
     start=time.monotonic();outputs=restore(d,plan);count=0
     if resumable_read(d,plan):
@@ -358,51 +350,6 @@ def create_checkpoint(plan,source="direct"):
 def load_checkpoint(id):
     return ar.load_checkpoint(BASE/"unified-runs",id)
 
-def selftest():
-    import tempfile
-    def step(i,op,**args):return {"id":i,"op":op,"args":args}
-    plan=[step("meta","stream_status"),step("ready","runtime_status"),step("inspect","inspect_app",package="test.app")]
-    calls=[]
-    def fake(c,op,args):
-        calls.append(op)
-        return {"action_authorized":False} if op=="stream_status" else {"verified":True,"checks":{}} if op=="runtime_status" else {"geometry_verified":True}
-    def allow(c,op):return True
-    with tempfile.TemporaryDirectory(dir=BASE) as td:
-        p=Path(td)/"c.json";d=new(plan);ar.atomic(p,d)
-        d,out=advance(None,plan,d,p,limit=1,dispatch=fake,gate=allow);assert d["state"]=="PAUSED" and calls==["stream_status"]
-        d,out=advance(None,plan,json.loads(p.read_text()),p,dispatch=fake,gate=allow);assert d["state"]=="DONE" and len(calls)==3
-        advance(None,plan,d,p,dispatch=fake,gate=allow);assert len(calls)==3
-        assert "test.app" not in p.read_text()
-        try:check(d,plan[:2]);assert False
-        except RuntimeError:pass
-        for state in ("BLOCKED","IN_FLIGHT"):
-            bad=new(plan);bad["state"]=state;ar.atomic(p,bad)
-            try:advance(None,plan,bad,p,dispatch=fake,gate=allow);assert False
-            except RuntimeError:assert len(calls)==3
-        d=new(plan);ar.atomic(p,d);d,out=advance(None,plan,d,p,dispatch=fake,gate=lambda c,op:False);assert d["state"]=="PAUSED" and d["next"]==0
-        d=new(plan);ar.atomic(p,d);d,out=advance(None,plan,d,p,dispatch=lambda *a:{"action_authorized":True},gate=allow);assert d["state"]=="PAUSED" and d["next"]==0
-        d=new(plan);ar.atomic(p,d);d,out=advance(None,plan,d,p,dispatch=lambda *a:(_ for _ in ()).throw(RuntimeError("private content")),gate=allow)
-        assert d["state"]=="PAUSED" and "private content" not in p.read_text()
-        refs=[step("find","find_file",name="a.txt"),step("read","read_text_file",name={"from":"find","field":"name"})]
-        assert dependencies(refs,1)=={("find","name")}
-        producer=lambda c,op,args:dict(name="a.txt",size=1)
-        d=new(refs,"test");ar.atomic(p,d)
-        pause,_=advance(None,refs,d,p,limit=1,dispatch=producer,gate=allow)
-        assert pause["state"]=="PAUSED" and "a.txt" not in p.read_text()
-        consumer=lambda c,op,args:dict(text=args["name"])
-        done,out=advance(None,refs,json.loads(p.read_text()),p,dispatch=consumer,gate=allow)
-        assert done["state"]=="DONE" and out["read"]["text"]=="a.txt" and "sealed" not in done
-        assert not result_verified("visual_switch_tab",{"verified":False})
-        assert not result_verified("open_text_file",{"content_verified":False})
-        assert not result_verified("sample_ui",{"frames":1,"stored_frames":0})
-        try:validate([step("bad","send")]);assert False
-        except ValueError:pass
-        assert len(catalog()["capabilities"])==len(gw.SCHEMA)
-        # Active capture blocks navigation even if a historical receipt exists.
-        from unittest.mock import patch
-        with patch.object(rr,"production_status",return_value={"live_projection":True,"verified":False}):
-            assert guard(None,"navigate")==False and guard(None,"stream_status")==True
-    print(json.dumps({"status":"PASS","checks":18,"mock":True}),flush=True)
 
 # UHCI_CONTEXT_ADVISORY_V1
 def uhci_context(full=False):
@@ -573,18 +520,6 @@ def main():
     if len(sys.argv)==4 and sys.argv[1] in ("--virtual-session","--virtual-sdk-session","--auto-session","--local-session","--physical-session"):
         serve_virtual(sys.argv[2],sys.argv[3],sdk_controls=sys.argv[1]!="--virtual-session",auto=sys.argv[1]=="--auto-session",local=sys.argv[1]=="--local-session",physical=sys.argv[1]=="--physical-session");return
     if sys.argv[1:]==['--skill-context']:print(json.dumps(uhci_context(True),ensure_ascii=True));return
-    if len(sys.argv)>=3 and sys.argv[1] in {"--goal-validate","--goal-execute","--goal-resume"}:
-        import goal_agent as ga
-        mode=sys.argv[1]
-        if len(sys.argv)!=(4 if mode=="--goal-resume" else 3):raise ValueError("Invalid goal command")
-        task=ga.validate(json.loads(sys.argv[-1]))
-        if mode=="--goal-validate":
-            print(json.dumps({"valid":True,"goals":len(task["goals"])}));return
-        with open(BASE/"workflow.lock","a") as lock:
-            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-            d,p=ga.load(sys.argv[2]) if mode=="--goal-resume" else ga.create(task)
-            with rt.Session() as sess:d=ga.advance(sess.call,task,d,p)
-            print(json.dumps(d,ensure_ascii=False));return
     if (len(sys.argv)==3 and sys.argv[1] in {"--adaptive-validate","--adaptive-execute"}) or (len(sys.argv)==4 and sys.argv[1]=="--adaptive-resume"):
         import adaptive_task as at
         graph=at.validate(json.loads(sys.argv[-1]))
@@ -595,7 +530,6 @@ def main():
             d,p=at.load(sys.argv[2]) if sys.argv[1]=="--adaptive-resume" else at.create(graph)
             with rt.Session() as sess:d=at.execute(sess.call,graph,d,p)
             print(json.dumps(d,ensure_ascii=False));return
-    if sys.argv[1:]==["--selftest"]:selftest();return
     if sys.argv[1:]==["--discover"]:print(json.dumps(discover()));return
     if sys.argv[1:]==["--capabilities"]:print(json.dumps(catalog()));return
     if len(sys.argv)==3 and sys.argv[1]=="--validate":

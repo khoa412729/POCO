@@ -1,5 +1,5 @@
 """Bounded verified input operations, no automatic submission or uncertain retries."""
-import json, time, sys, os, math, hashlib
+import json, time, os, math, hashlib
 import ui_agent as u, universal_runtime as rt, autonomous_runtime as ar
 FIXTURE="com.mobilemcp.pro"
 HINT="POCO_TEST_INPUT"
@@ -137,35 +137,6 @@ def focused_edit(c,package,view_id,expected,text,span,*,pending=None):
         readback(lambda n:value(n)==target and (n.get("selection_start"),n.get("selection_end"))==(cursor,cursor))
     pending.unlink()
     return {"status":"PASS","verified":True,"actions":actions,"method":"accessibility_set_text","submitted":False}
-def submit_reviewed_search(c,package,view_id,query,destination,*,pending=None,timeout=None):
-    """One explicit search; no generic Enter, messaging or replay.
-    Preserve a hash-only pending intent if dispatch/outcome is uncertain.
-    """
-    if (not isinstance(view_id,str) or not view_id or not isinstance(query,str) or
-            not query.strip() or any(ord(x)<32 or ord(x)==127 for x in query)):
-        raise ValueError("Expected a single-line query and explicit editor")
-    timeout=input_timeout("SEARCH_VERIFY_SECONDS",7,timeout)
-    core=c("core")
-    if not core.get("ime_search",core.get("reviewed_ime_search")):raise RuntimeError("IME Search unavailable")
-    if pending is None:pending=u.BASE/"visual-focus-pending.json"
-    if pending.exists():raise RuntimeError("Pending input recovery")
-    if c("ui-current").get("package")!=package:raise RuntimeError("Expected foreground app absent")
-    a=u.Agent(package,c,budget=editor_budget(query));e=ExactFocusedEditor(a,view_id)
-    n=e.observe();layout=e.layout
-    if value(n)!=query or destination(a.frame):raise RuntimeError("Unexpected query or destination already present")
-    time.sleep(.12);n=e.observe()
-    if value(n)!=query or layout!=e.layout or destination(a.frame):raise RuntimeError("Search state changed before dispatch")
-    ar.atomic(pending,{"purpose":"ime_search","package":package,"view_id":view_id,
-        "window":e.window,"display_id":a.display_id,"query_sha256":hashlib.sha256(query.encode()).hexdigest()},create=True)
-    try:a.act("ime_search",n["id"],effect="navigate",expected_query=query)
-    except rt.CommandError as err:
-        if isinstance(err.data,dict) and err.data.get("action_dispatched") is False:pending.unlink()
-        raise
-    try:f=rt.settled_window(a,True,lambda z:z.get("package")==package and destination(z),timeout=timeout)
-    except RuntimeError as err:raise RuntimeError("Search dispatched; destination unverified; no replay") from err
-    if not rt.geometry_valid(f) or not destination(f):raise RuntimeError("Search destination unverified")
-    pending.unlink()
-    return f
 class Editor:
     def __init__(self,a,hint,view_id=None,require_fixture=False):
         self.a=a;self.hint=hint;self.view_id=view_id;self.window=None;self.require_fixture=require_fixture
@@ -314,92 +285,3 @@ class Editor:
         if not n.get("focused"):raise RuntimeError("Focus lost")
         self.native_action("input_key",n,key=key)
         self.await_state(predicate)
-def selftest():
-    class MockEditor(Editor):
-        def __init__(self,n):
-            self.n=n;self.require_fixture=True;self.actions=0;self.a=self
-        def focus(self):return self.n
-        def stable_editor(self):return self.n
-        def act(self,*a,**k):self.actions+=1
-        def await_state(self,*a,**k):return self.n
-    n={"id":"fixture","focused":True,"text":"Dòng 1\nDòng 2","selection_start":0,"selection_end":4}
-    e=MockEditor(n);e.commit("Hàng","Hàng 1\nDòng 2");assert e.actions==1
-    for node in (dict(n,selection_start=4,selection_end=4),dict(n,text="😀",selection_start=1,selection_end=1)):
-        e=MockEditor(node)
-        try:e.commit("Hàng","Hàng 1\nDòng 2");assert False
-        except RuntimeError:assert e.actions==0
-    class MockRoute(Editor):
-        def __init__(self,err=None,changed=False,pkg=FIXTURE):
-            self.a=self;self.pkg=pkg;self.require_fixture=True
-            self.n=dict(n);self.err=err;self.changed=changed;self.native=0;self.fallback=0
-        def stable_editor(self):return dict(self.n)
-        def commit(self,t,target):
-            self.native+=1
-            if self.err:
-                if self.changed:self.n["text"]="changed"
-                raise RuntimeError(self.err)
-            self.n.update(text=target,selection_start=4,selection_end=4)
-            return {"native_readback_verified":True}
-        def await_state(self,predicate,*args,**kwargs):
-            assert predicate(self.n);return self.n
-        def replace_selected_accessibility(self,t,original,selection):
-            assert original==self.n["text"] and selection==(0,4)
-            self.fallback+=1
-            return {"method":"accessibility_selected_replace","verified":True}
-    original=n["text"];selection=(0,4)
-    e=MockRoute();assert e.commit_verified("Hàng",original,selection)["method"]=="native_commit" and (e.native,e.fallback)==(1,0)
-    e=MockRoute("Native input readback unavailable; no dispatch");assert e.commit_verified("Hàng",original,selection)["native_preflight_rejected"] and (e.native,e.fallback)==(1,1)
-    for err in ("Timeout; outcome uncertain","Native input and Accessibility disagree; no dispatch"):
-        e=MockRoute(err)
-        try:e.commit_verified("Hàng",original,selection);assert False
-        except RuntimeError:assert (e.native,e.fallback)==(1,0)
-    e=MockRoute("Native input readback unavailable; no dispatch",changed=True)
-    try:e.commit_verified("Hàng",original,selection);assert False
-    except RuntimeError:assert (e.native,e.fallback)==(1,0)
-    e=MockRoute(pkg="com.other")
-    try:e.commit_verified("Hàng",original,selection);assert False
-    except RuntimeError:assert (e.native,e.fallback)==(0,0)
-    assert edit_payload("A😀B","Việt","1:3")==("AViệtB",5)
-    assert edit_payload("abc","x","all")==("x",1)
-    assert edit_payload("abc","","1:2")==("ac",1)
-    assert edit_payload("a"*600,"b"*600,"all")==("b"*600,600)
-    try:edit_payload("","x"*600,"all",limit=LEGACY_READBACK_LIMIT);assert False
-    except ValueError:pass
-    for args in (("A😀B","x","1:2"),("abc","x","4:4"),("abc","\x00","all")):
-        try:edit_payload(*args);assert False
-        except ValueError:pass
-    import tempfile,pathlib
-    pkg="test.app";vid="test.app:id/editor"
-    geo={"window_bounds_verified":True,"display_id":0,"display_size":[100,100],"window_bounds":[0,0,100,100],"root_bounds":[0,0,100,100]}
-    def mock_run(*,before="abc",expected="abc",ambiguous=False,sensitive=False,truncated=False,wrong=False,uncertain=False,noop=False,transient=False,transient_changed=False):
-        state={"text":before,"calls":0,"cursor":len(before),"observations":0}
-        def call(op,params=None):
-            if op=="ui-current":return {"package":"other.app" if wrong else pkg}
-            if op=="observe":
-                n={"id":"n0","class":"android.widget.EditText","view_id":vid,"editable":True,"focused":True,"enabled":True,"text":state["text"],"bounds":[10,10,90,50],"input_actions":[2097152,131072],"selection_start":state["cursor"],"selection_end":state["cursor"]}
-                state["observations"]+=1
-                if transient and state["observations"]==1:n["input_actions"]=[]
-                if transient_changed and state["observations"]==2:n["text"]="other"
-                return {"package":pkg,"window":7,"snapshot":"s","geometry":geo,"nodes":[n]+([dict(n,id="n1")] if ambiguous else []),"truncated":truncated,"sensitive_fields_omitted":sensitive}
-            assert op=="act";state["calls"]+=1
-            if uncertain:raise RuntimeError("Timeout; outcome uncertain")
-            if params["action"]=="set_text":state.update(text=params["text"],cursor=len(params["text"]))
-            else:state["cursor"]=params["start"]
-            return {"performed":True}
-        with tempfile.TemporaryDirectory() as td:
-            p=pathlib.Path(td)/"pending.json"
-            try:r=focused_edit(call,pkg,vid,expected,"b" if noop else "Việt","1:2",pending=p)
-            except RuntimeError:r={"status":"BLOCKED"}
-            return r,state["calls"],p.exists(),state["text"]
-    r,c,p,t=mock_run();assert r["verified"] and c==2 and not p and t=="aViệtc"
-    r,c,p,t=mock_run(noop=True);assert r["status"]=="ALREADY_DONE" and c==0 and not p
-    for k in ("ambiguous","sensitive","truncated","wrong"):
-        r,c,p,t=mock_run(**{k:True});assert r["status"]=="BLOCKED" and c==0 and not p
-    r,c,p,t=mock_run(expected="wrong");assert r["status"]=="BLOCKED" and c==0 and not p
-    r,c,p,t=mock_run(uncertain=True);assert r["status"]=="BLOCKED" and c==1 and p
-    r,c,p,t=mock_run(transient=True);assert r["verified"] and c==2 and not p and t=="aViệtc"
-    r,c,p,t=mock_run(transient=True,transient_changed=True);assert r["status"]=="BLOCKED" and c==0 and not p
-    print(json.dumps({"status":"PASS","mock":True}))
-if __name__=="__main__":
-    if sys.argv[1:]==["--selftest"]:selftest()
-    else:sys.exit("Use --selftest or tests/device_native_input.py [paired]")

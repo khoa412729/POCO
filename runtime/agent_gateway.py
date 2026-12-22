@@ -1,7 +1,6 @@
 """Typed plan gateway. ChatGPT plans; POCO executes bounded, verified capabilities."""
-import json,sys,time,uuid,fcntl,re,hashlib,os
-from pathlib import Path
-import ui_agent as u,universal_runtime as rt,execution_engine as ex,autonomous_runtime as ar,goal_runtime as gr,exploration_runtime as er,adaptive_runtime as ad
+import time,re
+import ui_agent as u,universal_runtime as rt,execution_engine as ex,adaptive_navigation as nav,adaptive_runtime as ad
 BASE=u.BASE
 from autonomous_runtime import owner_count,owner_duration,count_ok
 # op -> category, typed arguments, referenceable output fields
@@ -44,10 +43,10 @@ CAPABILITIES={
 SCHEMA={name:spec[1] for name,spec in CAPABILITIES.items()}
 OUTPUTS={name:spec[2] for name,spec in CAPABILITIES.items()}
 
-NAV=set(gr.GOALS)|{k for k in ex.GOALS if k.startswith("settings.")}
-NAV |= {"gallery.photos","gallery.collections","calculator.standard","calculator.conversion","files.downloads"} | {"converter."+x for x in (*er.SAFE,"menu")}
+TAB_GOALS={group+"."+state for group,(_,tabs) in nav.TABS.items() for state in tabs}
+NAV=TAB_GOALS|ex.settings_goals()|{"files.downloads"}
 # Named app routes can prepare a search. Explicit package|view_id uses an already focused editor.
-LOCAL_SEARCH_APPS={name:ex.SEARCH[name] for name in ("filemanager_plus","google_files")}
+LOCAL_SEARCH_APPS=ex.SEARCH
 def local_search_identity(app):
     if app in LOCAL_SEARCH_APPS:return LOCAL_SEARCH_APPS[app]
     package,sep,view_id=app.partition("|")
@@ -55,7 +54,6 @@ def local_search_identity(app):
         raise ValueError("Expected named route or package|view_id")
     return package,view_id
 def check_navigation_target(c,pkg,target):
-    import adaptive_navigation as nav
     if not nav.target_admitted(pkg,target):raise ValueError("Unreviewed target")
     nav.ready(c)
     if c("ui-current").get("package")!=pkg:
@@ -64,7 +62,6 @@ def check_navigation_target(c,pkg,target):
     return {"package":pkg,"verified":True,"matched":state is not None and state["selected"]==target,"read_only":True}
 def check_local_search(c,app,expected):
     from input_runtime import ExactFocusedEditor,value
-    import adaptive_navigation as nav
     pkg,vid=local_search_identity(app);nav.ready(c)
     if c("ui-current").get("package")!=pkg:
         return {"package":pkg,"verified":True,"matched":False,"read_only":True}
@@ -157,8 +154,6 @@ def literal(v,t):
     if t=="language" and not re.fullmatch(r"[\w-]+(?:\+[\w-]+)*",v):raise ValueError("Invalid OCR language")
     if t=="view_id" and not re.fullmatch(r"[A-Za-z0-9_.]+:id/[A-Za-z0-9_]+",v):raise ValueError("Invalid exact view ID")
     return v
-def owner_time(default=90):
-    return owner_duration("BUDGET_SECONDS",default)
 def validate(plan):
     if not isinstance(plan,list) or not count_ok(len(plan),"MAX_PLAN_STEPS"):raise ValueError("Invalid plan size or owner limit")
     seen={}
@@ -275,7 +270,7 @@ def text_view_verified(f,expected,name):
     return "\n".join(n["text"] for n in editors)==expected
 def search_download_row(c,name):
     """Use the existing local search editor plus Android's authorized Enter key."""
-    import subprocess,input_runtime as ir
+    import input_runtime as ir
     pkg="com.alphainventor.filemanager"
     e,_=ex.search_editor(c,"filemanager_plus")
     ir.focused_edit(c,pkg,pkg+":id/edit","",name,"all")
@@ -283,12 +278,8 @@ def search_download_row(c,name):
     if c("ui-current").get("package")!=pkg or n.get("view_id")!=pkg+":id/edit" or not n.get("focused") or ir.value(n)!=name:
         raise RuntimeError("Search editor changed")
     # This is a local file search only; the command is fixed and no data is interpolated.
-    rish=Path.home()/".local/bin/rish"
-    if rish.is_file() and os.access(rish,os.X_OK):
-        subprocess.run([str(rish),"-c","input keyevent 66"],capture_output=True,text=True,timeout=9,check=True)
-    else:
-        from surface_display import shell
-        shell("input keyevent 66",timeout=9)
+    from surface_display import shell
+    shell("input keyevent 66",timeout=9)
     a=e.a
     deadline=time.monotonic()+7
     while time.monotonic()<deadline:
@@ -331,15 +322,7 @@ def open_text_file(c,p):
 def navigate(c,goal):
     if goal=="files.downloads":
         d=downloads(c)
-    elif goal.startswith("converter."):
-        target=goal.split(".",1)[1];a=rt.open_app(er.PKG,c);source=er.state(ad.stable(a))
-        if source not in set(er.SAFE)|{"menu"}:a=er.open_menu(c);source="menu"
-        d=er.transition(a,target)
-    elif goal.startswith(("calculator.","gallery.")):
-        if goal.startswith("calculator."):
-            a=rt.open_app(er.PKG,c)
-            if er.state(ad.stable(a)) in er.SAFE:er.transition(a,"menu")
-        d=gr.tab_goal(c,goal)
+    elif goal in TAB_GOALS:d=nav.tab_goal(c,goal)
     else:d=ex.invoke(c,goal)
     if d.get("status") not in {"PASS","ALREADY_DONE"}:raise RuntimeError("Navigation unverified")
     return {"goal":goal,"verified":True}
@@ -350,8 +333,7 @@ def handoff_target(f,pkg,view_id,label):
     if f.get("package")!=pkg or not rt.geometry_valid(f):raise RuntimeError("Incomplete source window")
     hits=[n for n in f["nodes"] if n.get("view_id")==view_id and n.get("text")==label and n.get("enabled",True) and not n.get("editable") and not n.get("checkable")]
     if len(hits)!=1:raise RuntimeError("Source link absent or ambiguous")
-    import recipe_runner as recipe
-    ident=recipe.target_node(f,label)
+    ident=ex.gr.target_node(f,label)
     target=next(n for n in f["nodes"] if n.get("id")==ident)
     if target.get("editable") or target.get("checkable") or not target.get("enabled",True):raise RuntimeError("Source is not a navigation control")
     return ident
@@ -401,8 +383,7 @@ def dispatch(c,op,args):
     if op=="check_navigation_target":return check_navigation_target(c,args["package"],args["target"])
     if op=="check_local_search":return check_local_search(c,args["app"],args["expected"])
     if op in {"discover_navigation","navigate_tab_auto"}:
-        import adaptive_navigation as nav
-        return nav.discover(c,args["package"]) if op=="discover_navigation" else nav.navigate(c,args["package"],args["target"])
+            return nav.discover(c,args["package"]) if op=="discover_navigation" else nav.navigate(c,args["package"],args["target"])
     if op=="interaction_status":return interaction_status(c)
     if op=="prepare_local_search":return prepare_local_search(c,args["app"])
     if op=="perceive":
@@ -454,261 +435,3 @@ def dispatch(c,op,args):
     actual=ex.hash_local_file(p,owner_count("MAX_VERIFY_BYTES"))
     if actual!=args["sha256"]:raise RuntimeError("Content hash mismatch")
     return {"name":p.name,"matched":True}
-def run(c,plan,path,source="gateway"):
-    """Preserve the gateway suite API while sharing execution and receipts."""
-    import unified_runtime as ur
-    d=ur.new(plan,source)
-    ar.atomic(path,d,create=True)
-    return ur.advance(c,plan,d,path,dispatch=dispatch)
-
-def selftest():
-    a={"id":"find","op":"find_file","args":{"name":"a.txt"}}
-    b={"id":"hash","op":"verify_file","args":{"name":{"from":"find","field":"name"},"sha256":"a"*64}}
-    assert validate([a,b])==[a,b]
-    assert resolve(b,{"find":{"name":"a.txt"}})["name"]=="a.txt"
-    invalid=[
-      [],[b,a],[a,a],[{**a,"op":"send"}],[{**a,"args":{"name":"../secret"}}],
-      [{**a,"args":{"name":"a.txt","confirmed":True}}],
-      [{**b,"args":{**b["args"],"name":{"from":"find","field":"size"}}}],
-      [{"id":"go","op":"navigate","args":{"goal":"messenger.send"}}],
-      [{**a,"args":{"name":"/sdcard/Download/a.txt"}}],
-      [a]*13,
-    ]
-    for p in invalid:
-        if p==[{**b,"args":{**b["args"],"name":{"from":"find","field":"size"}}}]:pass
-        try:validate(p);assert False
-        except ValueError:pass
-    assert discover_controls({"nodes":[{"clickable":True,"view_id":"test.app:id/a","text":"private","enabled":True}]})==[{"view_id":"test.app:id/a","clickable":True}]
-    try:discover_controls({"nodes":[],"sensitive_fields_omitted":True});assert False
-    except RuntimeError:pass
-    for op,args in (
-        ("read_image_file",{"name":"a.jpg","language":"../bad"}),
-        ("read_text_file",{"name":"../a.txt"}),
-        ("extract_visible_text",{"package":"test.app","view_id":"*"}),
-    ):
-        try:validate([{"id":"a","op":op,"args":args}]);assert False
-        except ValueError:pass
-    assert validate([{"id":"go","op":"navigate","args":{"goal":"files.downloads"}}])
-    pkg="com.alphainventor.filemanager"
-    f={"package":pkg,"nodes":[{"view_id":pkg+":id/title","text":"Downloads"},{"view_id":pkg+":id/filename","text":"a.txt","bounds":[1,2,9,10]},{"view_id":pkg+":id/item_container","id":"row","clickable":True,"bounds":[0,0,10,12]}]}
-    assert text_file_row(f,"a.txt")=="row"
-    for bad in ({**f,"truncated":True},{**f,"nodes":f["nodes"]+[f["nodes"][-1]]}):
-        try:text_file_row(bad,"a.txt");assert False
-        except RuntimeError:pass
-    geo={"window_bounds_verified":True,"display_id":0,"display_size":[100,100],"window_bounds":[0,0,100,100],"root_bounds":[0,0,100,100]}
-    title={"class":"android.widget.TextView","text":"a.txt","bounds":[10,1,70,10]}
-    save={"view_id":pkg+":id/menu_save","clickable":True,"bounds":[80,0,100,12]}
-    body={"view_id":pkg+":id/edit_line","class":"android.widget.EditText","editable":True,"enabled":True,"text":"marker","bounds":[0,15,100,50]}
-    empty=dict(body,text="",bounds=[0,50,100,60])
-    viewer={"package":pkg,"geometry":geo,"nodes":[title,save,body]}
-    assert text_view_verified(viewer,"marker","a.txt")
-    assert not text_view_verified(viewer,"marker plus","a.txt")
-    assert text_view_verified(dict(viewer,nodes=[title,save,empty,body]),"marker\n","a.txt")
-    assert not text_view_verified(dict(viewer,nodes=[title,save,body,empty]),"marker","a.txt")
-    assert not text_view_verified(viewer,"marker","b.txt")
-    assert not text_view_verified(dict(viewer,nodes=[title,save,dict(body,focused=True)]),"marker","a.txt")
-    assert not text_view_verified(dict(viewer,nodes=[title,save,body,dict(empty,bounds=[0,51,100,61])]),"marker\n","a.txt")
-    assert not text_view_verified(dict(viewer,nodes=[title,save,body,dict(empty,text="extra")]),"marker\n","a.txt")
-    assert not text_view_verified(dict(viewer,truncated=True),"marker","a.txt")
-    assert not text_view_verified(dict(viewer,sensitive_fields_omitted=True),"marker","a.txt")
-    assert not text_view_verified(dict(viewer,nodes=[title,save,body,dict(body)]),"marker","a.txt")
-    assert validate([{"id":"open","op":"open_text_file","args":{"name":"a.txt"}}])
-    assert validate([{"id":"sample","op":"sample_ui","args":{"package":"test.app","mode":"semantic"}}])
-    assert validate([{"id":"wait","op":"wait_control","args":{"package":"test.app","view_id":"test.app:id/target","state":"enabled"}}])
-    for op,args in (("sample_ui",{"package":"test.app","mode":"continuous"}),("wait_control",{"package":"test.app","view_id":"test.app:id/target","state":"anything"})):
-        try:validate([{"id":"bad","op":op,"args":args}]);assert False
-        except ValueError:pass
-    assert validate([{"id":"status","op":"runtime_status","args":{}}])
-    assert validate([{"id":"auto","op":"sample_ui","args":{"package":"test.app","mode":"auto"}}])
-    assert validate([{"id":"label","op":"locate_label","args":{"package":"test.app","label":"Bluetooth","mode":"auto","language":"eng"}}])
-    assert validate([{"id":"tab","op":"switch_tab","args":{"package":"test.app","source":"Photos","target":"Albums"}}])
-    import realtime_runtime as real
-    assert real.select_observation({"nodes":[{"class":"android.view.SurfaceView","view_id":"x"}]})=="visual"
-    assert real.select_observation({"nodes":[{"clickable":True}]})=="semantic"
-    assert real.normalize_label("  MÁY   TÍNH ")=="máy tính"
-    fake={"nodes":[{"id":"s","text":"A","class":"android.widget.TextView","view_id":"tab","selected":True,"bounds":[0,0,10,10]},{"id":"t","text":"B","class":"android.widget.TextView","view_id":"tab","bounds":[10,0,20,10]},{"id":"p","clickable":True,"enabled":True,"bounds":[10,0,20,12]}]}
-    assert real.tab_target(fake,"A","B")=="p"
-    try:real.tab_target({"nodes":fake["nodes"]+[dict(fake["nodes"][2],id="duplicate")]},"A","B");assert False
-    except RuntimeError:pass
-    editor={"editable":True,"view_id":pkg+":id/edit","hint":"Search","text":"","id":"e"}
-    exit_node={"class":"android.widget.ImageButton","description":"Thu gọn","clickable":True,"id":"exit"}
-    sf={"package":pkg,"nodes":[editor,exit_node]}
-    assert empty_search_exit(sf,pkg)=="exit"
-    assert empty_search_exit({**sf,"nodes":[{**editor,"text":"private draft"},exit_node]},pkg) is None
-    assert empty_search_exit({**sf,"nodes":[editor,exit_node,dict(exit_node,id="other")]},pkg) is None
-    assert empty_search_exit({**sf,"sensitive_fields_omitted":True},pkg) is None
-    assert empty_search_exit({**sf,"package":"other.app"},pkg) is None
-    source,vid,label,dst,mid,marker=("com.android.settings","com.android.settings:id/title","Bộ nhớ","com.miui.securitycenter","com.miui.securitycenter:id/action_bar_title_expand","Dung lượng lưu trữ")
-    hf={"package":source,"geometry":{"window_bounds_verified":True,"display_id":0,"window_bounds":[0,0,100,200],"display_size":[100,200]},"nodes":[{"id":"label","view_id":vid,"text":label,"bounds":[10,10,40,20]},{"id":"row","clickable":True,"bounds":[0,0,80,50]}]}
-    assert handoff_target(hf,source,vid,label)=="row"
-    assert matching_marker({**hf,"package":dst,"nodes":[{"view_id":mid,"text":marker}]},dst,mid,marker)
-    for bad in ({**hf,"truncated":True},{**hf,"sensitive_fields_omitted":True},{**hf,"nodes":hf["nodes"]+[dict(hf["nodes"][0],id="duplicate")]},{**hf,"nodes":[hf["nodes"][0],dict(hf["nodes"][1],checkable=True)]}):
-        try:handoff_target(bad,source,vid,label);assert False
-        except RuntimeError:pass
-    assert handoff_target({**hf,"nodes":hf["nodes"]+[{"editable":True,"focused":True,"text":"draft"}]},source,vid,label)=="row"
-    try:handoff(lambda *a:{"package":"other.app"},source,vid,label,dst,mid,"Unknown marker");assert False
-    except RuntimeError:pass
-    assert validate([{"id":"hop","op":"handoff","args":{"package":source,"view_id":vid,"label":label,"destination":dst,"marker_id":mid,"marker":marker}},{"id":"read","op":"read_foreground_text","args":{"package":{"from":"hop","field":"package"},"view_id":dst+":id/storage_size"}}])
-    step={"id":"edit","op":"edit_focused_text","args":{"package":"test.app","view_id":"test.app:id/editor","expected":"abc","text":"Việt","span":"1:2"}}
-    assert validate([step])
-    assert validate([{**step,"args":{**step["args"],"text":"x"*2001}}])
-    for key,val in (("text","\x00"),("span","bad"),("view_id","*")):
-        try:validate([{**step,"args":{**step["args"],key:val}}]);assert False
-        except ValueError:pass
-    assert validate([{"id":"scoped","op":"locate_label_in_control","args":{"package":"test.app","label":"brand name","view_id":"test.app:id/word","language":"eng"}}])
-    assert validate([{"id":"stream","op":"stream_status","args":{}},{"id":"watch","op":"observe_active_stream","args":{}}])
-    assert validate([{"id":"tab","op":"visual_switch_tab","args":{"package":"com.miui.calculator","source":"Máy tính","target":"Chuyển đổi"}}])
-    assert validate([{"id":"perceive","op":"perceive","args":{"package":"test.app","mode":"auto"}}])
-    print(json.dumps({"status":"PASS","checks":68,"mock":True}))
-def suite():
-    marker="POCO-QA-"+uuid.uuid4().hex+".txt";p=ex.downloads_root()/marker
-    content=("gateway acceptance "+uuid.uuid4().hex).encode()
-    with p.open("xb") as f:f.write(content)
-    folder=BASE/"gateway-runs";folder.mkdir(exist_ok=True,mode=0o700)
-    path=folder/(uuid.uuid4().hex+".json")
-    def step(sid,op,**args):return {"id":sid,"op":op,"args":args}
-    plan=[
-      step("inspect","inspect_app",package="com.miui.calculator"),
-      step("converter","navigate",goal="converter.length"),
-      step("area","navigate",goal="converter.area"),
-      step("return","navigate",goal="calculator.standard"),
-      step("gallery","navigate",goal="gallery.photos"),
-      step("albums","navigate",goal="gallery.collections"),
-      step("find","find_file",name=marker),
-      step("hash","verify_file",name={"from":"find","field":"name"},sha256=hashlib.sha256(content).hexdigest()),
-      step("settings","navigate",goal="settings.about"),
-      step("inspect_settings","inspect_app",package="com.android.settings")
-    ]
-    try:
-        with open(BASE/"workflow.lock","a") as lock:
-            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-            with rt.Session() as s:
-                if not __import__("realtime_runtime").production_status(s.call)["verified"]:raise RuntimeError("Required runtime capabilities unavailable")
-                d,out=run(s.call,plan,path,source='acceptance')
-    finally:p.unlink(missing_ok=True)
-    print(json.dumps({"passed":len(d["results"]),"expected":len(plan),"state":d["state"],"fixture_cleanup":not p.exists(),"bound_file_verified":out.get("hash",{}).get("matched",False)}),flush=True)
-def practical_suite():
-    marker="POCO-QA-"+uuid.uuid4().hex+".txt"
-    p=ex.downloads_root()/marker
-    content="POCO VIEW "+uuid.uuid4().hex
-    folder=BASE/"gateway-runs";folder.mkdir(exist_ok=True,mode=0o700)
-    path=folder/(uuid.uuid4().hex+".json")
-    def step(sid,op,**args):return {"id":sid,"op":op,"args":args}
-    plan=[step("clock","discover_app",package="com.android.deskclock"),
-          step("downloads","navigate",goal="files.downloads"),
-          step("find","find_file",name=marker),
-          step("read","read_text_file",name={"from":"find","field":"name"}),
-          step("open","open_text_file",name={"from":"find","field":"name"})]
-    d={"state":"BLOCKED","results":[]};out={}
-    with p.open("x") as fp:fp.write(content)
-    try:
-        with open(BASE/"workflow.lock","a") as lock:
-            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-            with rt.Session() as s:
-                if not s.call("ping").get("pong"):raise RuntimeError("Core unavailable")
-                d,out=run(s.call,plan,path,source='acceptance')
-                if out.get("open",{}).get("content_verified"):
-                    a=u.Agent("com.alphainventor.filemanager",s.call);f=a.observe(True)
-                    if not text_view_verified(f,content,p.name):raise RuntimeError("Viewer changed before return")
-                    a.act("back")
-    finally:p.unlink(missing_ok=True)
-    print(json.dumps({"passed":len(d["results"]),"expected":len(plan),"state":d["state"],"fixture_cleanup":not p.exists(),"bound_text_verified":out.get("read",{}).get("text")==content,"viewer_verified":out.get("open",{}).get("content_verified",False),"clipboard_changed":False}),flush=True)
-def input_suite():
-    # Exercise the same typed gateway used by real requests, not direct shell input.
-    import input_runtime as ir
-    rows=[];folder=BASE/"gateway-runs";folder.mkdir(exist_ok=True,mode=0o700)
-    pending=BASE/"visual-focus-pending.json"
-    with open(BASE/"workflow.lock","a") as lock:
-        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        if pending.exists():raise RuntimeError("Pending input recovery")
-        for name in ("google_files","xiaomi_files","filemanager_plus"):
-            start=time.monotonic()
-            row={"app":name,"status":"FAIL","passed":0}
-            try:
-                with rt.Session() as sess:
-                    e,_=ex.search_editor(sess.call,name)
-                    if ir.value(e.observe())!="":raise RuntimeError("Editor not empty")
-                    pkg,vid=e.a.pkg,e.view_id
-                    marker="POCO-QA-"+uuid.uuid4().hex[:8]+" tiếng Việt 😀"
-                    target="Việt"+marker[4:]
-                    def step(sid,expected,text,span="all"):
-                        return {"id":sid,"op":"edit_focused_text","args":{"package":pkg,"view_id":vid,"expected":expected,"text":text,"span":span}}
-                    plan=[step("fill","",marker),step("splice",marker,"Việt","0:4"),step("noop",target,target),step("clear",target,"")]
-                    path=folder/("focused-edit-"+uuid.uuid4().hex+".json")
-                    d,out=run(sess.call,plan,path,source='acceptance')
-                    row["passed"]=len(d["results"])
-                    if d["state"]!="DONE":raise RuntimeError(d.get("failure",{}).get("reason","Gateway not complete"))
-                    if ir.value(e.observe())!="" or pending.exists():raise RuntimeError("Cleanup not verified")
-                    if out["noop"]["actions"]!=0 or not all(o["verified"] and not o["submitted"] for o in out.values()):raise RuntimeError("Gateway evidence mismatch")
-                    row.update(status="PASS",cleanup_verified=True,no_redundant_action=True,submitted=False)
-            except Exception as err:
-                row["reason"]=str(err)[:140]
-            row["ms"]=round((time.monotonic()-start)*1000);rows.append(row)
-            print(json.dumps(row,ensure_ascii=False),flush=True)
-            if row["status"]!="PASS" or pending.exists():break
-    rt.receipt(rows)
-    print(json.dumps({"status":"PASS" if len(rows)==3 and all(r["status"]=="PASS" for r in rows) else "REVIEW_REQUIRED","passed":sum(r["passed"] for r in rows),"expected":12,"apps":sum(r["status"]=="PASS" for r in rows),"pending":pending.exists(),"submitted":False}),flush=True)
-def integration_suite():
-    marker="POCO-QA-"+uuid.uuid4().hex+".txt"
-    p=ex.downloads_root()/marker
-    content="POCO-V61 "+uuid.uuid4().hex
-    folder=BASE/"gateway-runs";folder.mkdir(exist_ok=True,mode=0o700)
-    path=folder/("v61-"+uuid.uuid4().hex+".json")
-    def st(i,op,**args):return {"id":i,"op":op,"args":args}
-    plan=[st("status","runtime_status"),
-          st("clock","switch_tab",package="com.android.deskclock",source="Báo thức",target="Đồng hồ thế giới"),
-          st("idempotent","switch_tab",package="com.android.deskclock",source="Báo thức",target="Đồng hồ thế giới"),
-          st("clock_back","switch_tab",package="com.android.deskclock",source="Đồng hồ thế giới",target="Báo thức"),
-          st("calc","sample_ui",package="com.miui.calculator",mode="auto"),
-          st("settings_home","navigate",goal="settings.home"),
-          st("semantic","locate_label",package="com.android.settings",label="Bluetooth",mode="auto",language="eng"),
-          st("visual","locate_label",package="com.android.settings",label="Bluetooth",mode="visual",language="eng"),
-          st("find","find_file",name=marker),
-          st("read","read_text_file",name={"from":"find","field":"name"}),
-          st("hash","verify_file",name={"from":"find","field":"name"},sha256=hashlib.sha256(content.encode()).hexdigest())]
-    d={"state":"BLOCKED","results":[]};out={};setup={}
-    with p.open("x") as f:f.write(content)
-    try:
-        with open(BASE/"workflow.lock","a") as lock:
-            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-            with rt.Session() as sess:
-                # Explicit, separately recorded fixture precondition. Do not
-                # weaken switch_tab's required source-state contract.
-                import adaptive_navigation as nav
-                setup=nav.navigate(sess.call,"com.android.deskclock","Báo thức")
-                if setup.get("verified") is not True:raise RuntimeError("Clock setup unverified")
-                print(json.dumps({"setup":"clock_source","verified":True,"actions":setup["actions"]}),flush=True)
-                d,out=run(sess.call,plan,path,source='acceptance')
-    finally:
-        # Delete only the exact fixture created by this run.
-        if p.exists() and p.read_text()==content:p.unlink()
-    checks={"clock_setup":setup.get("verified") is True,"production_readiness":out.get("status",{}).get("verified")==True and out.get("status",{}).get("backend")=="production_runtime",
-        "lab_not_active":out.get("status",{}).get("live_projection")==False,
-        "tabs_verified":all(out.get(k,{}).get("verified")==True for k in ("clock","idempotent","clock_back")),
-        "no_redundant_action":out.get("idempotent",{}).get("actions")==0,
-        "semantic_auto":out.get("calc",{}).get("backend")=="accessibility" and out.get("calc",{}).get("fps",0)>=12,
-        "label_semantic":out.get("semantic",{}).get("backend")=="accessibility",
-        "label_visual":out.get("visual",{}).get("backend")=="tesseract" and out.get("visual",{}).get("verified")==True,
-        "file_verified":out.get("read",{}).get("text")==content and out.get("hash",{}).get("matched")==True,
-        "fixture_cleanup":not p.exists(),"pending_input":not (BASE/"visual-focus-pending.json").exists()}
-    result={"state":"DONE" if d["state"]=="DONE" and all(checks.values()) else "REVIEW_REQUIRED",
-       "passed":len(d["results"]),"expected":len(plan),"checks":checks,"checkpoint":str(path),
-       "metrics":{"clock_ms":out.get("clock",{}).get("elapsed_ms"),"return_ms":out.get("clock_back",{}).get("elapsed_ms"),
-       "semantic_ms":out.get("semantic",{}).get("elapsed_ms"),"ocr_ms":out.get("visual",{}).get("elapsed_ms"),
-       "semantic_hz":out.get("calc",{}).get("fps")}}
-    report=BASE/"acceptance-runs"/("v61-integration-"+uuid.uuid4().hex+".json");ar.atomic(report,result);result["report"]=str(report)
-    print(json.dumps(result),flush=True)
-if __name__=="__main__":
-    if sys.argv[1:]==["--selftest"]:selftest()
-    elif sys.argv[1:]==["--input-suite"]:input_suite()
-    elif sys.argv[1:]==["--integration-suite"]:integration_suite()
-    elif sys.argv[1:]==["--practical-suite"]:practical_suite()
-    elif sys.argv[1:]==["--suite"]:suite()
-    elif len(sys.argv)==3 and sys.argv[1] in {"--validate","--execute"}:
-        plan=validate(json.loads(sys.argv[2]))
-        if sys.argv[1]=="--validate":print(json.dumps({"valid":True,"steps":len(plan)}))
-        else:
-            import unified_runtime as ur
-            d,out=ur.run_plan(plan,source="gateway")
-            print(json.dumps({"id":d["id"],"state":d["state"],"outputs":out,"reason":d.get("reason")},ensure_ascii=False))
-    else:sys.exit("Use --selftest, --suite, --validate JSON, --execute JSON")

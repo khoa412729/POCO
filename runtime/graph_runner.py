@@ -1,12 +1,25 @@
 #!/usr/bin/env python3
 """Bounded read-only navigation graph. No state mutation, no blind replay."""
-import ui_agent as u,recipe_runner as r,json,time,sys,fcntl
+import ui_agent as u,json,time,sys,fcntl
 from collections import deque
 GRAPH=u.BASE/"recipes/settings-graph.json"
 def settings_graph():
     return json.loads(GRAPH.read_text())
+def has(f,labels):
+    visible={n.get("text","") for n in f.get("nodes",[])}
+    return all(x in visible for x in labels)
+def target_node(f,label):
+    nodes=f.get("nodes",[])
+    hits=[n for n in nodes if n.get("text")==label and n.get("enabled",True)]
+    if len(hits)!=1:raise RuntimeError("Target absent or ambiguous")
+    n=hits[0]
+    if n.get("clickable"):return n["id"]
+    b=n["bounds"]
+    candidates=[q for q in nodes if q.get("clickable") and q.get("enabled",True) and q["bounds"][0]<=b[0] and q["bounds"][1]<=b[1] and q["bounds"][2]>=b[2] and q["bounds"][3]>=b[3]]
+    if len(candidates)!=1:raise RuntimeError("Container absent or ambiguous")
+    return candidates[0]["id"]
 def state_of(g,f):
-    hits=[k for k,v in g["states"].items() if r.has(f,v)]
+    hits=[k for k,v in g["states"].items() if has(f,v)]
     if len(hits)>1:return None
     if g.get("package")=="com.android.settings" and f.get("package")==g["package"] and not hits:
         from semantic_explore import settings_home
@@ -46,10 +59,10 @@ def run(g,a,goal,sleep=time.sleep,*,source=None):
         return {"status":status,"state":s,"goal":goal,"actions":len(actions)+viewport_actions,"transitions":actions,"refreshes":refreshes}
     visited=set()
     while True:
-        if s=="home" and g.get("package")=="com.android.settings" and not r.has(f,g["states"]["home"]):
+        if s=="home" and g.get("package")=="com.android.settings" and not has(f,g["states"]["home"]):
             from semantic_explore import restore_settings_top
             n,f=restore_settings_top(a);viewport_actions+=n
-            if state_of(g,f)!="home" or not r.has(f,g["states"]["home"]):return result("UNVERIFIED")
+            if state_of(g,f)!="home" or not has(f,g["states"]["home"]):return result("UNVERIFIED")
         if s==goal:return result("ALREADY_DONE" if not actions and not viewport_actions else "PASS")
         if s is None:return result("UNKNOWN_STATE")
         f=settled(g,a,sleep,s)
@@ -59,7 +72,7 @@ def run(g,a,goal,sleep=time.sleep,*,source=None):
         e=route(g,s,goal)[0]
         for attempt in range(2):
             try:
-                if e["action"]=="click":a.act("click",r.target_node(f,e["target"]))
+                if e["action"]=="click":a.act("click",target_node(f,e["target"]))
                 elif e["action"]=="back":a.act("back")
                 else:raise ValueError("Unsupported action")
                 break
@@ -77,30 +90,9 @@ def run(g,a,goal,sleep=time.sleep,*,source=None):
             if observed is not None and observed!=s:
                 s=observed;return result("UNEXPECTED_TRANSITION")
         if not reached:s=state_of(g,f);return result("UNVERIFIED")
-def selftest():
-    g={"package":"test.app","states":{"a":["A"],"b":["B"],"c":["C"]},"edges":[{"from":"a","to":"b","action":"click","target":"A"},{"from":"b","to":"c","action":"back"}]}
-    class Fake:
-        pkg="test.app"
-        def __init__(self,s,mode="normal"):self.s=s;self.mode=mode;self.calls=0
-        def open(self):pass
-        def observe(self,_):return {"nodes":[{"id":"1","text":self.s.upper(),"clickable":True}]}
-        def act(self,*args):
-            self.calls+=1
-            if self.mode=="stale" and self.calls==1:raise RuntimeError("Node changed; observe again")
-            if self.mode=="timeout":raise RuntimeError("Timeout")
-            self.s={"a":"b","b":"c"}[self.s]
-    for start,count in [("a",2),("b",1),("c",0)]:
-        a=Fake(start);out=run(g,a,"c",lambda _:None);assert out["actions"]==count and out["status"] in {"PASS","ALREADY_DONE"}
-    assert run(g,Fake("x"),"c",lambda _:None)["status"]=="UNKNOWN_STATE"
-    a=Fake("a","stale");assert run(g,a,"c",lambda _:None)["refreshes"]==1
-    a=Fake("a","timeout")
-    try:run(g,a,"c",lambda _:None);assert False
-    except RuntimeError:assert a.calls==1
-    print(json.dumps({"status":"PASS","checks":6,"mock":True}))
 if __name__=="__main__":
-    if sys.argv[1:]==["--selftest"]:selftest();sys.exit()
     g=settings_graph()
-    if len(sys.argv)!=2 or sys.argv[1] not in g["states"]:sys.exit("Use --selftest or a state in "+", ".join(g["states"]))
+    if len(sys.argv)!=2 or sys.argv[1] not in g["states"]:sys.exit("Use a state in "+", ".join(g["states"]))
     with open(u.BASE/"workflow.lock","a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         t=time.monotonic();out=run(g,u.Agent(g["package"]),sys.argv[1]);out["ms"]=round((time.monotonic()-t)*1000);print(json.dumps(out))

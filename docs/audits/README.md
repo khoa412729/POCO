@@ -48,4 +48,4 @@ Research-only checkpoint; continued experiments do not imply adopting any backen
 
 ## Clean Foundation
 
-- [Runtime map and consolidation proposal (2026-12-22)](2026-12-22-POCO-Runtime-Map.md): callers, planners, import cycle and a three-step proposal for items A and B, awaiting the owner's decision.
+- [Runtime map and consolidation proposal (2026-12-22)](2026-12-22-POCO-Runtime-Map.md): callers, planners, import cycle and a three-step consolidation for items A and B, with the implementation record of steps 1 and 2.

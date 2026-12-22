@@ -53,6 +53,8 @@ def owner_duration(name,default):
     if not math.isfinite(t) or t<=0:raise ValueError("Owner time must be positive and finite")
     return t
 
+def owner_time(default=90):
+    return owner_duration("BUDGET_SECONDS",default)
 def count_ok(n,name):
     cap=owner_count(name)
     return n>=1 and (cap is None or n<=cap)

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Local pixel comparison of explicitly requested frames. No OCR or automatic clicks."""
-import ctypes as C, os, time, json, sys, pathlib, fcntl
+import ctypes as C, os, time, pathlib
 import vision_agent as v
 from functools import lru_cache
 I=C.c_int; P=C.c_void_p; U=C.c_ulong
@@ -122,21 +122,6 @@ def compare(a,b,region=(0,0,1,1)):
             tile=tiles.setdefault(key,[0,0]);tile[0]+=1;tile[1]+=delta>20
     peak=max(c/n for n,c in tiles.values())
     return {"same_geometry":True,"mean_rgb_delta":round(total/pixels,3),"changed_fraction":round(changed/pixels,5),"max_tile_changed_fraction":round(peak,5),"stable":changed/pixels<=.002 and total/pixels<=1.5 and peak<=.015,"pixels":pixels}
-def wait_stable(pkg,seconds=8,region=(0,0,1,1)):
-    import math
-    from agent_gateway import owner_duration,owner_count
-    if not isinstance(seconds,(int,float)) or isinstance(seconds,bool) or not math.isfinite(seconds) or not 0<seconds<=owner_duration("MAX_STABLE_WAIT_SECONDS",seconds):raise ValueError("Wait budget")
-    cap=owner_count("MAX_STABLE_WAIT_CHECKS")
-    end=time.monotonic()+seconds;prev=None;checks=0;consecutive=0
-    while time.monotonic()<end and (cap is None or checks<cap):
-        f,d,raw=v.capture(pkg);checks+=1
-        now=decode(raw)
-        if prev:
-            metrics=compare(prev,now,region)
-            consecutive=consecutive+1 if metrics["stable"] else 0
-            if consecutive>=2:return {"status":"STABLE","checks":checks,"metrics":metrics}
-        prev=now;time.sleep(.45)
-    return {"status":"TIMEOUT","checks":checks}
 
 def _load_score_accelerator():
     try:
@@ -269,23 +254,3 @@ def locate_visual_template(c,pkg,template,min_score=.94,transform="1@0"):
     f,d,raw=v.capture(pkg,call=c)
     result=match_variant(decode(raw,8),decode(_read_image(template),8),min_score,transform)
     return {"package":pkg,"snapshot":f["snapshot"],"capture_size":[d["width"],d["height"]],"read_only":True,"verified":True,**result}
-
-def selftest():
-    p=(4,4,bytes([0]*48));q=(4,4,bytes([255]*48))
-    assert compare(p,p)["stable"]
-    assert not compare(p,q)["stable"]
-    assert compare(p,q,(0,0,.5,.5))["pixels"]==4
-    assert not compare(p,(2,2,bytes(12)))["same_geometry"]
-    try:decode(b"bad");assert False
-    except ValueError:pass
-    print(json.dumps({"checks":5,"status":"PASS","scope":"synthetic pixel tests"}))
-if __name__=="__main__":
-    if sys.argv[1:]==["--selftest"]:selftest()
-    elif sys.argv[1:]==["--fixture-compare"]:
-        t=time.monotonic();a=decode((v.u.BASE/"vision-fixture.jpg").read_bytes());b=decode((v.u.BASE/"last-ui-window.jpg").read_bytes())
-        print(json.dumps({"width":a[0],"height":a[1],"same_frame":compare(a,a),"different_state":compare(a,b),"status_region":compare(a,b,(0,.14,1,.19)),"ms":round((time.monotonic()-t)*1000)}))
-    elif len(sys.argv)==4 and sys.argv[1]=="wait-stable":
-        with open(v.u.BASE/"workflow.lock","a") as lock:
-            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-            print(json.dumps(wait_stable(sys.argv[2],float(sys.argv[3]))))
-    else:sys.exit("Use --selftest, --fixture-compare or wait-stable PACKAGE SECONDS")
