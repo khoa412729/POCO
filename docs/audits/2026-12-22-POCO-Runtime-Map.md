@@ -120,8 +120,20 @@ Left: the separate stable-screen loops. Merging them can change timing on the de
 | Settings routes | About, Wi-Fi, Bluetooth and back to the overview |
 | Clock and Settings in `tests/device_production.py` | Passed with the screen off: Clock stopwatch, timer and original tab, five window screenshots, the Android version in Settings, and both displays closed. Run through a small wrapper; see below |
 
-- The Gallery and Calculator checks used the runtime's own tab goals. Two calls were replaced: opening the app, so that it used the background display, and the tap, which went through that display. The normal route through the owner's foreground was not run.
-- File search was not run on the phone. It types in the owner's foreground app, and the owner was using the phone.
+- The Gallery and Calculator checks used the runtime's own tab goals with two calls replaced: opening the app and the tap both went through a test display. The unmodified route ran at 09:33; see below.
 - The Calculator check first failed on the default background display. At 720x1280 and 240 dpi the second tab shows only 18 pixels: its label was missing in two runs, and in a third the tap did not switch the tab. It passes at the phone's own size, 1268x2756 at 520 dpi. The tab rules did not change in the consolidation.
 - `tests/device_production.py` assumes that display 0 stays on one app and that the phone is awake. It stopped twice for those reasons: the owner went to the home screen during the first run, and the screen was off in the second. The wrapper runs the same Clock and Settings steps and checks that display 0 stays unchanged, whatever it shows.
 - These commands need `node "$POCO" exec-android`, because the runtime talks to the app through that route. With plain `exec` they report a refused connection.
+
+### Second run, without test changes
+
+The owner freed the phone at 09:33. A plan with no display ID ran unmodified through `unified_runtime.py --execute`: Calculator conversion and standard, Gallery collections and photos, Wi-Fi and the Settings overview. All six steps passed in 21.5 s.
+
+The apps opened on POCO's own display (143, 2756x1268 at 520 dpi), not on the owner's screen. That is the documented default for a request without a display ID; see [Embedded Debian](../../embedded/README.md). The runtime's plans have no route that takes over the main screen.
+
+This run found two faults in the file search behind `open_text_file`, used when the file is not visible in the Downloads list:
+
+- **Enter went to the wrong display.** `input keyevent 66` had no display number, so Android sent the key to the app the owner was using, and the search never ran. The line dates from 17 December, before the consolidation. The key now names the display of the file manager. Android's log since 08:00 shows two such stray keys, both from this test and both received by the launcher.
+- **The result was clicked while the page still slid in.** The app rejected the click with `Node changed` in three of four attempts and dispatched nothing. The row is now read from a settled page.
+
+With both fixes loaded for the test, `open_text_file` found, opened and read back a temporary file in five of five runs, about 5.5 s each. The file was removed. The unit test in `test_agent_gateway.py` failed on each fault before its fix. The fixed code still has to be copied to the companion; it needs no app release, because the app does not package the Python runtime.

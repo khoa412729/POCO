@@ -277,17 +277,19 @@ def search_download_row(c,name):
     n=e.observe()
     if c("ui-current").get("package")!=pkg or n.get("view_id")!=pkg+":id/edit" or not n.get("focused") or ir.value(n)!=name:
         raise RuntimeError("Search editor changed")
-    # This is a local file search only; the command is fixed and no data is interpolated.
+    # This is a local file search only; the key is fixed and no text is interpolated.
+    # Without -d Android sends the key to the display the owner is using.
     from surface_display import shell
-    shell("input keyevent 66",timeout=9)
     a=e.a
+    shell(f"input -d {a.display_id} keyevent 66",timeout=9)
     deadline=time.monotonic()+7
     while time.monotonic()<deadline:
         f=a.observe(True)
         if rt.geometry_valid(f) and any(n.get("view_id")==pkg+":id/title" and n.get("text")=="Search: Downloads" for n in f["nodes"]):
             exact=[n for n in f["nodes"] if n.get("view_id")==pkg+":id/filename" and n.get("text")==name]
             if len(exact)>1:raise RuntimeError("Ambiguous search result")
-            if len(exact)==1:return a,text_file_row(f,name,search=True)
+            # The page slides in; a click on a moving row is rejected.
+            if len(exact)==1:return a,text_file_row(ad.stable(a),name,search=True)
         time.sleep(.18)
     raise RuntimeError("Exact local search result not verified")
 
