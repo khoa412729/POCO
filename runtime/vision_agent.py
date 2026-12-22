@@ -9,7 +9,6 @@ def capture(pkg,call=u.invoke,sleep=time.sleep,*,display_id=None):
     agent=u.Agent(pkg,call,display_id=display_id)
     for attempt in range(2):
         f=agent.observe(False)
-        if f.get("sensitive_fields_omitted") or f.get("truncated"):raise RuntimeError("Sensitive or incomplete window")
         g=f.get("geometry",{})
         if not u.window_geometry(g):raise RuntimeError("Capture geometry unverified")
         key=(f["window"],g)

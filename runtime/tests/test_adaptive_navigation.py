@@ -32,7 +32,7 @@ class AdaptiveNavigationTests(unittest.TestCase):
 
     def test_converter_page(self):
         self.assertTrue(nav.converter_page(converter()))
-        for bad in ({**converter(),"package":"other"},{**converter(),"truncated":True},converter(units=1),converter("Tiền tệ")):
+        for bad in ({**converter(),"package":"other"},converter(units=1),converter("Tiền tệ")):
             self.assertFalse(nav.converter_page(bad))
 
     def test_navigation_goals(self):

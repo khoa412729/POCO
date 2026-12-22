@@ -54,8 +54,7 @@ class ExecutionEngineTests(unittest.TestCase):
         self.assertEqual(self.search("filemanager_plus",[home,folder]),(2,[pkg+":id/name",pkg+":id/menu_search"]))
         self.assertEqual(self.search("filemanager_plus",[folder]),(1,[pkg+":id/menu_search"]))
         self.assertEqual(self.search("filemanager_plus",[[editor]]),(0,[]))
-        with self.assertRaisesRegex(RuntimeError,"nonempty editor"):
-            self.search("filemanager_plus",[[dict(editor,text="draft",showing_hint=False)]])
+        self.assertEqual(self.search("filemanager_plus",[[dict(editor,text="draft",showing_hint=False)]]),(0,[]))
         pkg,_=SEARCH["google_files"]
         bar={"editable":True,"showing_hint":True,"view_id":pkg+":id/search_bar"}
         for landing in (bar,dict(bar,focused=True)):

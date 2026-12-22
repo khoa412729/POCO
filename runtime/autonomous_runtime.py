@@ -54,7 +54,7 @@ def owner_duration(name,default):
     return t
 
 def owner_time(default=90):
-    return owner_duration("BUDGET_SECONDS",default)
+    return default if default is None and "POCO_BUDGET_SECONDS" not in os.environ else owner_duration("BUDGET_SECONDS",default)
 def count_ok(n,name):
     cap=owner_count(name)
     return n>=1 and (cap is None or n<=cap)

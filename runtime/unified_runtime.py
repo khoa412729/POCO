@@ -35,10 +35,8 @@ READ_ONLY=META|LOCAL_READ|{"interaction_status","runtime_status","check_local_se
 OPENS_APP={"navigate","navigate_tab_auto","discover_navigation","open_text_file","prepare_local_search",
     "inspect_app","discover_app","extract_visible_text","explore_label","sample_ui","perceive"}
 
-def resumable_read(d,plan):
-    n=d["next"]
-    return (d["state"]=="IN_FLIGHT" and n<len(plan) and
-            d.get("active")==plan[n]["id"] and plan[n]["op"] in READ_ONLY)
+# Yes-or-no answers that a finished step keeps in its receipt. Branches read these.
+ANSWERS=("verified","matched","supported","available","dispatch_verified","outcome_verified","geometry_verified","submitted")
 
 def plan_status(d):
     """The shared result word for a plan record; `state` keeps the detail."""
@@ -267,12 +265,9 @@ def result_verified(op,out):
     return False
 class InteractionUnavailable(RuntimeError):pass
 def guard(c,op):
-    # Local file reads and stream telemetry do not touch the pending editor.
+    # Local file reads and telemetry need no screen.
     if op in META|LOCAL_READ|{"runtime_status","interaction_status"}:return True
-    if op not in READ_ONLY and (BASE/"visual-focus-pending.json").exists():raise InteractionUnavailable("PENDING_EDITOR_RECONCILIATION")
-    # No input or app changes during the locally consented stream or Lab.
     status=rr.production_status(c)
-    if status["live_projection"]:return False
     capability=("visual" if op in {"locate_visual_template","locate_visual_variant","visual_switch_tab","locate_label_in_control"}
                 else "edit" if op in EDIT else "semantic")
     if not status.get("available",{}).get(capability,status["verified"]):
@@ -282,43 +277,34 @@ def guard(c,op):
     if op in OPENS_APP:return True
     try:pkg=c("ui-current").get("package")
     except RuntimeError as err:
-        if u.failure_code(err) in u.WINDOW_UNAVAILABLE:raise InteractionUnavailable("NO_ACCESSIBLE_WINDOW") from None
+        if u.failure_code(err) in u.WINDOW_UNAVAILABLE:raise InteractionUnavailable(rr.no_window(status)) from None
         raise
     if not isinstance(pkg,str) or not pkg:raise RuntimeError("Foreground identity unverified")
     return True
 def advance(c,plan,d,path,*,limit=None,budget=None,dispatch=gw.dispatch,gate=guard):
     check(d,plan)
     if json.loads(Path(path).read_text())!=d:raise RuntimeError("Stale checkpoint; no replay")
-    if d["state"]=="BLOCKED" or (d["state"]=="IN_FLIGHT" and not resumable_read(d,plan)):
-        raise RuntimeError("Review required; no replay")
     if d["state"]=="DONE":return d,{}
     import math
     if limit is None:limit=ar.owner_count("MAX_PLAN_STEPS",len(plan))
-    if budget is None:budget=ar.owner_time()
-    if type(limit) is not int or limit<1 or isinstance(budget,bool) or not isinstance(budget,(int,float)) or not math.isfinite(budget) or budget<=0:raise ValueError("Plan budget")
+    if budget is None:budget=ar.owner_time(None)
+    if type(limit) is not int or limit<1 or budget is not None and (isinstance(budget,bool) or not isinstance(budget,(int,float)) or not math.isfinite(budget) or budget<=0):raise ValueError("Plan budget")
     start=time.monotonic();outputs=restore(d,plan);count=0
-    if resumable_read(d,plan):
-        d.pop("active");d["state"]="READY"
+    # The stopped step was reported with its uncertainty. Whoever resumes the plan
+    # has decided to run that step again; the runtime does not refuse.
+    d.pop("active",None);d["state"]="READY"
     for key in ("reason","code","recovery","action_dispatched"):d.pop(key,None)
     while d["next"]<len(plan) and count<limit:
         i=d["next"];step=plan[i];op=step["op"]
         # Budget checked between steps; each underlying operation has its own bound.
-        if time.monotonic()-start>=budget:
+        if budget is not None and time.monotonic()-start>=budget:
             d["state"]="PAUSED"
             d["reason"]="STEP_BOUNDARY_BUDGET"
             ar.atomic(path,d);return d,outputs
         try:
-            ready=gate(c,op)
-            # An active locally consented stream is temporary, not a reason
-            # to abandon a plan. Wait only before dispatch, within the owner's
-            # existing overall budget. Never stop/restart capture or replay an act.
-            while not ready and gate is guard and time.monotonic()-start<budget:
-                time.sleep(min(.25,max(0,budget-(time.monotonic()-start))))
-                if time.monotonic()-start>=budget:break
-                ready=gate(c,op)
-            if not ready:
+            if not gate(c,op):
                 d["state"]="PAUSED"
-                d["reason"]="CONSENTED_CAPTURE_ACTIVE"
+                d["reason"]="NOT_READY"
                 ar.atomic(path,d);return d,outputs
             args=gw.resolve(step,outputs)
         except InteractionUnavailable as err:
@@ -350,7 +336,7 @@ def advance(c,plan,d,path,*,limit=None,budget=None,dispatch=gw.dispatch,gate=gua
                       "OBSERVED" if op=="runtime_status" and not out["verified"] else "PASS",
              "ms":round((time.monotonic()-t)*1000)}
         # Adaptive branches consume only these booleans, including after process loss.
-        for key in ("verified","matched","supported","available","dispatch_verified","outcome_verified","geometry_verified","submitted"):
+        for key in ANSWERS:
             if type(out.get(key)) is bool:row[key]=out[key]
         d["results"].append(row);d["next"]+=1;count+=1;d.pop("active",None)
         d["state"]="READY"

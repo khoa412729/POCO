@@ -15,7 +15,7 @@ def stats(values):
     x=sorted(values)
     return {"samples":len(x),"median_ms":ms(statistics.median(x)),"p95_ms":ms(x[math.ceil(len(x)*.95)-1]),"max_ms":ms(x[-1])}
 def valid(f,pkg,window=None):
-    if f.get("package")!=pkg or f.get("truncated") or f.get("sensitive_fields_omitted"):raise RuntimeError("Incomplete, sensitive or wrong window")
+    if f.get("package")!=pkg:raise RuntimeError("Wrong window")
     if window is not None and f.get("window")!=window:raise RuntimeError("Window changed; stop")
     g=f.get("geometry",{})
     if not u.valid_display(g):raise RuntimeError("Geometry unverified")
@@ -337,8 +337,9 @@ def production_status(c, *, core=None, ping=None):
     for key,name in (("bound","accessibility_bound"),("window_available","window_available")):
         if key in access:checks[name]=access[key] is True
     if "locked" in access:checks["unlocked"]=access["locked"] is False
-    # "unlocked" is reported only. A locked screen no longer withholds capabilities; Android decides.
-    semantic=all(value for key,value in checks.items() if key not in {"window_screenshot","verified_edit","unlocked"})
+    # Reported only: none of these withholds a capability; Android decides.
+    reported={"unlocked","window_available","production_projection_inactive","lab_inactive"}
+    semantic=all(value for key,value in checks.items() if key not in {"window_screenshot","verified_edit"}|reported)
     available={"transport":checks["protocol"] and checks["ping"],"semantic":semantic,
                "visual":semantic and checks["window_screenshot"],"edit":semantic and checks["verified_edit"]}
     return {"backend":"production_runtime","scope":"current_capability_readiness",
@@ -347,6 +348,9 @@ def production_status(c, *, core=None, ping=None):
         "vision_backend":"request_scoped_window_screenshot","app":core.get("readiness")}
 # Plans know this code of the app under an older name.
 SCREEN_WORDS={"WINDOW_UNAVAILABLE":"NO_ACCESSIBLE_WINDOW"}
+def no_window(status):
+    """Why there is no page to read: the app's reason when it sees none either."""
+    return (status["checks"].get("window_available") is False and screen_reason(status)) or "NO_ACCESSIBLE_WINDOW"
 def screen_reason(status):
     """Why the screen cannot be used, in the app's words, or None when the screen is not the cause."""
     checks=status["checks"]

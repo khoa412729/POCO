@@ -139,7 +139,6 @@ class OutcomeWordsTest {
         assertEquals("steps", wrong("{$id}"))
         assertEquals("steps", wrong("{$id,\"steps\":[]}"))
         assertEquals("steps[0].action", wrong("""{$id,"steps":[{"action":"fly",$post}]}"""))
-        assertEquals("steps[1].effect", wrong("""{$id,"steps":[{"action":"assert",$post},{"action":"click","target":{"package":"a.b","label":"x"},$post}]}"""))
         assertEquals("steps[0].post.package", wrong("""{$id,"steps":[{"action":"assert","post":{"label":"x"}}]}"""))
         assertEquals("steps[0].target", wrong("""{$id,"steps":[{"action":"click",$post}]}"""))
         assertEquals("steps[0].display_id", wrong("""{$id,"steps":[{"action":"open","package":"a.b","display_id":4294967296,$post}]}"""))

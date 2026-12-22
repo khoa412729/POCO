@@ -205,14 +205,12 @@ internal class NativeJobEngine private constructor(
                         val target=jobChild(s,"target")
                         val found=waitFor(id,target,kind,until,stats,jobStr(s,"expected_before"))
                         if(kind=="set_text") {
-                            if(jobActualText(found.node)!=jobStr(s,"expected_before") || jobBool(found.node,"text_complete")!=true)
+                            if(s.has("expected_before") && (jobActualText(found.node)!=jobStr(s,"expected_before") || jobBool(found.node,"text_complete")!=true))
                                 throw Stop("EDITOR_BEFORE_CHANGED")
                         }
                         command="ui_act"
                         params=obj("package" to jobPackageName(target),"snapshot" to jobStr(found.frame,"snapshot"),
-                            "node" to jobStr(found.node,"id"),"action" to kind,
-                            "effect" to if(kind=="set_text") "edit" else jobStr(s,"effect"),
-                            "confirmed" to (jobBool(s,"confirmed")==true))
+                            "node" to jobStr(found.node,"id"),"action" to kind)
                         params.addProperty("display_id",found.frame.getAsJsonObject("geometry")["display_id"].asInt)
                         if(kind=="set_text") params.addProperty("text",jobStr(s,"text"))
                     }

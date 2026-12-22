@@ -10,11 +10,9 @@ internal fun observationMismatch(frame:UiFrame,token:String,actual:String,window
     if(frame.token!=token||frame.pkg!=actual||frame.window!=window) Reason(FailureCode.OBSERVATION_CHANGED,"Target observation changed") else null
 internal fun geometryMismatch(frame:UiFrame,geometry:String):Reason? =
     if(frame.geometry!=geometry) Reason(FailureCode.GEOMETRY_CHANGED,"Window geometry changed") else null
-internal fun gestureFrameError(frame:UiFrame,fresh:UiFrame):Reason? =
-    if(!fresh.complete||fresh.sensitive||!frame.complete||fresh.fingerprint!=frame.fingerprint) Reason(FailureCode.SCREEN_CHANGED,"Screen changed or incomplete") else null
 /** One refresh. Null when current; otherwise the rejection and whether the node only moved. */
 internal fun AccessibilityRuntime.nodeStateError(n:Node,target:UiTarget,actual:String):Pair<Reason,Boolean>? {
-    if(!n.refresh()||sensitive(n)||!n.isVisibleToUser||!n.isEnabled||n.packageName?.toString()!=actual)
+    if(!n.refresh()||!n.isVisibleToUser||!n.isEnabled||n.packageName?.toString()!=actual)
         return Reason(FailureCode.NODE_CHANGED,"Node changed") to false
     if(signature(n)==target.signature) return null
     return Reason(FailureCode.NODE_CHANGED,"Node changed") to (nodeState(n)==target.state)

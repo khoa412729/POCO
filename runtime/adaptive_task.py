@@ -5,8 +5,6 @@ from pathlib import Path
 import unified_runtime as ur,autonomous_runtime as ar
 BASE=ur.BASE
 REVISION=1
-PREDICATES={"interaction_status":"available","discover_navigation":"supported","check_navigation_target":"matched","check_local_search":"matched"}
-GOAL_CHECKS={"check_navigation_target","check_local_search"}
 TERMINALS={"COMPLETED_PATH","OBSERVATION_ONLY","DEFERRED"}
 def validate(graph):
     if not isinstance(graph,dict) or set(graph)!={"stages"}:raise ValueError("Invalid adaptive graph")
@@ -28,12 +26,7 @@ def validate(graph):
             if edge["finish"]!="COMPLETED_PATH":raise ValueError("Goal requirement only for completed path")
             checks=edge["require"]
             if not isinstance(checks,list) or not ar.count_ok(len(checks),"MAX_GOAL_CHECKS") or not all(isinstance(x,str) for x in checks) or len(set(checks))!=len(checks):raise ValueError("Invalid goal requirements")
-            by_id={s["id"]:s["op"] for s in stage["plan"]}
-            if any(by_id.get(x) not in GOAL_CHECKS for x in checks):raise ValueError("Goal must use independent readback")
-            # Require final consecutive readbacks; even an observation that
-            # opens another app can invalidate a foreground postcondition.
-            tail=stage["plan"][-len(checks):]
-            if {s["id"] for s in tail}!=set(checks):raise ValueError("Goal checks must be final steps")
+            if set(checks)-{s["id"] for s in stage["plan"]}:raise ValueError("Goal names an unknown step")
             continue
         if set(edge)=={"finish"}:
             if not isinstance(edge["finish"],str) or edge["finish"] not in TERMINALS:raise ValueError("Invalid terminal")
@@ -42,10 +35,8 @@ def validate(graph):
         elif set(edge)=={"if","true","false"}:
             pred=edge["if"]
             if not isinstance(pred,dict) or set(pred)!={"step","field"} or not all(isinstance(v,str) for v in pred.values()):raise ValueError("Invalid predicate")
-            op=next((s["op"] for s in stage["plan"] if s["id"]==pred["step"]),None)
-            if op not in PREDICATES or pred["field"]!=PREDICATES[op]:raise ValueError("Unreviewed predicate")
+            if pred["step"] not in {s["id"] for s in stage["plan"]} or pred["field"] not in ur.ANSWERS:raise ValueError("Unknown step or answer")
             targets=[edge["true"],edge["false"]]
-            if targets[0]==targets[1]:raise ValueError("Redundant branch")
         else:raise ValueError("Invalid edge fields")
         if any(not isinstance(t,str) or t not in ids[i+1:] for t in targets):raise ValueError("Forward edges only")
         reachable.update(targets)
@@ -67,12 +58,12 @@ def load(identifier):return ar.load_checkpoint(BASE/"adaptive-runs",identifier)
 
 def execute(c,graph,d,path,*,budget=None,dispatch=None,gate=None,child_factory=ur.create_checkpoint):
     validate(graph)
-    if d.get("revision")!=REVISION or d.get("graph_digest")!=digest(graph) or d.get("state") not in {"READY","PAUSED","IN_FLIGHT","DONE"}:
-        raise RuntimeError("Invalid or blocked adaptive checkpoint")
+    if d.get("revision")!=REVISION or d.get("graph_digest")!=digest(graph) or d.get("state") not in {"READY","PAUSED","IN_FLIGHT","BLOCKED","DONE"}:
+        raise RuntimeError("Invalid adaptive checkpoint")
     if d["state"]=="DONE":return d
     import math
-    if budget is None:budget=ar.owner_time()
-    if isinstance(budget,bool) or not isinstance(budget,(int,float)) or not math.isfinite(budget) or budget<=0:raise ValueError("Adaptive time budget")
+    if budget is None:budget=ar.owner_time(None)
+    if budget is not None and (isinstance(budget,bool) or not isinstance(budget,(int,float)) or not math.isfinite(budget) or budget<=0):raise ValueError("Adaptive time budget")
     start=time.monotonic();stages={s["id"]:s for s in graph["stages"]};sid=graph["stages"][0]["id"]
     # Validate the completed path before continuing the recorded child.
     for row in d["stages"]:
@@ -87,8 +78,8 @@ def execute(c,graph,d,path,*,budget=None,dispatch=None,gate=None,child_factory=u
     def stop(reason,state="BLOCKED"):
         d["state"]=state;d["reason"]=reason;ar.atomic(path,d);return d
     while True:
-        remaining=budget-(time.monotonic()-start)
-        if remaining<=0:return stop("ADAPTIVE_BUDGET","PAUSED")
+        remaining=None if budget is None else budget-(time.monotonic()-start)
+        if remaining is not None and remaining<=0:return stop("ADAPTIVE_BUDGET","PAUSED")
         stage=stages[sid]
         if "active" in d:
             active=d["active"]
@@ -96,7 +87,6 @@ def execute(c,graph,d,path,*,budget=None,dispatch=None,gate=None,child_factory=u
             child,cp=ur.load_checkpoint(active["checkpoint"])
             ur.check(child,stage["plan"])
             if child.get("parent")!=d["id"]:raise RuntimeError("Child identity mismatch")
-            if child["state"] in {"IN_FLIGHT","BLOCKED"} and not ur.resumable_read(child,stage["plan"]):return stop("CHILD_OUTCOME_REVIEW_REQUIRED")
         else:
             child,cp=child_factory(stage["plan"])
             child.update(source="adaptive",parent=d["id"])

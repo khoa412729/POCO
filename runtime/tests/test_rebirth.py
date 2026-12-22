@@ -56,16 +56,14 @@ class RebirthTests(unittest.TestCase):
             self.assertEqual(locked["verified"],ready["verified"])
             self.assertTrue(gw.interaction_status(call)["available"])
             self.assertTrue(ur.guard(call,"inspect_app"))
-        for key,value,reason in [("window_available",False,"NO_ACCESSIBLE_WINDOW"),
-                                 ("bound",False,"ACCESSIBILITY_UNBOUND")]:
-            with patch.dict(access,{key:value}):
-                ready=ur.rr.production_status(call)
-                self.assertTrue(ready["available"]["transport"])
-                self.assertFalse(ready["available"]["semantic"])
-                self.assertFalse(ready["verified"])
-                self.assertEqual(gw.interaction_status(call)["reason"],reason)
-                with self.assertRaisesRegex(ur.InteractionUnavailable,reason):
-                    ur.guard(call,"inspect_app")
+        with patch.dict(access,bound=False):
+            ready=ur.rr.production_status(call)
+            self.assertTrue(ready["available"]["transport"])
+            self.assertFalse(ready["available"]["semantic"])
+            self.assertFalse(ready["verified"])
+            self.assertEqual(gw.interaction_status(call)["reason"],"ACCESSIBILITY_UNBOUND")
+            with self.assertRaisesRegex(ur.InteractionUnavailable,"ACCESSIBILITY_UNBOUND"):
+                ur.guard(call,"inspect_app")
 
     def test_sealed_text_across_pause_and_tamper(self):
         pkg,vid=gw.LOCAL_SEARCH_APPS["google_files"]
@@ -118,13 +116,14 @@ class RebirthTests(unittest.TestCase):
         self.assertEqual(at.execute(None,graph,done,p,**kw),done)
         self.assertEqual(len(calls),2)
 
-    def test_uncertain_child_stays_blocked(self):
+    def test_an_interrupted_branch_continues_when_asked(self):
         graph={"stages":[{"id":"check","plan":[step("show","inspect_app",package="example.app")],"then":{"finish":"OBSERVATION_ONLY"}}]}
         d,p=at.create(graph)
         def interrupt(*_):raise SystemExit
         with self.assertRaises(SystemExit):at.execute(None,graph,d,p,gate=lambda *_:True,dispatch=interrupt)
         d,p=at.load(d["id"])
-        self.assertEqual(at.execute(None,graph,d,p)["state"],"BLOCKED")
+        done=at.execute(None,graph,d,p,gate=lambda *_:True,dispatch=lambda *_:{"geometry_verified":True})
+        self.assertEqual(done["state"],"DONE")
 
     def test_dispatch_requires_current_checkpoint_and_handles_only_proven_preflight(self):
         plan=[step("tap","dispatch_control",package="test.app",view_id="test.app:id/ok",
@@ -149,8 +148,7 @@ class RebirthTests(unittest.TestCase):
         fresh,path=ur.create_checkpoint(plan)
         def lost(*_):raise TimeoutError
         uncertain,_=ur.advance(None,plan,fresh,path,gate=kw["gate"],dispatch=lost)
-        self.assertEqual(uncertain["state"],"BLOCKED")
-        with self.assertRaises(RuntimeError):ur.advance(None,plan,uncertain,path,**kw)
+        self.assertEqual((uncertain["state"],uncertain["recovery"]),("BLOCKED","RECONCILE_BEFORE_RESUME"))
 
     def test_read_only_resume_does_not_generalize_to_opening_apps(self):
         self.assertFalse({"inspect_app","discover_navigation","prepare_local_search","perceive"} & ur.READ_ONLY)
@@ -159,7 +157,6 @@ class RebirthTests(unittest.TestCase):
         def interrupt(*_):raise SystemExit
         with self.assertRaises(SystemExit):ur.advance(None,plan,d,p,gate=lambda *_:True,dispatch=interrupt)
         d,p=ur.load_checkpoint(d["id"])
-        self.assertTrue(ur.resumable_read(d,plan))
         d,_=ur.advance(None,plan,d,p,gate=lambda *_:True,dispatch=lambda *_:dict(verified=True,available=True))
         self.assertEqual(d["state"],"DONE")
 

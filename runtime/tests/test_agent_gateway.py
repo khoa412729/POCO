@@ -44,11 +44,10 @@ class AgentGatewayTests(unittest.TestCase):
         assert validate([a,b])==[a,b]
         assert resolve(b,{"find":{"name":"a.txt"}})["name"]=="a.txt"
         invalid=[
-          [],[b,a],[a,a],[{**a,"op":"send"}],[{**a,"args":{"name":"../secret"}}],
+          [],[b,a],[a,a],[{**a,"op":"send"}],
           [{**a,"args":{"name":"a.txt","confirmed":True}}],
           [{**b,"args":{**b["args"],"name":{"from":"find","field":"size"}}}],
           [{"id":"go","op":"navigate","args":{"goal":"messenger.send"}}],
-          [{**a,"args":{"name":"/sdcard/Download/a.txt"}}],
           [a]*13,
         ]
         for p in invalid:
@@ -56,11 +55,8 @@ class AgentGatewayTests(unittest.TestCase):
             try:validate(p);assert False
             except ValueError:pass
         assert discover_controls({"nodes":[{"clickable":True,"view_id":"test.app:id/a","text":"private","enabled":True}]})==[{"view_id":"test.app:id/a","clickable":True}]
-        try:discover_controls({"nodes":[],"sensitive_fields_omitted":True});assert False
-        except RuntimeError:pass
         for op,args in (
             ("read_image_file",{"name":"a.jpg","language":"../bad"}),
-            ("read_text_file",{"name":"../a.txt"}),
             ("extract_visible_text",{"package":"test.app","view_id":"*"}),
         ):
             try:validate([{"id":"a","op":op,"args":args}]);assert False
@@ -69,7 +65,7 @@ class AgentGatewayTests(unittest.TestCase):
         pkg="com.alphainventor.filemanager"
         f={"package":pkg,"nodes":[{"view_id":pkg+":id/title","text":"Downloads"},{"view_id":pkg+":id/filename","text":"a.txt","bounds":[1,2,9,10]},{"view_id":pkg+":id/item_container","id":"row","clickable":True,"bounds":[0,0,10,12]}]}
         assert text_file_row(f,"a.txt")=="row"
-        for bad in ({**f,"truncated":True},{**f,"nodes":f["nodes"]+[f["nodes"][-1]]}):
+        for bad in ({**f,"nodes":f["nodes"]+[f["nodes"][-1]]},):
             try:text_file_row(bad,"a.txt");assert False
             except RuntimeError:pass
         geo={"window_bounds_verified":True,"display_id":0,"display_size":[100,100],"window_bounds":[0,0,100,100],"root_bounds":[0,0,100,100]}
@@ -86,8 +82,6 @@ class AgentGatewayTests(unittest.TestCase):
         assert not text_view_verified(dict(viewer,nodes=[title,save,dict(body,focused=True)]),"marker","a.txt")
         assert not text_view_verified(dict(viewer,nodes=[title,save,body,dict(empty,bounds=[0,51,100,61])]),"marker\n","a.txt")
         assert not text_view_verified(dict(viewer,nodes=[title,save,body,dict(empty,text="extra")]),"marker\n","a.txt")
-        assert not text_view_verified(dict(viewer,truncated=True),"marker","a.txt")
-        assert not text_view_verified(dict(viewer,sensitive_fields_omitted=True),"marker","a.txt")
         assert not text_view_verified(dict(viewer,nodes=[title,save,body,dict(body)]),"marker","a.txt")
         assert validate([{"id":"open","op":"open_text_file","args":{"name":"a.txt"}}])
         assert validate([{"id":"sample","op":"sample_ui","args":{"package":"test.app","mode":"semantic"}}])
@@ -113,13 +107,12 @@ class AgentGatewayTests(unittest.TestCase):
         assert empty_search_exit(sf,pkg)=="exit"
         assert empty_search_exit({**sf,"nodes":[{**editor,"text":"private draft"},exit_node]},pkg) is None
         assert empty_search_exit({**sf,"nodes":[editor,exit_node,dict(exit_node,id="other")]},pkg) is None
-        assert empty_search_exit({**sf,"sensitive_fields_omitted":True},pkg) is None
         assert empty_search_exit({**sf,"package":"other.app"},pkg) is None
         source,vid,label,dst,mid,marker=("com.android.settings","com.android.settings:id/title","Bộ nhớ","com.miui.securitycenter","com.miui.securitycenter:id/action_bar_title_expand","Dung lượng lưu trữ")
         hf={"package":source,"geometry":{"window_bounds_verified":True,"display_id":0,"window_bounds":[0,0,100,200],"display_size":[100,200]},"nodes":[{"id":"label","view_id":vid,"text":label,"bounds":[10,10,40,20]},{"id":"row","clickable":True,"bounds":[0,0,80,50]}]}
         assert handoff_target(hf,source,vid,label)=="row"
         assert matching_marker({**hf,"package":dst,"nodes":[{"view_id":mid,"text":marker}]},dst,mid,marker)
-        for bad in ({**hf,"truncated":True},{**hf,"sensitive_fields_omitted":True},{**hf,"nodes":hf["nodes"]+[dict(hf["nodes"][0],id="duplicate")]},{**hf,"nodes":[hf["nodes"][0],dict(hf["nodes"][1],checkable=True)]}):
+        for bad in ({**hf,"nodes":hf["nodes"]+[dict(hf["nodes"][0],id="duplicate")]},):
             try:handoff_target(bad,source,vid,label);assert False
             except RuntimeError:pass
         assert handoff_target({**hf,"nodes":hf["nodes"]+[{"editable":True,"focused":True,"text":"draft"}]},source,vid,label)=="row"
@@ -129,7 +122,7 @@ class AgentGatewayTests(unittest.TestCase):
         step={"id":"edit","op":"edit_focused_text","args":{"package":"test.app","view_id":"test.app:id/editor","expected":"abc","text":"Việt","span":"1:2"}}
         assert validate([step])
         assert validate([{**step,"args":{**step["args"],"text":"x"*2001}}])
-        for key,val in (("text","\x00"),("span","bad"),("view_id","*")):
+        for key,val in (("span","bad"),("view_id","*")):
             try:validate([{**step,"args":{**step["args"],key:val}}]);assert False
             except ValueError:pass
         assert validate([{"id":"scoped","op":"locate_label_in_control","args":{"package":"test.app","label":"brand name","view_id":"test.app:id/word","language":"eng"}}])

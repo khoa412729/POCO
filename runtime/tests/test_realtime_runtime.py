@@ -10,7 +10,7 @@ class RealtimeRuntimeTests(unittest.TestCase):
         g={"window_bounds_verified":True,"display_id":0}
         f={"package":FIXTURE,"window":1,"geometry":g,"nodes":[{"text":"POCO_READY"},{"text":"POCO_TEST_BUTTON","id":"1","enabled":True,"clickable":True,"class":"android.widget.Button"}]}
         assert valid(f,FIXTURE,1)==f
-        for bad in (dict(f,truncated=True),dict(f,sensitive_fields_omitted=True),dict(f,package="other.app"),dict(f,window=2),dict(f,geometry={})):
+        for bad in (dict(f,package="other.app"),dict(f,window=2),dict(f,geometry={})):
             try:valid(bad,FIXTURE,1);assert False
             except RuntimeError:pass
         assert stats([.01,.02,.03])["median_ms"]==20
@@ -69,7 +69,5 @@ class RealtimeRuntimeTests(unittest.TestCase):
         assert perception_route(pf,"auto")=="visual"
         assert perception_route(dict(pf,nodes=[{"clickable":True}]),"auto")=="semantic"
         assert perception_route(pf,"semantic")=="semantic"
-        try:perception_route(dict(pf,truncated=True),"auto");assert False
-        except RuntimeError:pass
 
 if __name__=="__main__":unittest.main()

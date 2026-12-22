@@ -38,7 +38,7 @@ def complete_text(node):
 
 def edit_payload(expected,text,span,*,limit=None):
     for s in (expected,text):
-        if not isinstance(s,str) or (limit is not None and utf16_length(s)>limit) or any(ord(c)<32 and c not in "\n\t" for c in s):
+        if not isinstance(s,str) or (limit is not None and utf16_length(s)>limit):
             raise ValueError("Unsupported or oversized editor text")
     raw=expected.encode("utf-16-le")
     if span=="all":start,end=0,len(raw)//2
@@ -57,7 +57,6 @@ class ExactFocusedEditor:
         self.a=a;self.view_id=view_id;self.window=None;self.binding=None
     def observe(self):
         f=self.a.observe(True)
-        if f.get("truncated") or f.get("sensitive_fields_omitted"):raise RuntimeError("Incomplete or sensitive editor window")
         if self.window is not None and f["window"]!=self.window:raise RuntimeError("Editor window changed")
         self.window=f["window"]
         focused=[n for n in f["nodes"] if n.get("editable") and n.get("focused")]
@@ -99,7 +98,6 @@ def focused_edit(c,package,view_id,expected,text,span,*,pending=None):
     # Selection offsets are explicit UTF-16 ranges in the verified original.
     target,cursor=edit_payload(expected,text,span,limit=None)
     if pending is None:pending=u.BASE/"visual-focus-pending.json"
-    if pending.exists():raise RuntimeError("Pending input recovery")
     if c("ui-current").get("package")!=package:raise RuntimeError("Expected foreground app absent")
     e=ExactFocusedEditor(u.Agent(package,c,budget=editor_budget(target,expected,text)),view_id)
     n=e.await_ready(expected)
@@ -108,10 +106,11 @@ def focused_edit(c,package,view_id,expected,text,span,*,pending=None):
     if span!="all" and 131072 not in n.get("input_actions",[]):raise RuntimeError("Cursor placement capability unavailable")
     digest=lambda s:hashlib.sha256(s.encode("utf-8")).hexdigest()
     # The intent never contains editor text. A confirmed rejection is safe to
-    # release; a transport timeout or an uncertain edit stays pending.
+    # release; a transport timeout or an uncertain edit stays on record. The
+    # record is information only: it holds back no later work.
     ar.atomic(pending,{"purpose":"focused_edit","package":package,"view_id":view_id,
         "window":e.window,"display_id":e.a.display_id,"before_sha256":digest(expected),
-        "after_sha256":digest(target)},create=True)
+        "after_sha256":digest(target)})
     try:e.a.act("set_text",n["id"],effect="edit",text=target)
     except rt.CommandError as error:
         if isinstance(error.data,dict) and error.data.get("action_dispatched") is False:pending.unlink()
@@ -142,7 +141,6 @@ class Editor:
         self.a=a;self.hint=hint;self.view_id=view_id;self.window=None;self.require_fixture=require_fixture
     def observe(self):
         f=self.a.observe(True)
-        if f.get("truncated") or f.get("sensitive_fields_omitted"):raise RuntimeError("Incomplete or sensitive input window")
         if self.require_fixture and not any(n.get("text")=="POCO TEST LAB" for n in f["nodes"]):raise RuntimeError("Fixture not verified")
         if self.window is not None and f["window"]!=self.window:raise RuntimeError("Editor window changed")
         self.window=f["window"]

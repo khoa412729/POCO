@@ -25,7 +25,7 @@ internal const val JOB_BUDGET_MS=60000L
 internal const val STEP_TIMEOUT_MS=5000L
 internal val jobIdPattern=Regex("[a-f0-9]{32}")
 
-/** Existing request schema and authorization validation. */
+/** Existing request schema. */
 internal fun jobStr(o: JsonObject, k: String): String? =
     o.get(k)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
 internal fun jobBool(o: JsonObject, k: String): Boolean? =
@@ -70,9 +70,7 @@ private fun jobStep(s: JsonObject) {
     if(kind=="open") { jobPackageName(s); jobDisplay(s) }
     if(target==null) return
     inside("target") { jobSelector(target) }
-    if(kind=="click") needArgument(jobStr(s,"effect") in setOf("navigate","edit","copy","send","delete","purchase"),"effect")
-    else {
-        needArgument(jobStr(s,"expected_before")!=null,"expected_before")
+    if(kind=="set_text") {
         needArgument(jobStr(s,"text")!=null,"text")
         // The result is checked on the editor that was written.
         needArgument(jobPackageName(target)==jobPackageName(post),"post.package")

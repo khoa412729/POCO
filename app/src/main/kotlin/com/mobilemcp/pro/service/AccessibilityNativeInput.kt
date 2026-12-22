@@ -1,7 +1,6 @@
 package com.mobilemcp.pro.service
 
 import android.os.SystemClock
-import android.text.InputType
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
 import java.util.concurrent.FutureTask
@@ -15,9 +14,22 @@ internal data class InputBinding(
     val imeOptions: Int,
     val actionId: Int
 ) {
-    fun standardSearch() = actionId == 0 &&
-        (imeOptions and EditorInfo.IME_MASK_ACTION) == EditorInfo.IME_ACTION_SEARCH
+    fun editorAction() = editorAction(actionId, imeOptions)
 }
+
+/** What the keyboard's action key would do here; Search where the editor names nothing. */
+internal fun editorAction(actionId: Int, imeOptions: Int): Int = when {
+    actionId != 0 -> actionId
+    imeOptions and EditorInfo.IME_MASK_ACTION > EditorInfo.IME_ACTION_NONE -> imeOptions and EditorInfo.IME_MASK_ACTION
+    else -> EditorInfo.IME_ACTION_SEARCH
+}
+
+private val keyNames = mapOf("left" to "DPAD_LEFT", "right" to "DPAD_RIGHT", "up" to "DPAD_UP", "down" to "DPAD_DOWN",
+    "backspace" to "DEL", "delete" to "FORWARD_DEL", "home" to "MOVE_HOME", "end" to "MOVE_END")
+
+/** Android's number for a key by its short or Android name; null when Android has no such key. */
+internal fun editingKey(name: String, codeOf: (String) -> Int): Int? =
+    codeOf("KEYCODE_" + (keyNames[name.lowercase()] ?: name.uppercase().removePrefix("KEYCODE_"))).takeIf { it != 0 }
 
 @android.annotation.TargetApi(33)
 private fun AccessibilityRuntime.inputBinding(expected: String, remaining: Long): InputBinding? {
@@ -27,12 +39,6 @@ private fun AccessibilityRuntime.inputBinding(expected: String, remaining: Long)
         val im = service.inputMethod ?: return@FutureTask null
         val info = im.currentInputEditorInfo ?: return@FutureTask null
         if (!im.currentInputStarted || info.packageName != expected) return@FutureTask null
-        val kind = info.inputType and InputType.TYPE_MASK_CLASS
-        val variation = info.inputType and InputType.TYPE_MASK_VARIATION
-        if (kind != InputType.TYPE_CLASS_TEXT ||
-            variation in setOf(InputType.TYPE_TEXT_VARIATION_PASSWORD,
-                InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
-                InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)) return@FutureTask null
         val ic = im.currentInputConnection ?: return@FutureTask null
         InputBinding(inputGeneration.get(), ic, info.imeOptions, info.actionId)
     }
@@ -66,7 +72,7 @@ internal fun AccessibilityRuntime.focusedEditorMatches(
         val focus = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
         try {
             if (focus != node || !focus.isFocused || !focus.isEditable || !focus.isEnabled ||
-                sensitive(focus) || focus.editorValue() != text ||
+                focus.editorValue() != text ||
                 focus.textSelectionStart != start || focus.textSelectionEnd != end) return false
             val global = service.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
             return try { global == focus && global.windowId == frame.window } finally { global.recycle() }

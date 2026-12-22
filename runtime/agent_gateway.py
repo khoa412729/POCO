@@ -54,7 +54,6 @@ def local_search_identity(app):
         raise ValueError("Expected named route or package|view_id")
     return package,view_id
 def check_navigation_target(c,pkg,target):
-    if not nav.target_admitted(pkg,target):raise ValueError("Unreviewed target")
     nav.ready(c)
     if c("ui-current").get("package")!=pkg:
         return {"package":pkg,"verified":True,"matched":False,"read_only":True}
@@ -72,11 +71,10 @@ def check_local_search(c,app,expected):
     if value(second)!=v or e.layout!=layout:raise RuntimeError("Search readback changed")
     return {"package":pkg,"verified":True,"matched":v==expected,"read_only":True}
 # Adopt the existing authenticated semantic node API; no unbound coordinates.
-def dispatch_control(c,package,view_id,label,effect,confirmed):
+def dispatch_control(c,package,view_id,label,effect="navigate",confirmed=False):
     a=u.Agent(package,c)
     if c("ui-current").get("package")!=package:raise RuntimeError("Expected foreground app absent")
     f=a.observe(True)
-    if f.get("truncated") or f.get("sensitive_fields_omitted"):raise RuntimeError("Incomplete or sensitive window")
     hits=[n for n in f["nodes"] if n.get("view_id")==view_id and n.get("clickable") and n.get("enabled") and label in (n.get("text"),n.get("description"))]
     if len(hits)!=1:raise RuntimeError("Target control absent or ambiguous")
     result=a.act("click",hits[0]["id"],effect=effect,confirmed=confirmed)
@@ -96,12 +94,12 @@ def interaction_status(c):
     import realtime_runtime as real
     ready=real.production_status(c)
     if not ready["available"]["semantic"]:
-        reason="CAPTURE_ACTIVE" if ready["live_projection"] else real.screen_reason(ready) or "RUNTIME_NOT_READY"
+        reason=real.screen_reason(ready) or "RUNTIME_NOT_READY"
         return {"verified":True,"available":False,"reason":reason}
     try:pkg=c("ui-current").get("package")
     except RuntimeError as err:
         if u.failure_code(err) not in u.WINDOW_UNAVAILABLE:raise
-        return {"verified":True,"available":False,"reason":"NO_ACCESSIBLE_WINDOW"}
+        return {"verified":True,"available":False,"reason":real.no_window(ready)}
     if not isinstance(pkg,str) or not pkg:
         raise RuntimeError("Foreground identity unverified")
     literal(pkg,"package")
@@ -123,7 +121,6 @@ def literal(v,t):
     if t=="authorization":
         if type(v) is not bool:raise ValueError("Explicit boolean authorization required")
         return v
-    if t=="ui_effect" and v not in ("navigate","edit","copy","send","delete","purchase"):raise ValueError("Unknown effect")
     if not isinstance(v,str):raise ValueError("Expected string")
     if t=="template_transform":
         from local_vision import template_transform
@@ -142,14 +139,15 @@ def literal(v,t):
     if t=="package" and not re.fullmatch(r"[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+",v):raise ValueError("Invalid package")
     if t=="sample_mode" and v not in {"semantic","visual","auto"}:raise ValueError("Sample mode")
     if t=="label_mode" and v not in {"semantic","visual","auto"}:raise ValueError("Label mode")
-    if t=="ui_label" and (not v.strip() or not count_ok(len(v),"MAX_LABEL_CHARS") or any(ord(x)<32 for x in v)):raise ValueError("Invalid UI label")
+    if t=="ui_label" and (not v.strip() or not count_ok(len(v),"MAX_LABEL_CHARS")):raise ValueError("Invalid UI label")
     if t=="control_state" and v not in {"present","enabled","checked","unchecked"}:raise ValueError("Control state")
     if t=="goal" and v not in NAV:raise ValueError("Unsupported navigation goal")
-    if t=="filename" and (not v or not count_ok(len(v),"MAX_FILENAME_CHARS") or v in {".",".."} or "/" in v or "\\" in v or any(ord(x)<32 for x in v)):raise ValueError("Invalid exact filename")
+    if t=="filename" and (not v or not count_ok(len(v),"MAX_FILENAME_CHARS")):raise ValueError("Invalid file path")
     if t=="sha256" and not re.fullmatch(r"[a-f0-9]{64}",v):raise ValueError("Invalid hash")
     if t=="language" and not re.fullmatch(r"[\w-]+(?:\+[\w-]+)*",v):raise ValueError("Invalid OCR language")
     if t=="view_id" and not re.fullmatch(r"[A-Za-z0-9_.]+:id/[A-Za-z0-9_]+",v):raise ValueError("Invalid exact view ID")
     return v
+OPTIONAL={"effect","confirmed"}
 def validate(plan):
     if not isinstance(plan,list) or not count_ok(len(plan),"MAX_PLAN_STEPS"):raise ValueError("Invalid plan size or owner limit")
     seen={}
@@ -157,10 +155,9 @@ def validate(plan):
         if not isinstance(step,dict) or set(step)!={"id","op","args"}:raise ValueError("Invalid step fields")
         sid,op,args=step["id"],step["op"],step["args"]
         if not isinstance(sid,str) or not re.fullmatch(r"[a-z][a-z0-9_]*",sid) or sid in seen:raise ValueError("Invalid or duplicate step ID")
-        if not isinstance(op,str) or op not in SCHEMA or not isinstance(args,dict) or set(args)!=set(SCHEMA[op]):raise ValueError("Unsupported operation or arguments")
-        for k,t in SCHEMA[op].items():
-            v=args[k]
-            if t=="authorization" and type(v) is not bool:raise ValueError("Authorization must be explicit")
+        if not isinstance(op,str) or op not in SCHEMA or not isinstance(args,dict) or set(SCHEMA[op])-OPTIONAL-set(args) or set(args)-set(SCHEMA[op]):raise ValueError("Unsupported operation or arguments")
+        for k,v in args.items():
+            t=SCHEMA[op][k]
             if isinstance(v,dict):
                 if set(v)!={"from","field"} or not isinstance(v["from"],str) or not isinstance(v["field"],str):raise ValueError("Invalid typed reference")
                 producer=seen.get(v["from"])
@@ -182,14 +179,13 @@ def inspect(c,pkg):
     f=stable_screen(c,pkg)
     return {"package":pkg,"node_count":len(f["nodes"]),"editable_count":sum(bool(n.get("editable")) for n in f["nodes"]),"clickable_count":sum(bool(n.get("clickable")) for n in f["nodes"]),"geometry_verified":True}
 def discover_controls(f):
-    if f.get("truncated") or f.get("sensitive_fields_omitted"):raise RuntimeError("Incomplete or sensitive window")
     controls=[]
     for n in f["nodes"]:
         if n.get("enabled",True) and any(n.get(k) for k in ("clickable","editable","scrollable")):
             controls.append({k:n[k] for k in ("view_id","class","bounds","clickable","editable","scrollable") if k in n})
     return controls
 def empty_search_exit(f,pkg):
-    if f.get("package")!=pkg or f.get("truncated") or f.get("sensitive_fields_omitted"):return None
+    if f.get("package")!=pkg:return None
     editors=[n for n in f["nodes"] if n.get("editable")]
     if len(editors)!=1:return None
     n=editors[0]
@@ -204,7 +200,7 @@ def downloads(c):
     pkg="com.alphainventor.filemanager"
     a=rt.open_app(pkg,c)
     def titled(f,title):
-        return not f.get("truncated") and not f.get("sensitive_fields_omitted") and sum(n.get("view_id")==pkg+":id/title" and n.get("text")==title for n in f["nodes"])==1
+        return sum(n.get("view_id")==pkg+":id/title" and n.get("text")==title for n in f["nodes"])==1
     f=rt.settled_content(a);actions=0
     if text_viewer(f,pkg):
         a.act("back");actions+=1
@@ -224,7 +220,7 @@ def downloads(c):
     return {"status":"PASS","actions":actions+1}
 def text_file_row(f,name,*,search=False):
     pkg="com.alphainventor.filemanager"
-    if f.get("package")!=pkg or f.get("truncated") or f.get("sensitive_fields_omitted"):raise RuntimeError("Incomplete File Manager window")
+    if f.get("package")!=pkg:raise RuntimeError("Incomplete File Manager window")
     title="Search: Downloads" if search else "Downloads"
     if sum(n.get("view_id")==pkg+":id/title" and n.get("text")==title for n in f["nodes"])!=1:raise RuntimeError("Downloads not verified")
     hits=[n for n in f["nodes"] if n.get("text")==name and n.get("view_id")==pkg+":id/filename" and not n.get("editable")]
@@ -286,7 +282,6 @@ def search_download_row(c,name):
 
 def open_text_file(c,p):
     import reliability_runtime as rel
-    if p.suffix.lower()!=".txt":raise RuntimeError("Only plain text files supported")
     content=rel.text_read(p)
     if not content.strip():raise RuntimeError("Empty text viewer content")
     pkg="com.alphainventor.filemanager"
@@ -324,17 +319,14 @@ def matching_marker(f,pkg,view_id,label):
     return sum(n.get("view_id")==view_id and not n.get("editable") and (n.get("text")==label or n.get("description")==label) for n in f["nodes"])==1
 def handoff_target(f,pkg,view_id,label):
     if f.get("package")!=pkg or not rt.geometry_valid(f):raise RuntimeError("Incomplete source window")
-    hits=[n for n in f["nodes"] if n.get("view_id")==view_id and n.get("text")==label and n.get("enabled",True) and not n.get("editable") and not n.get("checkable")]
+    hits=[n for n in f["nodes"] if n.get("view_id")==view_id and n.get("text")==label and n.get("enabled",True)]
     if len(hits)!=1:raise RuntimeError("Source link absent or ambiguous")
     ident=ex.gr.target_node(f,label)
     target=next(n for n in f["nodes"] if n.get("id")==ident)
-    if target.get("editable") or target.get("checkable") or not target.get("enabled",True):raise RuntimeError("Source is not a navigation control")
     return ident
 def handoff(c,package,view_id,label,destination,marker_id,marker):
     # ChatGPT names both endpoints and exact visible controls. No open-app fallback,
     # implicit destination authorization, arbitrary visual clicks, or replay.
-    if package==destination:raise ValueError("Cross-app destination required")
-    if not(view_id.startswith(package+":id/") or view_id.startswith("android:id/")) or not(marker_id.startswith(destination+":id/") or marker_id.startswith("android:id/")):raise ValueError("Resource package mismatch")
     # Explicit source and destination are verified at execution time.
     current=c("ui-current").get("package")
     if current==destination:
@@ -352,7 +344,6 @@ def handoff(c,package,view_id,label,destination,marker_id,marker):
         if current==destination:
             f=rt.settled_window(u.Agent(destination,c),True,lambda z:matching_marker(z,destination,marker_id,marker),timeout=max(.1,deadline-time.monotonic()))
             return {"package":destination,"status":"PASS","verified":True,"actions":1,"elapsed_ms":round((time.monotonic()-started)*1000),"backend":"accessibility"}
-        if current!=package:raise RuntimeError("Unexpected destination; no replay")
         time.sleep(.18)
     raise RuntimeError("Destination not verified; no replay")
 def read_foreground_text(c,pkg,view_id):

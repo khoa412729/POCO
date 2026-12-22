@@ -1,13 +1,11 @@
 """Bounded semantic viewport exploration, no arbitrary clicks or raw text export."""
 import hashlib,json,time
 import universal_runtime as rt,realtime_runtime as rr,adaptive_navigation as nav
-CLASSES={"androidx.recyclerview.widget.RecyclerView","android.widget.ListView","android.widget.ScrollView","androidx.core.widget.NestedScrollView"}
 def scope(f,pkg):
-    if f.get("package")!=pkg or not rt.geometry_valid(f) or any(n.get("editable") for n in f["nodes"]):
-        raise RuntimeError("Unverified or editing viewport")
-    candidates=[n for n in f["nodes"] if n.get("scrollable") and n.get("enabled") and n.get("class") in CLASSES and not n.get("editable") and not n.get("checkable") and rr.contains(f["geometry"]["window_bounds"],n.get("bounds",[]))]
-    if len(candidates)!=1:raise RuntimeError("Scrollable viewport absent or ambiguous")
-    return candidates[0]
+    if f.get("package")!=pkg or not rt.geometry_valid(f):raise RuntimeError("Unverified viewport")
+    candidates=[n for n in f["nodes"] if n.get("scrollable") and n.get("enabled") and not n.get("editable") and rr.contains(f["geometry"]["window_bounds"],n.get("bounds",[]))]
+    if not candidates:raise RuntimeError("Scrollable viewport absent")
+    return max(candidates,key=lambda n:(n["bounds"][2]-n["bounds"][0])*(n["bounds"][3]-n["bounds"][1]))
 SETTINGS="com.android.settings"
 SETTINGS_LIST=SETTINGS+":id/scroll_headers"
 def settings_home(f):
@@ -28,7 +26,6 @@ def scroll_action(f,n,direction):
     # reviewed vertical gesture *before* dispatch, not after an uncertain action.
     if direction=="backward" and settings_home(f):
         l,t,r,b=n["bounds"];w=r-l;h=b-t
-        if w<120 or h<320:raise RuntimeError("Viewport too small")
         x=int(l+w*.50);y=int(t+h*.22);end_y=int(t+h*.82)
         root=f["geometry"].get("root_bounds",[])
         if not rr.contains(root,[x,y,x+1,end_y+1]):raise RuntimeError("Gesture outside verified root")
@@ -44,14 +41,12 @@ def signature(f,n):
     data=[tuple(q.get(k) for k in ("class","view_id","text","description","bounds")) for q in f["nodes"] if rr.contains(n["bounds"],q.get("bounds",[]))]
     return hashlib.sha256(json.dumps(data,ensure_ascii=False).encode()).digest()
 def match(f,label):
-    hits=rr.semantic_matches(f,label)
-    if len(hits)>1:raise RuntimeError("Ambiguous label")
-    return len(hits)==1
+    return bool(rr.semantic_matches(f,label))
 def explore(c,pkg,label,direction):
     if direction not in {"forward","backward"}:raise ValueError("Unsupported direction")
     nav.ready(c);a=rt.open_app(pkg,c,include_text=True);f=a.frame
     def safe(z):
-        if z.get("package")!=pkg or not rt.geometry_valid(z) or any(n.get("editable") for n in z["nodes"]):raise RuntimeError("Unverified or editing viewport")
+        if z.get("package")!=pkg or not rt.geometry_valid(z):raise RuntimeError("Unverified viewport")
         return z
     def result(found,actions,reason):
         return {"package":pkg,"verified":True,"matched":found,"actions":actions,"status":reason,"read_only":True,"stored_frames":0}
