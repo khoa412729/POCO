@@ -2,7 +2,7 @@
 No arbitrary clicks, no state mutation outside reversible navigation, no replay."""
 import time
 import ui_agent as u, universal_runtime as rt, realtime_runtime as rr
-import adaptive_runtime as ad, execution_engine as ex
+import execution_engine as ex
 
 CLOCK="com.android.deskclock"
 CLOCK_LABELS=("Báo thức","Đồng hồ thế giới","Bấm giờ","Hẹn giờ")
@@ -35,7 +35,7 @@ def tab_state(group,f):
     if group=="calculator" and state=="standard" and not {"0","1","2"}<=labels:return None
     return state
 def move_tab(a,group,goal):
-    f=ad.stable(a);source=tab_state(group,f)
+    f=rt.settled_content(a);source=tab_state(group,f)
     if source is None:raise RuntimeError("Unknown screen; no navigation")
     if source==goal:return {"status":"ALREADY_DONE","from":source,"to":goal,"actions":0}
     label=TABS[group][1][goal]
@@ -55,7 +55,7 @@ def converter_page(f):
 def tab_goal(c,goal):
     group,state=goal.split(".",1)
     a=rt.open_app(TABS[group][0],c)
-    if converter_page(ad.stable(a)):
+    if converter_page(rt.settled_content(a)):
         a.act("back")
         for _ in range(10):
             time.sleep(.22)

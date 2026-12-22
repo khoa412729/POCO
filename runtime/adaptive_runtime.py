@@ -1,5 +1,5 @@
 """Stable observations and verified navigation. No destructive actions."""
-import time,json
+import time
 class OrderedPageSearch:
     """Semantic scroll planning for an ordered collection, independent of UI backend.
     Supply recognized catalog anchors; do not use animated full-frame hashes as page identity.
@@ -34,14 +34,3 @@ def wait_transition(observe,destination,*,timeout,source=None,retry=None,retry_a
             retry(last);retried=True;end=max(end,clock()+recovery_time)
         sleep(.2)
     return None
-
-def key(f):
-    g=f.get("geometry",{})
-    return (f["window"],json.dumps(g,sort_keys=True),tuple((n.get("class"),tuple(n.get("bounds",[])),n.get("text"),n.get("description")) for n in f["nodes"] if n.get("clickable")))
-def stable(a,attempts=10):
-    prev=None
-    for _ in range(attempts):
-        f=a.observe(True); k=key(f)
-        if k==prev:return f
-        prev=k;time.sleep(.2)
-    raise RuntimeError("Window not stable")

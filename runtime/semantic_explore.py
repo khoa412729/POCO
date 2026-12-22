@@ -82,18 +82,8 @@ def explore(c,pkg,label,direction):
             return signature(q,nq)!=before
         # Geometry may settle before the list animation ends. Verify stable
         # content for a bounded interval, never dispatch during settling.
-        deadline=min(end,time.monotonic()+6);last=None;stable_since=None;f=None
-        while time.monotonic()<deadline:
-            q=safe(a.observe(True))
-            if changed(q):
-                sig=signature(q,scope(q,pkg));now=time.monotonic()
-                if sig!=last:stable_since=now
-                elif stable_since is not None and now-stable_since>=.45:
-                    f=q;break
-                last=sig
-            else:last=None;stable_since=None
-            time.sleep(.18)
-        if f is None:raise RuntimeError("Viewport content not settled; no further action")
+        f=rt.settled_window(a,True,changed,timeout=min(end-time.monotonic(),6),key=lambda q:signature(q,scope(q,pkg)),
+                            error="Viewport content not settled; no further action")
         if match(f,label):
             z=safe(a.observe(True))
             if z["window"]!=window or z["geometry"]!=geometry or binding(scope(z,pkg))!=key or not match(z,label):raise RuntimeError("Label changed")

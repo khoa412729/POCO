@@ -2,7 +2,10 @@
 import sys,unittest
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from unittest.mock import patch
+import graph_runner as gr
 from graph_runner import has,run,target_node
+GEOMETRY={"display_id":0,"window_bounds_verified":True,"window_bounds":[0,0,100,100],"display_size":[100,100]}
 
 class GraphRunnerTests(unittest.TestCase):
     def test_contract(self):
@@ -11,7 +14,7 @@ class GraphRunnerTests(unittest.TestCase):
             pkg="test.app"
             def __init__(self,s,mode="normal"):self.s=s;self.mode=mode;self.calls=0
             def open(self):pass
-            def observe(self,_):return {"nodes":[{"id":"1","text":self.s.upper(),"clickable":True}]}
+            def observe(self,_):return {"window":1,"geometry":GEOMETRY,"nodes":[{"id":"1","text":self.s.upper(),"clickable":True}]}
             def act(self,*args):
                 self.calls+=1
                 if self.mode=="stale" and self.calls==1:raise RuntimeError("Node changed; observe again")
@@ -19,7 +22,9 @@ class GraphRunnerTests(unittest.TestCase):
                 self.s={"a":"b","b":"c"}[self.s]
         for start,count in [("a",2),("b",1),("c",0)]:
             a=Fake(start);out=run(g,a,"c",lambda _:None);assert out["actions"]==count and out["status"] in {"PASS","ALREADY_DONE"}
-        assert run(g,Fake("x"),"c",lambda _:None)["status"]=="UNKNOWN_STATE"
+        clock=iter(range(100))
+        with patch.object(gr.rt.time,"monotonic",lambda:next(clock)),patch.object(gr.rt.time,"sleep",lambda _:None):
+            with self.assertRaisesRegex(RuntimeError,"No known navigation state"):run(g,Fake("x"),"c")
         a=Fake("a","stale");assert run(g,a,"c",lambda _:None)["refreshes"]==1
         a=Fake("a","timeout")
         try:run(g,a,"c",lambda _:None);assert False

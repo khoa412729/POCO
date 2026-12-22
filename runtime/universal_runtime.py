@@ -80,22 +80,29 @@ class Session:
 def geometry_valid(f):
     return bool(u.window_geometry(f.get("geometry",{})) and f.get("nodes") and
                 not f.get("truncated") and not f.get("sensitive_fields_omitted"))
-def settled_window(a,include_text=False,predicate=lambda f:True,timeout=7):
-    deadline=time.monotonic()+timeout;previous=None;stable_since=None
+def window_key(f):return f["window"],f["geometry"]
+def content_key(f):
+    """Also the controls: a page can still slide in after its window has settled."""
+    return window_key(f),[(n.get("class"),n.get("bounds"),n.get("text"),n.get("description")) for n in f["nodes"] if n.get("clickable")]
+def settled_window(a,include_text=False,predicate=lambda f:True,timeout=7,*,key=window_key,hold=.45,error="Stable app window not verified; no action"):
+    """Observe until `predicate` accepts the frame and `key` stays the same for `hold` seconds.
+
+    The one settle loop. With hold=0 two equal frames in a row are enough. Only a window in transition is
+    observed again; `predicate` may raise to stop at once.
+    """
+    deadline=time.monotonic()+timeout;previous=None;since=None
     while time.monotonic()<deadline:
         try:f=a.observe(include_text)
         except RuntimeError as e:
-            if str(e) not in {"App changed or window restricted","Wrong window","UI request failed","Window geometry changed; observe again","Screen changed; observe again","Requested window unavailable"}:raise
-            previous=None;stable_since=None;time.sleep(.2);continue
+            if str(e) not in {"Wrong window","Requested window unavailable","Window geometry unavailable"}:raise
+            previous=None;time.sleep(.2);continue
         if f.get("sensitive_fields_omitted"):raise RuntimeError("Sensitive window")
-        key=(f["window"],f.get("geometry"))
-        if geometry_valid(f) and predicate(f):
-            if key!=previous:stable_since=time.monotonic()
-            elif stable_since is not None and time.monotonic()-stable_since>=.45:return f
-            previous=key
-        else:previous=None;stable_since=None
-        time.sleep(.18)
-    raise RuntimeError("Stable app window not verified; no action")
+        current=key(f) if geometry_valid(f) and predicate(f) else None
+        if current is None or current!=previous:since=time.monotonic()
+        elif time.monotonic()-since>=hold:return f
+        previous=current;time.sleep(.18)
+    raise RuntimeError(error)
+def settled_content(a):return settled_window(a,True,key=content_key,hold=0)
 # Only a previously verified read-only child activity may be unwound.
 # Unknown packages, arbitrary pages, editors, and sensitive windows remain blocked.
 RESTORED_CHILDREN={
@@ -120,7 +127,7 @@ def restore_parent(pkg,c,child):
     parent=u.Agent(pkg,c)
     settled_window(parent,True,lambda f:f.get("package")==pkg and sum(n.get("view_id")==vid and n.get("text")==label for n in f["nodes"])==1)
     return parent
-def open_app(pkg,c,*,include_text=False):
+def open_app(pkg,c,*,include_text=False,key=window_key):
     a=u.Agent(pkg,c)
     try:current=c("ui-current",{"package":pkg}).get("package")
     except RuntimeError as e:
@@ -141,7 +148,7 @@ def open_app(pkg,c,*,include_text=False):
                 if (pkg,current) in RESTORED_CHILDREN:
                     return restore_parent(pkg,c,current)
                 time.sleep(.18)
-    settled_window(a,include_text)
+    settled_window(a,include_text,key=key)
     return a
 def receipt(records):
     # No screen contents, file names, screenshots or message text in receipts.

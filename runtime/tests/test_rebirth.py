@@ -182,16 +182,13 @@ class RebirthTests(unittest.TestCase):
         self.assertEqual(done["state"],"DONE")
         self.assertEqual(calls,["navigate_tab_auto","check_navigation_target"])
 
-    def test_stable_screen_waits_through_a_changing_first_frame(self):
+    def test_stable_screen_waits_until_a_loading_page_stops_growing(self):
         geometry={"window_bounds_verified":True,"display_id":0,"window_bounds":[0,0,720,1280],"display_size":[720,1280]}
-        def frame(window,count):
-            return {"window":window,"geometry":dict(geometry),"nodes":[{"id":i} for i in range(count)]}
-        frames=[frame("w",3),frame("w",4),frame("w",4)]
-        class Fake:
-            def __init__(self):self.frame=frame("w",2)
-            def observe(self,include_text=False):
-                self.frame=frames.pop(0);return self.frame
-        with patch.object(gw.rt,"open_app",lambda pkg,c,include_text=False:Fake()),patch.object(gw.time,"sleep",lambda _:None):
-            f=gw.stable_screen(lambda action:{"package":"com.example"},"com.example")
-        self.assertEqual(len(f["nodes"]),4)
-        self.assertEqual(frames,[])
+        counts=[2,3,4];clock=iter(i/4 for i in range(100))
+        def call(action,params=None):
+            if action!="observe":return {"package":"com.example"}
+            count=counts.pop(0) if len(counts)>1 else counts[0]
+            return {"package":"com.example","snapshot":"s","window":1,"geometry":geometry,"nodes":[{"id":i} for i in range(count)]}
+        with patch.object(gw.time,"sleep",lambda _:None),patch.object(gw.time,"monotonic",lambda:next(clock)):
+            f=gw.stable_screen(call,"com.example")
+        self.assertEqual((len(f["nodes"]),counts),(4,[4]))
