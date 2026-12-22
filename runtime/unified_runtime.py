@@ -10,7 +10,7 @@ import ui_agent as u,universal_runtime as rt,realtime_runtime as rr
 import agent_gateway as gw,autonomous_runtime as ar
 BASE=u.BASE
 VERSION="7.0.0"
-ADOPTION_REVISION=7
+ADOPTION_REVISION=8
 def category(op):
     try:return gw.CAPABILITIES[op][0]
     except KeyError:raise ValueError("Unknown capability") from None
@@ -109,12 +109,6 @@ def catalog():
             'forward_only': True,
             'resume_supported': True,
             'resume': '--adaptive-resume ID GRAPH',
-        },
-        'goal_agent': {
-            'version': '7.1-rc1',
-            'max_goals': gw.owner_count('MAX_GOALS'),
-            'resume': 'verified_milestone_boundary',
-            'dynamic_strategy': True,
         },
     }
 
@@ -526,18 +520,6 @@ def main():
     if len(sys.argv)==4 and sys.argv[1] in ("--virtual-session","--virtual-sdk-session","--auto-session","--local-session","--physical-session"):
         serve_virtual(sys.argv[2],sys.argv[3],sdk_controls=sys.argv[1]!="--virtual-session",auto=sys.argv[1]=="--auto-session",local=sys.argv[1]=="--local-session",physical=sys.argv[1]=="--physical-session");return
     if sys.argv[1:]==['--skill-context']:print(json.dumps(uhci_context(True),ensure_ascii=True));return
-    if len(sys.argv)>=3 and sys.argv[1] in {"--goal-validate","--goal-execute","--goal-resume"}:
-        import goal_agent as ga
-        mode=sys.argv[1]
-        if len(sys.argv)!=(4 if mode=="--goal-resume" else 3):raise ValueError("Invalid goal command")
-        task=ga.validate(json.loads(sys.argv[-1]))
-        if mode=="--goal-validate":
-            print(json.dumps({"valid":True,"goals":len(task["goals"])}));return
-        with open(BASE/"workflow.lock","a") as lock:
-            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-            d,p=ga.load(sys.argv[2]) if mode=="--goal-resume" else ga.create(task)
-            with rt.Session() as sess:d=ga.advance(sess.call,task,d,p)
-            print(json.dumps(d,ensure_ascii=False));return
     if (len(sys.argv)==3 and sys.argv[1] in {"--adaptive-validate","--adaptive-execute"}) or (len(sys.argv)==4 and sys.argv[1]=="--adaptive-resume"):
         import adaptive_task as at
         graph=at.validate(json.loads(sys.argv[-1]))

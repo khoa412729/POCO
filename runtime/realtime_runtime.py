@@ -2,7 +2,7 @@
 Each call names one package. No daemon, cloud API, screen recording or game control.
 """
 import math,statistics,time
-import ui_agent as u,universal_runtime as rt,input_runtime as ir
+import ui_agent as u,universal_runtime as rt
 import vision_agent as v,local_vision as lv,visual_focus as vf,autonomous_runtime as ar
 BASE=u.BASE
 PERIOD=1/15

@@ -2,7 +2,7 @@
 import sys,unittest
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from graph_runner import run
+from graph_runner import has,run,target_node
 
 class GraphRunnerTests(unittest.TestCase):
     def test_contract(self):
@@ -24,5 +24,15 @@ class GraphRunnerTests(unittest.TestCase):
         a=Fake("a","timeout")
         try:run(g,a,"c",lambda _:None);assert False
         except RuntimeError:assert a.calls==1
+
+    def test_label_target_uses_its_single_clickable_container(self):
+        label={"text":"Wi-Fi","bounds":[10,10,40,20]}
+        row={"id":"row","clickable":True,"bounds":[0,0,80,50]}
+        self.assertTrue(has({"nodes":[label]},["Wi-Fi"]))
+        self.assertFalse(has({"nodes":[label]},["Wi-Fi","Bluetooth"]))
+        self.assertEqual(target_node({"nodes":[label,row]},"Wi-Fi"),"row")
+        self.assertEqual(target_node({"nodes":[dict(label,id="n",clickable=True)]},"Wi-Fi"),"n")
+        for nodes in ([],[label],[label,label,row],[label,row,dict(row,id="other")]):
+            with self.assertRaises(RuntimeError):target_node({"nodes":nodes},"Wi-Fi")
 
 if __name__=="__main__":unittest.main()

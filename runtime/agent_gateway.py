@@ -1,7 +1,7 @@
 """Typed plan gateway. ChatGPT plans; POCO executes bounded, verified capabilities."""
 import time,re,os
 from pathlib import Path
-import ui_agent as u,universal_runtime as rt,execution_engine as ex,goal_runtime as gr,exploration_runtime as er,adaptive_runtime as ad
+import ui_agent as u,universal_runtime as rt,execution_engine as ex,adaptive_navigation as nav,adaptive_runtime as ad
 BASE=u.BASE
 from autonomous_runtime import owner_count,owner_duration,count_ok
 # op -> category, typed arguments, referenceable output fields
@@ -44,8 +44,8 @@ CAPABILITIES={
 SCHEMA={name:spec[1] for name,spec in CAPABILITIES.items()}
 OUTPUTS={name:spec[2] for name,spec in CAPABILITIES.items()}
 
-NAV=set(gr.GOALS)|ex.settings_goals()
-NAV |= {"gallery.photos","gallery.collections","calculator.standard","calculator.conversion","files.downloads"} | {"converter."+x for x in (*er.SAFE,"menu")}
+TAB_GOALS={group+"."+state for group,(_,tabs) in nav.TABS.items() for state in tabs}
+NAV=TAB_GOALS|ex.settings_goals()|{"files.downloads"}
 # Named app routes can prepare a search. Explicit package|view_id uses an already focused editor.
 LOCAL_SEARCH_APPS={name:ex.SEARCH[name] for name in ("filemanager_plus","google_files")}
 def local_search_identity(app):
@@ -55,7 +55,6 @@ def local_search_identity(app):
         raise ValueError("Expected named route or package|view_id")
     return package,view_id
 def check_navigation_target(c,pkg,target):
-    import adaptive_navigation as nav
     if not nav.target_admitted(pkg,target):raise ValueError("Unreviewed target")
     nav.ready(c)
     if c("ui-current").get("package")!=pkg:
@@ -64,7 +63,6 @@ def check_navigation_target(c,pkg,target):
     return {"package":pkg,"verified":True,"matched":state is not None and state["selected"]==target,"read_only":True}
 def check_local_search(c,app,expected):
     from input_runtime import ExactFocusedEditor,value
-    import adaptive_navigation as nav
     pkg,vid=local_search_identity(app);nav.ready(c)
     if c("ui-current").get("package")!=pkg:
         return {"package":pkg,"verified":True,"matched":False,"read_only":True}
@@ -331,15 +329,7 @@ def open_text_file(c,p):
 def navigate(c,goal):
     if goal=="files.downloads":
         d=downloads(c)
-    elif goal.startswith("converter."):
-        target=goal.split(".",1)[1];a=rt.open_app(er.PKG,c);source=er.state(ad.stable(a))
-        if source not in set(er.SAFE)|{"menu"}:a=er.open_menu(c);source="menu"
-        d=er.transition(a,target)
-    elif goal.startswith(("calculator.","gallery.")):
-        if goal.startswith("calculator."):
-            a=rt.open_app(er.PKG,c)
-            if er.state(ad.stable(a)) in er.SAFE:er.transition(a,"menu")
-        d=gr.tab_goal(c,goal)
+    elif goal in TAB_GOALS:d=nav.tab_goal(c,goal)
     else:d=ex.invoke(c,goal)
     if d.get("status") not in {"PASS","ALREADY_DONE"}:raise RuntimeError("Navigation unverified")
     return {"goal":goal,"verified":True}
@@ -350,8 +340,7 @@ def handoff_target(f,pkg,view_id,label):
     if f.get("package")!=pkg or not rt.geometry_valid(f):raise RuntimeError("Incomplete source window")
     hits=[n for n in f["nodes"] if n.get("view_id")==view_id and n.get("text")==label and n.get("enabled",True) and not n.get("editable") and not n.get("checkable")]
     if len(hits)!=1:raise RuntimeError("Source link absent or ambiguous")
-    import recipe_runner as recipe
-    ident=recipe.target_node(f,label)
+    ident=ex.gr.target_node(f,label)
     target=next(n for n in f["nodes"] if n.get("id")==ident)
     if target.get("editable") or target.get("checkable") or not target.get("enabled",True):raise RuntimeError("Source is not a navigation control")
     return ident
@@ -401,8 +390,7 @@ def dispatch(c,op,args):
     if op=="check_navigation_target":return check_navigation_target(c,args["package"],args["target"])
     if op=="check_local_search":return check_local_search(c,args["app"],args["expected"])
     if op in {"discover_navigation","navigate_tab_auto"}:
-        import adaptive_navigation as nav
-        return nav.discover(c,args["package"]) if op=="discover_navigation" else nav.navigate(c,args["package"],args["target"])
+            return nav.discover(c,args["package"]) if op=="discover_navigation" else nav.navigate(c,args["package"],args["target"])
     if op=="interaction_status":return interaction_status(c)
     if op=="prepare_local_search":return prepare_local_search(c,args["app"])
     if op=="perceive":

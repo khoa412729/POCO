@@ -26,9 +26,8 @@ def navigate_control(a,match,*,frame=None):
     n=vf.unique(f,match)
     node=n.get("id") if n.get("clickable") else None
     if not node:
-        import recipe_runner as rr
         if n.get("text"):
-            try:node=rr.target_node(f,n["text"])
+            try:node=gr.target_node(f,n["text"])
             except RuntimeError:pass
     if not node:return vf.guarded_tap(a,match)
     for attempt in range(2):
@@ -45,9 +44,7 @@ def navigate_control(a,match,*,frame=None):
             if target.get("view_id")!=n.get("view_id") or target.get("text")!=n.get("text") or target.get("description")!=n.get("description"):raise RuntimeError("Target identity changed")
             f=new;n=target
             if n.get("clickable"):node=n["id"]
-            else:
-                import recipe_runner as rr
-                node=rr.target_node(f,n["text"])
+            else:node=gr.target_node(f,n["text"])
     raise RuntimeError("Navigation not verified")
 def xiaomi_ad_overlay(f):
     pkg=SEARCH["xiaomi_files"][0]

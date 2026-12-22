@@ -2,7 +2,6 @@
 import sys,unittest
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-import ui_agent as u
 from realtime_runtime import observe_active_stream,observe_rate,perception_route,phrase_matches,production_status,scoped_label_anchor,stats,stream_signal,valid,visual_switch_tab
 
 class RealtimeRuntimeTests(unittest.TestCase):
