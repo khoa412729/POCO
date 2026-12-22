@@ -179,7 +179,7 @@ Both versions ran on POCO's own background display (2756x1268 at 520 dpi) on 22 
 | Sound Recorder tabs, the generic tab reader (2) | 7.5 s | 7.7 s | All pass |
 | Scrolling Settings down and back up (3) | 21.9 s | 21.3 s | The downward search fails in both |
 
-Taps found by image matching (`visual_focus.py`) were not run on the phone. Offline, 92 Python and 12 Node tests pass.
+Two paths were not run on the phone: taps found by image matching (`visual_focus.py`), and leaving a child page that Settings restored. The review of [#31](https://github.com/khoa412729/POCO/pull/31) found that the second path skipped the node count; it now has an offline test. Offline, 93 Python and 12 Node tests pass.
 
 ### Found on the way, not changed here
 
@@ -187,3 +187,4 @@ Taps found by image matching (`visual_focus.py`) were not run on the phone. Offl
 - **Retries that can never run.** `execution_engine.py`, `graph_runner.py`, `input_runtime.py` and `vision_agent.py` wait for texts such as `Node changed; observe again`. The app now sends `Node changed` and `Android rejected action`. The switch to image matching after a rejected click therefore never happens either.
 - **End of a list.** When `explore_label` reaches the end without the label, it reports `Android rejected action` instead of saying that the label was not found.
 - **A page without a readable window.** The system widget picker (`com.mi.globalminusscreen`) on the background display makes `ui-current` fail, and tab operations check `ui-current` before they open their own app. They stayed blocked until that page was closed.
+- **An advertisement on the owner's screen.** A probe for apps with tabs opened Xiaomi's Themes app on the background display. Xiaomi's ad service MSA (`com.miui.msa.global`) then drew a full-screen advertisement on the main screen, and closing Themes did not remove it. Stopping MSA at 10:06 ICT did. `RUNTIME-LEARNED.md` now warns about this.

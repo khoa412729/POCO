@@ -116,7 +116,7 @@ def reviewed_child(f,parent,child):
     vid,label,_,_=rule
     if any(n.get("editable") for n in f["nodes"]):return False
     return sum(n.get("view_id")==vid and n.get("text")==label for n in f["nodes"])==1
-def restore_parent(pkg,c,child):
+def restore_parent(pkg,c,child,key=window_key):
     if (pkg,child) not in RESTORED_CHILDREN:raise RuntimeError("Unreviewed restored activity; no action")
     if (BASE/"visual-focus-pending.json").exists():raise RuntimeError("Pending input recovery")
     a=u.Agent(child,c)
@@ -125,7 +125,7 @@ def restore_parent(pkg,c,child):
     _,_,vid,label=RESTORED_CHILDREN[(pkg,child)]
     a.act("back")
     parent=u.Agent(pkg,c)
-    settled_window(parent,True,lambda f:f.get("package")==pkg and sum(n.get("view_id")==vid and n.get("text")==label for n in f["nodes"])==1)
+    settled_window(parent,True,lambda f:f.get("package")==pkg and sum(n.get("view_id")==vid and n.get("text")==label for n in f["nodes"])==1,key=key)
     return parent
 def open_app(pkg,c,*,include_text=False,key=window_key):
     a=u.Agent(pkg,c)
@@ -146,7 +146,7 @@ def open_app(pkg,c,*,include_text=False,key=window_key):
                     current=None
                 if current==pkg:break
                 if (pkg,current) in RESTORED_CHILDREN:
-                    return restore_parent(pkg,c,current)
+                    return restore_parent(pkg,c,current,key)
                 time.sleep(.18)
     settled_window(a,include_text,key=key)
     return a
