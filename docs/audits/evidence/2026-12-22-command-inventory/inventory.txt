@@ -1,0 +1,13 @@
+native ops 72 dup 0 advertised not dispatched [] dispatched not advertised []
+  lane literal: ['job_status', 'job_cancel']
+  lane literal: ['ping', 'core_info', 'get_device_info', 'ui_apps']
+  lane literal: ['device', 'network', 'catalog', 'adb_status', 'audio_get', 'jobs', 'job_list']
+  lane literal: ['adb_probe', 'adb_connect', 'adb_disconnect', 'embedded_shell_probe']
+  lane literal: ['intent_view', 'intent_settings', 'file_share', 'audio_set', 'notification_reply', 'media_control']
+router commands 20 ['capability', 'core_info', 'foreground_package', 'get_device_info', 'get_ui_tree', 'job_cancel', 'job_run', 'job_status', 'open_app', 'open_fixture', 'ping', 'press_key', 'screenshot', 'ui_act', 'ui_apps', 'ui_current', 'ui_install_apk', 'ui_observe', 'ui_open', 'ui_screenshot']
+ui_act actions seen 22 ['click', 'commit_input', 'copy_text', 'double_tap_xy', 'focus_input', 'gesture_paths_xy', 'ime_search', 'input_key', 'long_click', 'long_xy', 'pinch_xy', 'rotate_xy', 'scroll_backward', 'scroll_down', 'scroll_forward', 'scroll_left', 'scroll_right', 'scroll_up', 'select_text', 'set_text', 'swipe_xy', 'tap_xy']
+client commands 31 wire targets ['capability', 'core_info', 'foreground_package', 'get_device_info', 'job_cancel', 'job_run', 'job_status', 'open_app', 'open_fixture', 'ping', 'press_key', 'ui_act', 'ui_apps', 'ui_current', 'ui_install_apk', 'ui_observe', 'ui_open', 'ui_screenshot'] router not reachable by a client name ['get_ui_tree', 'screenshot']
+ops with no literal caller in source 33 ['audio_get', 'audio_set', 'intent_view', 'intent_settings', 'file_share', 'image_info', 'image_thumbnail', 'notification_reply', 'media_control', 'apk_status', 'apk_install_info', 'apk_release', 'apk_untrack', 'apk_install_set', 'apk_select', 'apk_prepare', 'apk_schedule', 'apk_schedule_cancel', 'apk_reconcile', 'apk_reconcile_all', 'apk_external_install', 'apk_install_archive', 'apk_import_sources', 'apk_export_sources', 'apk_cancel_session', 'apk_external_handlers', 'apk_install_shizuku', 'apk_install_embedded', 'apk_install_adb', 'embedded_shell_status', 'adb_connect', 'adb_disconnect', 'apk_community_config']
+ops only in tests ['apk_download', 'apk_unpack', 'apk_fixture_inspect']
+ops used by the app screens 28
+ops never named in a current guide 0 []
