@@ -1,0 +1,9 @@
+ai-edge-litert==2.4.1
+kagglesdk==0.1.40
+litert-converter==0.6.0
+litert-lm-builder==0.21.0
+litert-quantizer==0.12.0
+litert-torch==0.11.1
+torch==2.14.1
+torchao==0.18.0
+transformers==5.27.1

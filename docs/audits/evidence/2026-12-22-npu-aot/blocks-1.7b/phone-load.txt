@@ -1,0 +1,32 @@
+First load of the joined Qwen3-1.7B bundle on the phone, 22 Dec 2026, 14:04:33 ICT (uid 2000 shell, npu_run, one prompt, on battery, screen in use).
+API 1.2.0 backend=npu model=qwen17_npu.litertlm
+INIT_MS 71484
+MEM after_init VmHWM 1212064 kB, VmRSS 62160 kB, RssAnon 39988 kB
+RUN r=0 i=0 total_ms=3110 ttft_s=1.421 prefill_tps=21.5 decode_tps=8.4 prefill_tokens=28 decode_tokens=11
+OUT r=0 i=0 "23 + 19 = 42" finish_reason=stop
+DONE
+
+/proc/meminfo every ~0.5-1 s, every third sample (kB): time MemFree MemAvailable SwapFree. Lowest MemAvailable of all samples: 243744 at 14:04:52.
+14:04:33 294200 2250308 8565240
+14:04:35 24140 1411864 8468432
+14:04:37 68132 1139912 8195852
+14:04:39 13844 937496 7555720
+14:04:41 15404 694336 7147776
+14:04:44 14868 521376 6851092
+14:04:47 15968 468244 7215220
+14:05:06 14272 290340 7497968
+14:05:18 15364 360608 7815872
+14:05:26 18884 290084 7643536
+14:05:30 188832 1259352 7846512
+14:05:32 195904 2001536 8441992
+14:05:34 14764 1198680 8221408
+14:05:37 13072 983168 7482560
+14:05:40 13612 560692 6757996
+14:05:44 14416 803912 6765696
+14:05:47 14140 816656 6809548
+14:05:49 1475208 2689904 7824252
+14:05:51 4951644 6728964 10167868
+14:06:28 1040700 5296568 10542096
+
+Processes: com.mobilemcp.pro restarted at about 14:05:29, the Debian VM booted again at 14:06:00 (uptime -s), com.google.android.aicore was gone at 14:06:46.
+After the restart: 0 failed units in Debian, ssh and ttyd active, the shared checkout had no local changes. Battery 75 % -> 74 %, 39.6 C -> 41.5 C.

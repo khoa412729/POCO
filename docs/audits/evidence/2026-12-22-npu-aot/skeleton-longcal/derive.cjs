@@ -1,0 +1,5 @@
+// node derive.cjs <skel dir with rest.br, bundle.json> <new section-0 bytes> <out dir> [aux.br <offset in rest>]: reuse the shared parts of the first bundle for a new section 0
+const fs=require('fs'),z=require('zlib');const [s,n,o,ax,ao]=process.argv.slice(2),b=JSON.parse(fs.readFileSync(s+'/bundle.json')),r=z.brotliDecompressSync(fs.readFileSync(s+'/rest.br')),e=16384+Number(n),old=b.parts[1].offset,oldGap=b.gaps[1][1]-b.gaps[1][0],nx=Math.ceil(e/16384)*16384,d=nx-old;
+if(ax)z.brotliDecompressSync(fs.readFileSync(ax)).copy(r,Number(ao));
+const h=Buffer.from(r.subarray(0,16384));for(const i of [104,112,248,256,392,400,536,544,752,760])h.writeBigUInt64LE(h.readBigUInt64LE(i)+BigInt(d),i);h.writeBigUInt64LE(BigInt(e),976);const x=Buffer.concat([h,Buffer.alloc(nx-e),r.subarray(16384+oldGap)]);
+fs.mkdirSync(o,{recursive:true});fs.writeFileSync(o+'/rest.br',z.brotliCompressSync(x,{params:{[z.constants.BROTLI_PARAM_QUALITY]:1}}));b.parts[0].bytes=Number(n);b.parts[1].offset=nx;b.bytes+=d;b.gaps=[[0,16384],[e,nx],[b.gaps[2][0]+d,b.gaps[2][1]+d]];b.sha256=process.env.SHA||'';fs.writeFileSync(o+'/bundle.json',JSON.stringify(b));

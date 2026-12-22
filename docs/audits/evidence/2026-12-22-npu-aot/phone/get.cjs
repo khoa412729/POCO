@@ -1,0 +1,4 @@
+// node get.cjs <url> <out> <sha256>: resumable download, kept only on a hash match
+const fs=require('fs'),crypto=require('crypto'),{Readable}=require('stream'),{pipeline}=require('stream/promises');const [u,o,h]=process.argv.slice(2);
+(async()=>{const p=o+'.part';for(let a=0;a<8;a++){const s=fs.existsSync(p)?fs.statSync(p).size:0;try{const r=await fetch(u,s?{headers:{Range:'bytes='+s+'-'}}:{});if(s&&r.status!==206){if(r.status===416)break;fs.rmSync(p);continue}if(!r.ok)throw new Error('HTTP '+r.status);await pipeline(Readable.fromWeb(r.body),fs.createWriteStream(p,{flags:'a'}));break}catch(e){console.log('retry',a,String(e.message));await new Promise(r=>setTimeout(r,2000))}}
+const H=crypto.createHash('sha256');for await(const c of fs.createReadStream(p,{highWaterMark:1<<22}))H.update(c);const g=H.digest('hex');if(g!==h){console.log('BAD',o,g,fs.statSync(p).size);process.exit(1)}fs.renameSync(p,o);console.log('OK',o,fs.statSync(o).size)})()

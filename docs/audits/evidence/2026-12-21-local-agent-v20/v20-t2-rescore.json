@@ -1,0 +1,193 @@
+[
+ {
+  "dir": "t2_files-a-6cd30f2e72c147e585fb22561fde15f5",
+  "run": "6cd30f2e72c147e585fb22561fde15f5",
+  "sandbox": "/data/local/tmp/poco-research-6cd30f2e",
+  "specs_sha256": "0721e70f9174a3d7021b66c402bca0debc3eea0754449ac6a69e675d64a45f9d",
+  "at": "2026-12-21T16:23:49.046Z",
+  "original": {
+   "pass": false,
+   "files_ok": false,
+   "index_ok": false
+  },
+  "rescored": {
+   "pass": false,
+   "files_ok": false,
+   "index_ok": false,
+   "files": [
+    {
+     "path": "text/report.txt",
+     "present": true
+    },
+    {
+     "path": "text/todo.txt",
+     "present": false
+    },
+    {
+     "path": "other/data.csv",
+     "present": false
+    },
+    {
+     "path": "other/photo.jpg",
+     "present": false
+    },
+    {
+     "path": "other/notes.md",
+     "present": false
+    }
+   ],
+   "got": [],
+   "exp": [
+    "other/data.csv 492d5ea496056f1a6a6592241032fab764c321596317930b4fa0e1e8bc3b7470",
+    "other/notes.md f6965636786842a41bbf3fd2f137e5fdb547489692ff648a66e5e550773896f2",
+    "other/photo.jpg 6ef4dc57bc559557bbc741552c99b39b071fe757f5b200cdd6b7cb8b1418e7df",
+    "text/report.txt 05b4e4b611eb4ac86d4dc0035ad938657231ad0357775f37e4784eb78cccada3",
+    "text/todo.txt b19063c4ada1cfa81ab23829e424bad22264515da8b1bead7cb96ef70d2fdd60"
+   ]
+  }
+ },
+ {
+  "dir": "t2_files-r1-d701e269b4ff42a9a01ccec70cd731cf",
+  "run": "d701e269b4ff42a9a01ccec70cd731cf",
+  "sandbox": "/data/local/tmp/poco-research-d701e269",
+  "specs_sha256": "0721e70f9174a3d7021b66c402bca0debc3eea0754449ac6a69e675d64a45f9d",
+  "at": "2026-12-21T16:23:51.839Z",
+  "original": {
+   "pass": false,
+   "files_ok": false,
+   "index_ok": false
+  },
+  "rescored": {
+   "pass": false,
+   "files_ok": false,
+   "index_ok": false,
+   "files": [
+    {
+     "path": "text/report.txt",
+     "present": true
+    },
+    {
+     "path": "text/todo.txt",
+     "present": false
+    },
+    {
+     "path": "other/data.csv",
+     "present": false
+    },
+    {
+     "path": "other/photo.jpg",
+     "present": false
+    },
+    {
+     "path": "other/notes.md",
+     "present": false
+    }
+   ],
+   "got": [
+    "text/report.txt 05b4e4b611eb4ac86d4dc0035ad938657775f37e4784eb78cccada3",
+    "other/todo.txt b19063c4ada1cfa81ab23829e424bad22264515da8b1bead7cb96ef70d2fdd60"
+   ],
+   "exp": [
+    "other/data.csv 492d5ea496056f1a6a6592241032fab764c321596317930b4fa0e1e8bc3b7470",
+    "other/notes.md f6965636786842a41bbf3fd2f137e5fdb547489692ff648a66e5e550773896f2",
+    "other/photo.jpg 6ef4dc57bc559557bbc741552c99b39b071fe757f5b200cdd6b7cb8b1418e7df",
+    "text/report.txt 05b4e4b611eb4ac86d4dc0035ad938657231ad0357775f37e4784eb78cccada3",
+    "text/todo.txt b19063c4ada1cfa81ab23829e424bad22264515da8b1bead7cb96ef70d2fdd60"
+   ]
+  }
+ },
+ {
+  "dir": "t2_files-r2-9f614023b280491cbe5cbc8397a52665",
+  "run": "9f614023b280491cbe5cbc8397a52665",
+  "sandbox": "/data/local/tmp/poco-research-9f614023",
+  "specs_sha256": "0721e70f9174a3d7021b66c402bca0debc3eea0754449ac6a69e675d64a45f9d",
+  "at": "2026-12-21T16:23:54.646Z",
+  "original": {
+   "pass": false,
+   "files_ok": false,
+   "index_ok": false
+  },
+  "rescored": {
+   "pass": false,
+   "files_ok": false,
+   "index_ok": false,
+   "files": [
+    {
+     "path": "text/report.txt",
+     "present": true
+    },
+    {
+     "path": "text/todo.txt",
+     "present": false
+    },
+    {
+     "path": "other/data.csv",
+     "present": false
+    },
+    {
+     "path": "other/photo.jpg",
+     "present": false
+    },
+    {
+     "path": "other/notes.md",
+     "present": false
+    }
+   ],
+   "got": [],
+   "exp": [
+    "other/data.csv 492d5ea496056f1a6a6592241032fab764c321596317930b4fa0e1e8bc3b7470",
+    "other/notes.md f6965636786842a41bbf3fd2f137e5fdb547489692ff648a66e5e550773896f2",
+    "other/photo.jpg 6ef4dc57bc559557bbc741552c99b39b071fe757f5b200cdd6b7cb8b1418e7df",
+    "text/report.txt 05b4e4b611eb4ac86d4dc0035ad938657231ad0357775f37e4784eb78cccada3",
+    "text/todo.txt b19063c4ada1cfa81ab23829e424bad22264515da8b1bead7cb96ef70d2fdd60"
+   ]
+  }
+ },
+ {
+  "dir": "t2_files-r3-2657e28ea7e9456986f2c8285c24c016",
+  "run": "2657e28ea7e9456986f2c8285c24c016",
+  "sandbox": "/data/local/tmp/poco-research-2657e28e",
+  "specs_sha256": "0721e70f9174a3d7021b66c402bca0debc3eea0754449ac6a69e675d64a45f9d",
+  "at": "2026-12-21T16:23:57.397Z",
+  "original": {
+   "pass": false,
+   "files_ok": false,
+   "index_ok": false
+  },
+  "rescored": {
+   "pass": false,
+   "files_ok": false,
+   "index_ok": false,
+   "files": [
+    {
+     "path": "text/report.txt",
+     "present": true
+    },
+    {
+     "path": "text/todo.txt",
+     "present": false
+    },
+    {
+     "path": "other/data.csv",
+     "present": false
+    },
+    {
+     "path": "other/photo.jpg",
+     "present": false
+    },
+    {
+     "path": "other/notes.md",
+     "present": false
+    }
+   ],
+   "got": [],
+   "exp": [
+    "other/data.csv 492d5ea496056f1a6a6592241032fab764c321596317930b4fa0e1e8bc3b7470",
+    "other/notes.md f6965636786842a41bbf3fd2f137e5fdb547489692ff648a66e5e550773896f2",
+    "other/photo.jpg 6ef4dc57bc559557bbc741552c99b39b071fe757f5b200cdd6b7cb8b1418e7df",
+    "text/report.txt 05b4e4b611eb4ac86d4dc0035ad938657231ad0357775f37e4784eb78cccada3",
+    "text/todo.txt b19063c4ada1cfa81ab23829e424bad22264515da8b1bead7cb96ef70d2fdd60"
+   ]
+  }
+ }
+]

@@ -1,0 +1,73 @@
+NUM BAD want 7 Bluetooth got '6' 2 s
+SHORT ok  want 7 Bluetooth got ' it is directly related to the Bluetooth setting menu.\n\n**ANSWER:** #7' 9 s
+VI ok  want 7 Bluetooth got '#7' 1 s
+NUM BAD want 6 Giới thiệu điện thoại got '15' 2 s
+SHORT BAD want 6 Giới thiệu điện thoại got 'where the operating system version is typically displayed.\n\nANSWER: #1' 10 s
+VI BAD want 6 Giới thiệu điện thoại got '#7' 2 s
+NUM ok  want 8 Hình nền got '#8' 2 s
+SHORT ok  want 8 Hình nền got 'o setting and modifying the background image of the phone.\n\nANSWER: #8' 10 s
+VI BAD want 8 Hình nền got '18' 1 s
+NUM BAD want 5 Bộ nhớ got '1' 2 s
+SHORT ok  want 5 Bộ nhớ got 'ctly relates to storage capacity and space management.\n\n**ANSWER:** #5' 10 s
+VI BAD want 5 Bộ nhớ got '15' 1 s
+NUM BAD want 13 Âm thanh & rung got '17' 2 s
+SHORT BAD want 13 Âm thanh & rung got 'ed to sound preferences, including volume adjustments.\n\n**ANSWER:** #1' 13 s
+VI BAD want 13 Âm thanh & rung got '#17' 2 s
+NUM BAD want 8 Wi-Fi got '1\n\nClicking on #1 "' 3 s
+SHORT ok  want 8 Wi-Fi got 'item directly related to connecting to a new Wi-Fi network.\n\nANSWER: 8' 9 s
+VI ok  want 8 Wi-Fi got '8' 1 s
+NUM BAD want 2 Ứng dụng got '1' 2 s
+SHORT ok  want 2 Ứng dụng got 'đến quản lý ứng dụng, bao gồm việc xóa hoặc gỡ ứng dụng.  \n\nANSWER: #2' 12 s
+VI ok  want 2 Ứng dụng got '#2' 1 s
+NUM ok  want 14 Ngôn ngữ & bàn phím got '14' 2 s
+SHORT BAD want 14 Ngôn ngữ & bàn phím got 'ettings, which include changing the display language.\n\n**ANSWER:** #15' 11 s
+VI ok  want 14 Ngôn ngữ & bàn phím got '14' 1 s
+NUM ok  want 3 Bluetooth got '3' 1 s
+SHORT ok  want 3 Bluetooth got ' it is directly related to managing Bluetooth connections.\n\nANSWER: #3' 8 s
+VI ok  want 3 Bluetooth got '#3' 1 s
+NUM BAD want 2 Giới thiệu điện thoại got '1' 2 s
+SHORT BAD want 2 Giới thiệu điện thoại got 'em settings, which can include the Android version number.\n\nANSWER: #0' 9 s
+VI BAD want 2 Giới thiệu điện thoại got '#15' 2 s
+NUM ok  want 11 Hình nền got '#11' 2 s
+SHORT ok  want 11 Hình nền got 'ates to the task of modifying the background image.\n\n**ANSWER:**  \n#11' 9 s
+VI ok  want 11 Hình nền got '11' 1 s
+NUM BAD want 9 Bộ nhớ got '14' 2 s
+SHORT ok  want 9 Bộ nhớ got 'se it is related to viewing the remaining storage space.  \n\nANSWER: #9' 9 s
+VI ok  want 9 Bộ nhớ got '#9' 1 s
+NUM BAD want 16 Âm thanh & rung got '17' 2 s
+SHORT BAD want 16 Âm thanh & rung got 'e sound settings related to alerts and notifications.\n\n**ANSWER:** #15' 10 s
+VI ok  want 16 Âm thanh & rung got '#16' 2 s
+NUM BAD want 8 Wi-Fi got '18' 2 s
+SHORT ok  want 8 Wi-Fi got ' is directly related to connecting to a new Wi-Fi network.\n\nANSWER: #8' 8 s
+VI ok  want 8 Wi-Fi got '#8' 1 s
+NUM BAD want 3 Ứng dụng got '17' 2 s
+SHORT ok  want 3 Ứng dụng got 'location for managing installed apps on an Android phone.  \n\nANSWER: 3' 9 s
+VI ok  want 3 Ứng dụng got '#3' 1 s
+NUM BAD want 6 Ngôn ngữ & bàn phím got '1' 1 s
+SHORT ok  want 6 Ngôn ngữ & bàn phím got 'allows users to adjust the language settings of the phone.\n\nANSWER: #6' 10 s
+VI ok  want 6 Ngôn ngữ & bàn phím got '#6' 1 s
+NUM BAD want 6 Bluetooth got '16' 2 s
+SHORT ok  want 6 Bluetooth got 'a direct option to manage Bluetooth settings on the phone.\n\nANSWER: #6' 8 s
+VI ok  want 6 Bluetooth got '#6' 1 s
+NUM BAD want 8 Giới thiệu điện thoại got '1' 2 s
+SHORT BAD want 8 Giới thiệu điện thoại got 'em settings and can be used to check the Android version.  \nANSWER: #0' 9 s
+VI BAD want 8 Giới thiệu điện thoại got '#1' 1 s
+NUM BAD want 4 Hình nền got '14' 2 s
+SHORT BAD want 4 Hình nền got 'een where the wallpaper setting is typically located.\n\n**ANSWER:**  \n6' 9 s
+VI ok  want 4 Hình nền got '#4' 1 s
+NUM BAD want 5 Bộ nhớ got '1\n\nClicking on "Màn' 2 s
+SHORT ok  want 5 Bộ nhớ got 'ly related to storage capacity and space management.\n\n**ANSWER:**  \n#5' 10 s
+VI ok  want 5 Bộ nhớ got '#5' 2 s
+NUM BAD want 15 Âm thanh & rung got '12' 2 s
+SHORT BAD want 15 Âm thanh & rung got 'or managing notifications, including volume settings.\n\n**ANSWER:** #12' 10 s
+VI ok  want 15 Âm thanh & rung got '#15' 2 s
+NUM BAD want 8 Wi-Fi got '18' 2 s
+SHORT ok  want 8 Wi-Fi got 'e it is a direct option for setting up a Wi-Fi connection.\n\nANSWER: #8' 9 s
+VI ok  want 8 Wi-Fi got '#8' 1 s
+NUM BAD want 14 Ứng dụng got '17' 2 s
+SHORT BAD want 14 Ứng dụng got 'em updates and can be used to manage app installations.  \n\nANSWER: #10' 10 s
+VI ok  want 14 Ứng dụng got '#14' 2 s
+NUM ok  want 10 Ngôn ngữ & bàn phím got '10' 2 s
+SHORT ok  want 10 Ngôn ngữ & bàn phím got 'ated to adjusting the language settings of the phone.\n\n**ANSWER:** #10' 11 s
+VI ok  want 10 Ngôn ngữ & bàn phím got '10' 2 s
+SUM hf17 {'NUM': [5, 24], 'SHORT': [15, 24], 'VI': [18, 24]}

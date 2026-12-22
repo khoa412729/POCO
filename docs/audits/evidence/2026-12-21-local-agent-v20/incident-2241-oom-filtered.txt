@@ -1,0 +1,234 @@
+# Filtered from incident_2241_oom.log (sha256 prefix 7def1635b04ca4cc, 857 lines, kept on device). Third-party app lines removed; counts below.
+# critical_mem_pressure lines: 18; normal_mem_pressure lines: 10; lmkd killinfo lines: 367; 'has died' lines: 140
+12-21 22:39:10.053 I/DisplayDeviceRepository( 1934): Display device removed: DisplayDeviceInfo{"scrcpy": uniqueId=[id], 720 x 1280, modeId 57, renderFrameRate 60.0, hasArrSupport false, frameRateCategoryRate null, supportedRefreshRates [], defaultModeId 57, userPreferredModeId -1, supportedModes [{id=57, width=720, height=1280, fps=60.0, vsync=60.0, synthetic=false, alternativeRefreshRates=[], supportedHdrTypes=[]}], colorMode 0, supportedColorModes [0], hdrCapabilities null, isForceSdr false, allmSupported false, gameContentTypeSupported false, density 240, 240.0 x 240.0 dpi, appVsyncOff 0, presDeadline 16666666, touch VIRTUAL, rotation 0, type VIRTUAL, deviceProductInfo null, state ON, committedState UNKNOWN, owner com.android.shell (uid 2000), frameRateOverride , brightnessMinimum 0.0, brightnessMaximum 1.0, brightnessDefault 0.0, brightnessDim -1.0, hdrSdrRatio NaN, FLAG_ROTATES_WITH_CONTENT, FLAG_PRESENTATION, FLAG_OWN_CONTENT_ONLY, FLAG_DESTROY_CONTENT_ON_REMOVAL, FLAG_TRUSTED, FLAG_OWN_DISPLAY_GROUP, FLAG_ALWAYS_UNLOCKED, FLAG_TOUCH_FEEDBACK_DISABLED, FLAG_OWN_FOCUS, FLAG_STEAL_TOP_FOCUS_DISABLED, installOrientation 0, displayShape DisplayShape{ spec=42744253 displayWidth=720 displayHeight=1280 physicalPixelDisplaySizeRatio=1.0 rotation=0 offsetX=0 offsetY=0 scale=1.0}}
+12-21 22:39:10.054 I/DisplayManagerService( 1934): Logical display removed: 54
+12-21 22:39:10.643 I/ActivityManager( 1934): Process PhantomProcessRecord {520bd80 23024:17483:node/u0a333} died
+12-21 22:39:10.660 I/DisplayDeviceRepository( 1934): Display device removed: DisplayDeviceInfo{"scrcpy": uniqueId=[id], 1080 x 1920, modeId 56, renderFrameRate 60.0, hasArrSupport false, frameRateCategoryRate null, supportedRefreshRates [], defaultModeId 56, userPreferredModeId -1, supportedModes [{id=56, width=1080, height=1920, fps=60.0, vsync=60.0, synthetic=false, alternativeRefreshRates=[], supportedHdrTypes=[]}], colorMode 0, supportedColorModes [0], hdrCapabilities null, isForceSdr false, allmSupported false, gameContentTypeSupported false, density 320, 320.0 x 320.0 dpi, appVsyncOff 0, presDeadline 16666666, touch VIRTUAL, rotation 0, type VIRTUAL, deviceProductInfo null, state ON, committedState UNKNOWN, owner com.android.shell (uid 2000), frameRateOverride , brightnessMinimum 0.0, brightnessMaximum 1.0, brightnessDefault 0.0, brightnessDim -1.0, hdrSdrRatio NaN, FLAG_ROTATES_WITH_CONTENT, FLAG_PRESENTATION, FLAG_OWN_CONTENT_ONLY, FLAG_DESTROY_CONTENT_ON_REMOVAL, FLAG_TRUSTED, FLAG_OWN_DISPLAY_GROUP, FLAG_ALWAYS_UNLOCKED, FLAG_TOUCH_FEEDBACK_DISABLED, FLAG_OWN_FOCUS, FLAG_STEAL_TOP_FOCUS_DISABLED, installOrientation 0, displayShape DisplayShape{ spec=1673867177 displayWidth=1080 displayHeight=1920 physicalPixelDisplaySizeRatio=1.0 rotation=0 offsetX=0 offsetY=0 scale=1.0}}
+12-21 22:39:10.660 I/DisplayManagerService( 1934): Logical display removed: 53
+12-21 22:39:11.242 I/ActivityManager( 1934): Process PhantomProcessRecord {2e8bc98 21547:17483:node/u0a333} died
+12-21 22:39:11.708 I/ActivityManager( 1934): Process PhantomProcessRecord {d4734ae 21405:17483:node/u0a333} died
+12-21 22:39:30.414 I/am_mem_factor( 1934): [2,0]
+12-21 22:39:30.432 I/am_mem_factor( 1934): [3,2]
+12-21 22:39:32.060 I/am_mem_factor( 1934): [2,3]
+12-21 22:39:33.259 I/am_mem_factor( 1934): [3,2]
+12-21 22:39:33.773 I/am_mem_factor( 1934): [1,3]
+12-21 22:39:35.601 I/am_mem_factor( 1934): [0,1]
+12-21 22:39:37.122 I/am_mem_factor( 1934): [3,0]
+12-21 22:39:37.583 I/am_mem_factor( 1934): [0,3]
+12-21 22:39:38.339 I/am_mem_factor( 1934): [2,0]
+12-21 22:39:38.741 I/am_mem_factor( 1934): [3,2]
+12-21 22:39:39.685 I/am_mem_factor( 1934): [0,3]
+12-21 22:39:40.144 I/am_mem_factor( 1934): [2,0]
+12-21 22:39:40.909 I/am_mem_factor( 1934): [3,2]
+12-21 22:39:41.707 I/am_mem_factor( 1934): [0,3]
+12-21 22:39:42.540 I/am_mem_factor( 1934): [2,0]
+12-21 22:39:43.281 I/am_mem_factor( 1934): [3,2]
+12-21 22:39:43.878 I/am_mem_factor( 1934): [1,3]
+12-21 22:39:46.830 I/am_mem_factor( 1934): [2,0]
+12-21 22:39:46.904 I/am_mem_factor( 1934): [3,2]
+12-21 22:39:48.283 I/am_mem_factor( 1934): [2,3]
+12-21 22:39:51.087 I/am_mem_factor( 1934): [3,2]
+12-21 22:39:52.030 I/am_mem_factor( 1934): [0,3]
+12-21 22:39:53.437 I/am_mem_factor( 1934): [3,0]
+12-21 22:39:54.222 I/am_mem_factor( 1934): [1,3]
+12-21 22:39:54.676 I/am_mem_factor( 1934): [2,1]
+12-21 22:39:56.114 I/am_mem_factor( 1934): [0,2]
+12-21 22:39:58.734 I/am_mem_factor( 1934): [2,0]
+12-21 22:40:00.157 I/am_mem_factor( 1934): [3,2]
+12-21 22:40:00.528 I/am_mem_factor( 1934): [1,3]
+12-21 22:40:00.784 I/am_mem_factor( 1934): [2,1]
+12-21 22:40:01.677 I/am_cpu  ( 1934): [15073,10275,crosvm_debian,113733,290,55060]
+12-21 22:40:02.145 I/am_mem_factor( 1934): [3,2]
+12-21 22:40:02.209 E/ActivityManager( 1934):   48% 15073/crosvm_debian: 0.2% user + 48% kernel / faults: 14513 minor 213 major
+12-21 22:40:02.680 I/am_mem_factor( 1934): [1,3]
+12-21 22:40:03.155 I/am_mem_factor( 1934): [2,1]
+12-21 22:40:03.755 I/am_mem_factor( 1934): [3,2]
+12-21 22:40:04.584 I/am_mem_factor( 1934): [1,3]
+12-21 22:40:05.910 I/am_mem_factor( 1934): [3,1]
+12-21 22:40:06.429 I/am_mem_factor( 1934): [0,3]
+12-21 22:40:06.505 I/ActivityManager( 1934): Process PhantomProcessRecord {cd1d723 11679:17483:node/u0a333} died
+12-21 22:40:07.745 I/am_mem_factor( 1934): [3,0]
+12-21 22:40:08.470 I/am_mem_factor( 1934): [0,3]
+12-21 22:40:08.707 I/am_mem_factor( 1934): [1,0]
+12-21 22:40:09.261 I/am_mem_factor( 1934): [2,1]
+12-21 22:40:10.620 I/am_mem_factor( 1934): [1,2]
+12-21 22:40:11.859 I/am_mem_factor( 1934): [3,1]
+12-21 22:40:12.617 I/am_mem_factor( 1934): [0,3]
+12-21 22:40:12.804 I/am_mem_factor( 1934): [1,0]
+12-21 22:40:13.759 I/am_mem_factor( 1934): [3,1]
+12-21 22:40:14.713 I/am_mem_factor( 1934): [1,3]
+12-21 22:40:17.886 I/am_mem_factor( 1934): [3,1]
+12-21 22:40:18.765 I/am_mem_factor( 1934): [0,3]
+12-21 22:40:19.451 I/am_mem_factor( 1934): [2,0]
+12-21 22:40:19.794 I/am_mem_factor( 1934): [3,2]
+12-21 22:40:20.947 I/am_mem_factor( 1934): [1,3]
+12-21 22:40:22.152 I/am_mem_factor( 1934): [3,1]
+12-21 22:40:22.869 I/am_mem_factor( 1934): [0,3]
+12-21 22:40:23.686 I/am_mem_factor( 1934): [2,0]
+12-21 22:40:24.980 I/am_mem_factor( 1934): [0,2]
+12-21 22:40:26.116 I/am_mem_factor( 1934): [3,0]
+12-21 22:40:27.064 I/am_mem_factor( 1934): [0,3]
+12-21 22:40:27.097 I/am_mem_factor( 1934): [1,0]
+12-21 22:40:29.082 I/am_mem_factor( 1934): [0,1]
+12-21 22:40:29.562 I/am_mem_factor( 1934): [2,0]
+12-21 22:40:31.158 I/am_mem_factor( 1934): [0,2]
+12-21 22:40:32.199 I/am_mem_factor( 1934): [3,0]
+12-21 22:40:33.646 I/am_mem_factor( 1934): [2,3]
+12-21 22:40:35.346 I/am_mem_factor( 1934): [1,2]
+12-21 22:40:36.869 I/am_mem_factor( 1934): [3,1]
+12-21 22:40:37.412 I/am_mem_factor( 1934): [1,3]
+12-21 22:40:38.068 I/am_mem_factor( 1934): [2,1]
+12-21 22:40:39.387 I/am_mem_factor( 1934): [0,2]
+12-21 22:40:39.925 I/am_cpu  ( 1934): [15073,10275,crosvm_debian,37912,60,9490]
+12-21 22:40:39.978 I/am_mem_factor( 1934): [2,0]
+12-21 22:40:40.664 I/am_mem_factor( 1934): [3,2]
+12-21 22:40:41.056 I/ActivityManager( 1934): Process PhantomProcessRecord {9633028 15693:17483:libpoco_node.so/u0a333} died
+12-21 22:40:41.489 I/am_mem_factor( 1934): [1,3]
+12-21 22:40:43.105 I/am_mem_factor( 1934): [3,1]
+12-21 22:40:43.570 I/am_mem_factor( 1934): [1,3]
+12-21 22:40:44.314 I/am_mem_factor( 1934): [2,1]
+12-21 22:40:44.593 I/ActivityManager( 1934): Process PhantomProcessRecord {39252cd 15409:17483:node/u0a333} died
+12-21 22:40:44.883 I/am_mem_factor( 1934): [3,2]
+12-21 22:40:45.944 I/am_mem_factor( 1934): [2,3]
+12-21 22:40:47.401 I/am_mem_factor( 1934): [3,2]
+12-21 22:40:47.639 I/am_mem_factor( 1934): [0,3]
+12-21 22:40:48.378 I/am_mem_factor( 1934): [2,0]
+12-21 22:40:48.892 I/am_mem_factor( 1934): [3,2]
+12-21 22:40:49.643 I/am_mem_factor( 1934): [0,3]
+12-21 22:40:50.533 I/am_mem_factor( 1934): [2,0]
+12-21 22:40:51.779 I/am_mem_factor( 1934): [0,2]
+12-21 22:40:53.525 I/am_mem_factor( 1934): [3,0]
+12-21 22:40:53.970 I/am_mem_factor( 1934): [1,3]
+12-21 22:40:54.262 I/am_mem_factor( 1934): [2,1]
+12-21 22:40:55.662 I/am_mem_factor( 1934): [3,2]
+12-21 22:40:56.214 I/am_mem_factor( 1934): [1,3]
+12-21 22:40:57.099 I/am_mem_factor( 1934): [3,1]
+12-21 22:40:57.946 I/am_mem_factor( 1934): [0,3]
+12-21 22:40:59.337 I/am_mem_factor( 1934): [3,0]
+12-21 22:41:00.105 I/am_mem_factor( 1934): [1,3]
+12-21 22:41:03.825 I/am_mem_factor( 1934): [3,1]
+12-21 22:41:04.258 I/am_mem_factor( 1934): [1,3]
+12-21 22:41:06.569 I/am_mem_factor( 1934): [2,1]
+12-21 22:41:07.255 I/am_mem_factor( 1934): [3,2]
+12-21 22:41:07.970 I/killinfo(  526): [com.mobilemcp.pro,17483,10333,200,0,128676,259,11597816,13312,5536096,18552,1312,4210576,86072,12582908,7810164,3587264,1144000,731112,512216,296812,140600,577220,110080,217352,0,0,12,0,24,0,0,86036,0,0,0,93.879997,58.849998,22.930000,0.000000,94.150002]
+12-21 22:41:08.258 I/am_mem_factor( 1934): [0,3]
+12-21 22:41:08.448 I/DisplayDeviceRepository( 1934): Display device removed: DisplayDeviceInfo{"scrcpy": uniqueId=[id], 720 x 1280, modeId 59, renderFrameRate 60.0, hasArrSupport false, frameRateCategoryRate null, supportedRefreshRates [], defaultModeId 59, userPreferredModeId -1, supportedModes [{id=59, width=720, height=1280, fps=60.0, vsync=60.0, synthetic=false, alternativeRefreshRates=[], supportedHdrTypes=[]}], colorMode 0, supportedColorModes [0], hdrCapabilities null, isForceSdr false, allmSupported false, gameContentTypeSupported false, density 240, 240.0 x 240.0 dpi, appVsyncOff 0, presDeadline 16666666, touch VIRTUAL, rotation 0, type VIRTUAL, deviceProductInfo null, state ON, committedState UNKNOWN, owner com.android.shell (uid 2000), frameRateOverride , brightnessMinimum 0.0, brightnessMaximum 1.0, brightnessDefault 0.0, brightnessDim -1.0, hdrSdrRatio NaN, FLAG_ROTATES_WITH_CONTENT, FLAG_PRESENTATION, FLAG_OWN_CONTENT_ONLY, FLAG_DESTROY_CONTENT_ON_REMOVAL, FLAG_TRUSTED, FLAG_OWN_DISPLAY_GROUP, FLAG_ALWAYS_UNLOCKED, FLAG_TOUCH_FEEDBACK_DISABLED, FLAG_OWN_FOCUS, FLAG_STEAL_TOP_FOCUS_DISABLED, installOrientation 0, displayShape DisplayShape{ spec=42744253 displayWidth=720 displayHeight=1280 physicalPixelDisplaySizeRatio=1.0 rotation=0 offsetX=0 offsetY=0 scale=1.0}}
+12-21 22:41:08.448 I/ActivityManager( 1934): Process com.mobilemcp.pro (pid 17483) has died: prcp FGS 
+12-21 22:41:08.448 I/DisplayManagerService( 1934): Logical display removed: 56
+12-21 22:41:09.049 I/DisplayDeviceRepository( 1934): Display device removed: DisplayDeviceInfo{"scrcpy": uniqueId=[id], 1080 x 1920, modeId 58, renderFrameRate 60.0, hasArrSupport false, frameRateCategoryRate null, supportedRefreshRates [], defaultModeId 58, userPreferredModeId -1, supportedModes [{id=58, width=1080, height=1920, fps=60.0, vsync=60.0, synthetic=false, alternativeRefreshRates=[], supportedHdrTypes=[]}], colorMode 0, supportedColorModes [0], hdrCapabilities null, isForceSdr false, allmSupported false, gameContentTypeSupported false, density 320, 320.0 x 320.0 dpi, appVsyncOff 0, presDeadline 16666666, touch VIRTUAL, rotation 0, type VIRTUAL, deviceProductInfo null, state ON, committedState UNKNOWN, owner com.android.shell (uid 2000), frameRateOverride , brightnessMinimum 0.0, brightnessMaximum 1.0, brightnessDefault 0.0, brightnessDim -1.0, hdrSdrRatio NaN, FLAG_ROTATES_WITH_CONTENT, FLAG_PRESENTATION, FLAG_OWN_CONTENT_ONLY, FLAG_DESTROY_CONTENT_ON_REMOVAL, FLAG_TRUSTED, FLAG_OWN_DISPLAY_GROUP, FLAG_ALWAYS_UNLOCKED, FLAG_TOUCH_FEEDBACK_DISABLED, FLAG_OWN_FOCUS, FLAG_STEAL_TOP_FOCUS_DISABLED, installOrientation 0, displayShape DisplayShape{ spec=1673867177 displayWidth=1080 displayHeight=1920 physicalPixelDisplaySizeRatio=1.0 rotation=0 offsetX=0 offsetY=0 scale=1.0}}
+12-21 22:41:09.049 I/DisplayManagerService( 1934): Logical display removed: 55
+12-21 22:41:09.444 I/DisplayDeviceRepository( 1934): Display device removed: DisplayDeviceInfo{"scrcpy": uniqueId=[id], 2756 x 1268, modeId 43, renderFrameRate 60.0, hasArrSupport false, frameRateCategoryRate null, supportedRefreshRates [], defaultModeId 43, userPreferredModeId -1, supportedModes [{id=43, width=2756, height=1268, fps=60.0, vsync=60.0, synthetic=false, alternativeRefreshRates=[], supportedHdrTypes=[]}], colorMode 0, supportedColorModes [0], hdrCapabilities null, isForceSdr false, allmSupported false, gameContentTypeSupported false, density 520, 520.0 x 520.0 dpi, appVsyncOff 0, presDeadline 16666666, touch VIRTUAL, rotation 0, type VIRTUAL, deviceProductInfo null, state ON, committedState UNKNOWN, owner com.android.shell (uid 2000), frameRateOverride , brightnessMinimum 0.0, brightnessMaximum 1.0, brightnessDefault 0.0, brightnessDim -1.0, hdrSdrRatio NaN, FLAG_ROTATES_WITH_CONTENT, FLAG_PRESENTATION, FLAG_OWN_CONTENT_ONLY, FLAG_DESTROY_CONTENT_ON_REMOVAL, FLAG_TRUSTED, FLAG_OWN_DISPLAY_GROUP, FLAG_ALWAYS_UNLOCKED, FLAG_TOUCH_FEEDBACK_DISABLED, FLAG_OWN_FOCUS, FLAG_STEAL_TOP_FOCUS_DISABLED, installOrientation 0, displayShape DisplayShape{ spec=-896832699 displayWidth=2756 displayHeight=1268 physicalPixelDisplaySizeRatio=1.0 rotation=0 offsetX=0 offsetY=0 scale=1.0}}
+12-21 22:41:09.445 I/DisplayManagerService( 1934): Logical display removed: 40
+12-21 22:41:09.451 I/DisplayDeviceRepository( 1934): Display device removed: DisplayDeviceInfo{"scrcpy": uniqueId=[id], 480 x 800, modeId 41, renderFrameRate 60.0, hasArrSupport false, frameRateCategoryRate null, supportedRefreshRates [], defaultModeId 41, userPreferredModeId -1, supportedModes [{id=41, width=480, height=800, fps=60.0, vsync=60.0, synthetic=false, alternativeRefreshRates=[], supportedHdrTypes=[]}], colorMode 0, supportedColorModes [0], hdrCapabilities null, isForceSdr false, allmSupported false, gameContentTypeSupported false, density 160, 160.0 x 160.0 dpi, appVsyncOff 0, presDeadline 16666666, touch VIRTUAL, rotation 0, type VIRTUAL, deviceProductInfo null, state ON, committedState UNKNOWN, owner com.android.shell (uid 2000), frameRateOverride , brightnessMinimum 0.0, brightnessMaximum 1.0, brightnessDefault 0.0, brightnessDim -1.0, hdrSdrRatio NaN, FLAG_ROTATES_WITH_CONTENT, FLAG_PRESENTATION, FLAG_OWN_CONTENT_ONLY, FLAG_DESTROY_CONTENT_ON_REMOVAL, FLAG_TRUSTED, FLAG_OWN_DISPLAY_GROUP, FLAG_ALWAYS_UNLOCKED, FLAG_TOUCH_FEEDBACK_DISABLED, FLAG_OWN_FOCUS, FLAG_STEAL_TOP_FOCUS_DISABLED, installOrientation 0, displayShape DisplayShape{ spec=-1343730341 displayWidth=480 displayHeight=800 physicalPixelDisplaySizeRatio=1.0 rotation=0 offsetX=0 offsetY=0 scale=1.0}}
+12-21 22:41:09.451 I/DisplayManagerService( 1934): Logical display removed: 38
+12-21 22:41:09.541 I/am_mem_factor( 1934): [3,0]
+12-21 22:41:09.570 I/ActivityManager( 1934): Process PhantomProcessRecord {c2ed5f9 9959:17483:node/u0a333} died
+12-21 22:41:09.577 I/ActivityManager( 1934): Process PhantomProcessRecord {95ba39f 9455:17483:node/u0a333} died
+12-21 22:41:10.563 I/am_mem_factor( 1934): [1,3]
+12-21 22:41:11.301 I/am_mem_factor( 1934): [2,1]
+12-21 22:41:11.564 I/ActivityManager( 1934): Process PhantomProcessRecord {9e553ae 21402:17483:sh/u0a333} died
+12-21 22:41:11.564 I/ActivityManager( 1934): Process PhantomProcessRecord {cb7d54f 21396:17483:sh/u0a333} died
+12-21 22:41:11.565 I/ActivityManager( 1934): Process PhantomProcessRecord {75e14dc 21401:17483:sh/u0a333} died
+12-21 22:41:11.565 I/ActivityManager( 1934): Process PhantomProcessRecord {b9219e5 8823:17483:node/u0a333} died
+12-21 22:41:11.565 I/ActivityManager( 1934): Process PhantomProcessRecord {d36fcba 17690:17483:libpoco_node.so/u0a333} died
+12-21 22:41:11.565 I/ActivityManager( 1934): Process PhantomProcessRecord {346776b 17921:17483:libpoco_node.so/u0a333} died
+12-21 22:41:11.565 I/ActivityManager( 1934): Process PhantomProcessRecord {525a2c8 17691:17483:libpoco_node.so/u0a333} died
+12-21 22:41:11.636 I/am_mem_factor( 1934): [3,2]
+12-21 22:41:12.432 I/am_mem_factor( 1934): [1,3]
+12-21 22:41:14.309 I/am_mem_factor( 1934): [3,1]
+12-21 22:41:14.572 I/am_mem_factor( 1934): [1,3]
+12-21 22:41:14.810 I/am_mem_factor( 1934): [2,1]
+12-21 22:41:16.083 I/am_mem_factor( 1934): [3,2]
+12-21 22:41:16.671 I/am_mem_factor( 1934): [1,3]
+12-21 22:41:17.053 I/am_mem_factor( 1934): [2,1]
+12-21 22:41:17.689 I/ActivityManager( 1934): Process PhantomProcessRecord {a466326 15073:14114:crosvm_debian/u0a275} died
+12-21 22:41:17.717 I/virtmgr (14920): virtualizationmanager::crosvm: crosvm(15073) exited with status signal: 9 (SIGKILL)
+12-21 22:41:17.884 I/am_mem_factor( 1934): [3,2]
+12-21 22:41:18.514 I/am_mem_factor( 1934): [0,3]
+12-21 22:41:19.677 I/virtmgr (14920): virtualizationmanager::crosvm: Vhost user device(15046) exited with status exit status: 0
+12-21 22:41:19.678 I/virtmgr (14920): virtualizationmanager::crosvm: Non-protected virtual machine "debian" (owner: u0_a275, cid: 2048) exited
+12-21 22:41:19.679 I/virtmgr (14920): virtualizationmanager::atom: Writing VmExited atom into statsd.
+12-21 22:41:19.729 I/am_foreground_service_stop( 1934): [0,com.android.virtualization.terminal/.VmLauncherService,1,PROC_STATE_TOP,36,36,0,0,48849351,1,STOP_SERVICE,1073741824]
+12-21 22:41:28.068 I/ActivityTaskManager( 1934): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10800000 xflg=0x4 cmp=com.android.virtualization.terminal/.MainActivity} with LAUNCH_MULTIPLE from uid 2000 from pid 21262 callingPackage com.android.shell (BAL_ALLOW_PERMISSION) result code=0
+12-21 22:41:28.134 I/ActivityManager( 1934): Background started FGS: Allowed [callingPackage: com.android.virtualization.terminal; callingUid: 10275; uidState: TOP ; uidBFSL: [BFSL]; intent: Intent { act=com.android.virtualization.terminal.ACTION_START_VM xflg=0x4 cmp=com.android.virtualization.terminal/.VmLauncherService (has extras) }; code:PROC_STATE_TOP; tempAllowListReason:<,reasonCode:SYSTEM_ALLOW_LISTED,duration:9223372036854775807,callingUid:-1>; allowWiu:12; targetSdkVersion:36; callerTargetSdkVersion:36; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+12-21 22:41:28.237 I/am_foreground_service_start( 1934): [0,com.android.virtualization.terminal/.VmLauncherService,1,PROC_STATE_TOP,36,36,0,0,0,1,UNKNOWN,1073741824]
+12-21 22:42:23.183 I/virtmgr (14920): virtualizationmanager::aidl: callers secontext: u:r:vmlauncher_app:s0:c19,c257,c512,c768
+12-21 22:42:23.202 W/virtmgr (14920): virtualizationmanager::aidl: VM reference DT doesn't exist in host DT
+12-21 22:42:23.206 I/virtmgr (14920): virtualizationmanager::debug_config: Debug policy ignored for non-Microdroid VM
+12-21 22:42:23.206 I/virtmgr (14920): virtualizationmanager::debug_config: Debug policy is disabled
+12-21 22:42:23.211 W/virtmgr (14920): virtualizationmanager::aidl: unknown partition for '/data/data/com.android.virtualization.terminal/files/linux/root_part'
+12-21 22:42:23.211 W/virtmgr (14920): virtualizationmanager::aidl: unknown partition for '/data/data/com.android.virtualization.terminal/files/linux/kernel_extras_part'
+12-21 22:42:23.211 W/virtmgr (14920): virtualizationmanager::aidl: unknown partition for '/data/data/com.android.virtualization.terminal/files/linux/vmlinuz'
+12-21 22:42:23.211 W/virtmgr (14920): virtualizationmanager::aidl: unknown partition for '/data/data/com.android.virtualization.terminal/files/linux/initrd.img'
+12-21 22:42:23.230 W/virtmgr (14920): virtualizationmanager::aidl: Memory balloon not enabled:
+12-21 22:42:23.230 W/virtmgr (14920):                 config.balloon=true,hypervisor.memory_reclaim.supported=false
+12-21 22:42:23.231 I/virtmgr (14920): virtualizationmanager::crosvm: Non-protected virtual machine "debian" (owner: u0_a275, cid: 2049) created
+12-21 22:42:23.232 I/virtmgr (14920): virtualizationmanager::atom: Writing VmCreationRequested atom into statsd.
+12-21 22:42:23.237 I/virtmgr (14920): virtualizationmanager::crosvm: Running crosvm with args: ["device", "fs", "--socket=/data/misc/virtualizationservice/2049/android", "--tag=android", "--shared-dir=/storage/emulated/0/Download", "--cfg", "ugid_map='1000 100 10275 10275 7 /'", "--disable-sandbox", "--skip-pivot-root=true"]
+12-21 22:42:23.246 I/virtmgr (14920): virtualizationmanager::crosvm: Spawned virtiofs crosvm(23058)
+12-21 22:42:23.354 I/virtmgr (14920): virtualizationmanager::crosvm: Running crosvm with args: ["--extended-status", "--log-level", "info,disk=warn", "run", "--name", "crosvm_debian", "--disable-sandbox", "--cid", "2049", "--no-balloon", "--no-usb", "--pci", "mem=[start=0x2c000000,size=0x2000000],cam=[start=0x2e000000,size=0x1000000]", "--mem", "4096", "--host-cpu-topology", "--virt-cpufreq", "--cpus", "sve=[auto=true]", "--serial=type=file,path=/proc/self/fd/30,hardware=serial,num=1", "--serial=type=file,path=/proc/self/fd/16,hardware=serial,num=2", "--serial=type=file,path=/proc/self/fd/30,hardware=virtio-console,num=1", "--serial=type=sink,hardware=virtio-console,num=2", "--serial=type=file,path=/proc/self/fd/31,hardware=virtio-console,num=3", "--initrd", "/proc/self/fd/33", "--params", "root=/dev/vda1", "--block", "path=/proc/self/fd/40 (/data/misc/virtualizationservice/2049/composite-0.img),ro=false,lock=false", "/proc/self/fd/32", "--no-pmu", "--socket", "/proc/self/fd/18", "--device-tree-overlay", "/proc/self/fd/29 (/data/misc/virtualizationservice/2049/vm_dt_overlay.dtbo)", "--gpu=backend=2d", "--net", "tap-fd=41", "--vhost-user-fs", "/data/misc/virtualizationservice/2049/android,tag=android", "--vhost-user-fs", "tag=internal,socket-fd=19"]
+12-21 22:42:23.361 I/virtmgr (14920): virtualizationmanager::crosvm: Non-protected virtual machine "debian" (owner: u0_a275, cid: 2049) started
+12-21 22:42:23.363 W/virtmgr (14920): virtualizationmanager::crosvm: Failed to get guest CPU time: zero value is measured on elapsed CPU guest_time
+12-21 22:42:23.386 W/virtmgr (14920): virtualizationmanager::crosvm: Failed to get guest RSS: zero value is measured on RSS of VM
+12-21 22:42:53.417 I/am_foreground_service_stop( 1934): [0,com.android.virtualization.terminal/.VmLauncherService,1,PROC_STATE_TOP,36,36,0,0,85181,1,STOP_SERVICE,1073741824]
+12-21 22:42:53.556 I/ActivityTaskManager( 1934): START u0 {flg=0x10008000 xflg=0x4 cmp=com.android.virtualization.terminal/.ErrorActivity (has extras)} with LAUNCH_MULTIPLE from uid 10275 from pid 14114 callingPackage com.android.virtualization.terminal (sr=191255615) (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+12-21 22:42:53.685 I/virtmgr (14920): virtualizationmanager::crosvm: crosvm(23065) exited with status signal: 9 (SIGKILL)
+12-21 22:42:53.685 I/virtmgr (14920): virtualizationmanager::crosvm: Vhost user device(23058) exited with status exit status: 0
+12-21 22:42:53.685 I/virtmgr (14920): virtualizationmanager::crosvm: Non-protected virtual machine "debian" (owner: u0_a275, cid: 2049) exited
+12-21 22:42:53.685 I/virtmgr (14920): virtualizationmanager::atom: Writing VmExited atom into statsd.
+12-21 22:42:54.042 I/ActivityTaskManager( 1934): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10808000 xflg=0x4 cmp=com.android.virtualization.terminal/.MainActivity} with LAUNCH_MULTIPLE from uid 2000 from pid 23505 callingPackage com.android.shell (BAL_ALLOW_PERMISSION) result code=0
+12-21 22:42:54.093 I/ActivityManager( 1934): Background started FGS: Allowed [callingPackage: com.android.virtualization.terminal; callingUid: 10275; uidState: TOP ; uidBFSL: [BFSL]; intent: Intent { act=com.android.virtualization.terminal.ACTION_START_VM xflg=0x4 cmp=com.android.virtualization.terminal/.VmLauncherService (has extras) }; code:PROC_STATE_TOP; tempAllowListReason:<,reasonCode:SYSTEM_ALLOW_LISTED,duration:9223372036854775807,callingUid:-1>; allowWiu:12; targetSdkVersion:36; callerTargetSdkVersion:36; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+12-21 22:42:54.149 I/am_foreground_service_start( 1934): [0,com.android.virtualization.terminal/.VmLauncherService,1,PROC_STATE_TOP,36,36,0,0,0,1,UNKNOWN,1073741824]
+12-21 22:42:54.988 I/virtmgr (14920): virtualizationmanager::aidl: callers secontext: u:r:vmlauncher_app:s0:c19,c257,c512,c768
+12-21 22:42:54.991 W/virtmgr (14920): virtualizationmanager::aidl: VM reference DT doesn't exist in host DT
+12-21 22:42:54.992 I/virtmgr (14920): virtualizationmanager::debug_config: Debug policy ignored for non-Microdroid VM
+12-21 22:42:54.992 I/virtmgr (14920): virtualizationmanager::debug_config: Debug policy is disabled
+12-21 22:42:54.993 W/virtmgr (14920): virtualizationmanager::aidl: unknown partition for '/data/data/com.android.virtualization.terminal/files/linux/root_part'
+12-21 22:42:54.993 W/virtmgr (14920): virtualizationmanager::aidl: unknown partition for '/data/data/com.android.virtualization.terminal/files/linux/kernel_extras_part'
+12-21 22:42:54.993 W/virtmgr (14920): virtualizationmanager::aidl: unknown partition for '/data/data/com.android.virtualization.terminal/files/linux/vmlinuz'
+12-21 22:42:54.993 W/virtmgr (14920): virtualizationmanager::aidl: unknown partition for '/data/data/com.android.virtualization.terminal/files/linux/initrd.img'
+12-21 22:42:54.997 W/virtmgr (14920): virtualizationmanager::aidl: Memory balloon not enabled:
+12-21 22:42:54.997 W/virtmgr (14920):                 config.balloon=true,hypervisor.memory_reclaim.supported=false
+12-21 22:42:54.997 I/virtmgr (14920): virtualizationmanager::crosvm: Non-protected virtual machine "debian" (owner: u0_a275, cid: 2050) created
+12-21 22:42:54.997 I/virtmgr (14920): virtualizationmanager::atom: Writing VmCreationRequested atom into statsd.
+12-21 22:42:55.001 I/virtmgr (14920): virtualizationmanager::crosvm: Running crosvm with args: ["device", "fs", "--socket=/data/misc/virtualizationservice/2050/android", "--tag=android", "--shared-dir=/storage/emulated/0/Download", "--cfg", "ugid_map='1000 100 10275 10275 7 /'", "--disable-sandbox", "--skip-pivot-root=true"]
+12-21 22:42:55.004 I/virtmgr (14920): virtualizationmanager::crosvm: Spawned virtiofs crosvm(23527)
+12-21 22:42:55.109 I/virtmgr (14920): virtualizationmanager::crosvm: Running crosvm with args: ["--extended-status", "--log-level", "info,disk=warn", "run", "--name", "crosvm_debian", "--disable-sandbox", "--cid", "2050", "--no-balloon", "--no-usb", "--pci", "mem=[start=0x2c000000,size=0x2000000],cam=[start=0x2e000000,size=0x1000000]", "--mem", "4096", "--host-cpu-topology", "--virt-cpufreq", "--cpus", "sve=[auto=true]", "--serial=type=file,path=/proc/self/fd/30,hardware=serial,num=1", "--serial=type=file,path=/proc/self/fd/16,hardware=serial,num=2", "--serial=type=file,path=/proc/self/fd/30,hardware=virtio-console,num=1", "--serial=type=sink,hardware=virtio-console,num=2", "--serial=type=file,path=/proc/self/fd/31,hardware=virtio-console,num=3", "--initrd", "/proc/self/fd/33", "--params", "root=/dev/vda1", "--block", "path=/proc/self/fd/40 (/data/misc/virtualizationservice/2050/composite-0.img),ro=false,lock=false", "/proc/self/fd/32", "--no-pmu", "--socket", "/proc/self/fd/18", "--device-tree-overlay", "/proc/self/fd/29 (/data/misc/virtualizationservice/2050/vm_dt_overlay.dtbo)", "--gpu=backend=2d", "--net", "tap-fd=41", "--vhost-user-fs", "/data/misc/virtualizationservice/2050/android,tag=android", "--vhost-user-fs", "tag=internal,socket-fd=19"]
+12-21 22:42:55.113 I/virtmgr (14920): virtualizationmanager::crosvm: Non-protected virtual machine "debian" (owner: u0_a275, cid: 2050) started
+12-21 22:42:55.113 W/virtmgr (14920): virtualizationmanager::crosvm: Failed to get guest CPU time: zero value is measured on elapsed CPU guest_time
+12-21 22:42:55.115 W/virtmgr (14920): virtualizationmanager::crosvm: Failed to get guest RSS: zero value is measured on RSS of VM
+12-21 22:43:25.123 I/am_foreground_service_stop( 1934): [0,com.android.virtualization.terminal/.VmLauncherService,1,PROC_STATE_TOP,36,36,0,0,30975,1,STOP_SERVICE,1073741824]
+12-21 22:43:25.182 I/ActivityTaskManager( 1934): START u0 {flg=0x10008000 xflg=0x4 cmp=com.android.virtualization.terminal/.ErrorActivity (has extras)} with LAUNCH_MULTIPLE from uid 10275 from pid 14114 callingPackage com.android.virtualization.terminal (sr=101586760) (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+12-21 22:43:25.358 I/virtmgr (14920): virtualizationmanager::crosvm: crosvm(23538) exited with status signal: 9 (SIGKILL)
+12-21 22:43:25.358 I/virtmgr (14920): virtualizationmanager::crosvm: Vhost user device(23527) exited with status exit status: 0
+12-21 22:43:25.358 I/virtmgr (14920): virtualizationmanager::crosvm: Non-protected virtual machine "debian" (owner: u0_a275, cid: 2050) exited
+12-21 22:43:25.358 I/virtmgr (14920): virtualizationmanager::atom: Writing VmExited atom into statsd.
+12-21 22:44:57.265 I/ActivityTaskManager( 1934): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10808000 xflg=0x4 cmp=com.android.virtualization.terminal/.MainActivity} with LAUNCH_MULTIPLE from uid 2000 from pid 25555 callingPackage com.android.shell (BAL_ALLOW_PERMISSION) result code=0
+12-21 22:44:57.368 I/ActivityManager( 1934): Background started FGS: Allowed [callingPackage: com.android.virtualization.terminal; callingUid: 10275; uidState: TOP ; uidBFSL: [BFSL]; intent: Intent { act=com.android.virtualization.terminal.ACTION_START_VM xflg=0x4 cmp=com.android.virtualization.terminal/.VmLauncherService (has extras) }; code:PROC_STATE_TOP; tempAllowListReason:<,reasonCode:SYSTEM_ALLOW_LISTED,duration:9223372036854775807,callingUid:-1>; allowWiu:12; targetSdkVersion:36; callerTargetSdkVersion:36; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+12-21 22:44:57.435 I/am_foreground_service_start( 1934): [0,com.android.virtualization.terminal/.VmLauncherService,1,PROC_STATE_TOP,36,36,0,0,0,1,UNKNOWN,1073741824]
+12-21 22:44:58.786 I/virtmgr (14920): virtualizationmanager::aidl: callers secontext: u:r:vmlauncher_app:s0:c19,c257,c512,c768
+12-21 22:44:58.791 W/virtmgr (14920): virtualizationmanager::aidl: VM reference DT doesn't exist in host DT
+12-21 22:44:58.793 I/virtmgr (14920): virtualizationmanager::debug_config: Debug policy ignored for non-Microdroid VM
+12-21 22:44:58.793 I/virtmgr (14920): virtualizationmanager::debug_config: Debug policy is disabled
+12-21 22:44:58.794 W/virtmgr (14920): virtualizationmanager::aidl: unknown partition for '/data/data/com.android.virtualization.terminal/files/linux/root_part'
+12-21 22:44:58.794 W/virtmgr (14920): virtualizationmanager::aidl: unknown partition for '/data/data/com.android.virtualization.terminal/files/linux/kernel_extras_part'
+12-21 22:44:58.794 W/virtmgr (14920): virtualizationmanager::aidl: unknown partition for '/data/data/com.android.virtualization.terminal/files/linux/vmlinuz'
+12-21 22:44:58.794 W/virtmgr (14920): virtualizationmanager::aidl: unknown partition for '/data/data/com.android.virtualization.terminal/files/linux/initrd.img'
+12-21 22:44:58.799 W/virtmgr (14920): virtualizationmanager::aidl: Memory balloon not enabled:
+12-21 22:44:58.799 W/virtmgr (14920):                 config.balloon=true,hypervisor.memory_reclaim.supported=false
+12-21 22:44:58.799 I/virtmgr (14920): virtualizationmanager::crosvm: Non-protected virtual machine "debian" (owner: u0_a275, cid: 2051) created
+12-21 22:44:58.800 I/virtmgr (14920): virtualizationmanager::atom: Writing VmCreationRequested atom into statsd.
+12-21 22:44:58.803 I/virtmgr (14920): virtualizationmanager::crosvm: Running crosvm with args: ["device", "fs", "--socket=/data/misc/virtualizationservice/2051/android", "--tag=android", "--shared-dir=/storage/emulated/0/Download", "--cfg", "ugid_map='1000 100 10275 10275 7 /'", "--disable-sandbox", "--skip-pivot-root=true"]
+12-21 22:44:58.806 I/virtmgr (14920): virtualizationmanager::crosvm: Spawned virtiofs crosvm(25631)
+12-21 22:44:58.908 I/virtmgr (14920): virtualizationmanager::crosvm: Running crosvm with args: ["--extended-status", "--log-level", "info,disk=warn", "run", "--name", "crosvm_debian", "--disable-sandbox", "--cid", "2051", "--no-balloon", "--no-usb", "--pci", "mem=[start=0x2c000000,size=0x2000000],cam=[start=0x2e000000,size=0x1000000]", "--mem", "4096", "--host-cpu-topology", "--virt-cpufreq", "--cpus", "sve=[auto=true]", "--serial=type=file,path=/proc/self/fd/30,hardware=serial,num=1", "--serial=type=file,path=/proc/self/fd/16,hardware=serial,num=2", "--serial=type=file,path=/proc/self/fd/30,hardware=virtio-console,num=1", "--serial=type=sink,hardware=virtio-console,num=2", "--serial=type=file,path=/proc/self/fd/31,hardware=virtio-console,num=3", "--initrd", "/proc/self/fd/33", "--params", "root=/dev/vda1", "--block", "path=/proc/self/fd/40 (/data/misc/virtualizationservice/2051/composite-0.img),ro=false,lock=false", "/proc/self/fd/32", "--no-pmu", "--socket", "/proc/self/fd/18", "--device-tree-overlay", "/proc/self/fd/29 (/data/misc/virtualizationservice/2051/vm_dt_overlay.dtbo)", "--gpu=backend=2d", "--net", "tap-fd=41", "--vhost-user-fs", "/data/misc/virtualizationservice/2051/android,tag=android", "--vhost-user-fs", "tag=internal,socket-fd=19"]
+12-21 22:44:58.913 I/virtmgr (14920): virtualizationmanager::crosvm: Non-protected virtual machine "debian" (owner: u0_a275, cid: 2051) started
+12-21 22:44:58.913 W/virtmgr (14920): virtualizationmanager::crosvm: Failed to get guest CPU time: zero value is measured on elapsed CPU guest_time
+12-21 22:44:58.914 W/virtmgr (14920): virtualizationmanager::crosvm: Failed to get guest RSS: zero value is measured on RSS of VM
+12-21 22:45:15.342 I/am_cpu  ( 1934): [25641,10275,crosvm_debian,0,0,0]
+12-21 22:45:28.921 I/am_foreground_service_stop( 1934): [0,com.android.virtualization.terminal/.VmLauncherService,1,PROC_STATE_TOP,36,36,0,0,31486,1,STOP_SERVICE,1073741824]
+12-21 22:45:29.003 I/ActivityTaskManager( 1934): START u0 {flg=0x10008000 xflg=0x4 cmp=com.android.virtualization.terminal/.ErrorActivity (has extras)} with LAUNCH_MULTIPLE from uid 10275 from pid 14114 callingPackage com.android.virtualization.terminal (sr=54686277) (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+12-21 22:45:29.151 I/virtmgr (14920): virtualizationmanager::crosvm: crosvm(25641) exited with status signal: 9 (SIGKILL)
+12-21 22:45:29.153 I/virtmgr (14920): virtualizationmanager::crosvm: Vhost user device(25631) exited with status exit status: 0
+12-21 22:45:29.154 I/virtmgr (14920): virtualizationmanager::crosvm: Non-protected virtual machine "debian" (owner: u0_a275, cid: 2051) exited
+12-21 22:45:29.154 I/virtmgr (14920): virtualizationmanager::atom: Writing VmExited atom into statsd.
+12-21 22:45:29.154 I/ActivityManager( 1934): Process PhantomProcessRecord {1b23ecc 25641:14114:crosvm_debian/u0a275} died

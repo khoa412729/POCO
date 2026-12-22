@@ -1,0 +1,11 @@
+Q True 42 '23 + 19 = 42' 189 s
+Q True Tokyo 'Tokyo' 168 s
+Q True Paris 'Thủ đô của Pháp là Paris.' 162 s
+Q False cat 'con mèo.' 174 s
+Q True 91 '91 is larger than 19.' 177 s
+Q False 2 'Bạn có thể có nhiều hơn một tệp .txt, nhưng không thể xác định số lượn' 177 s
+Q True ellow 'A ripe banana is typically yellow.' 173 s
+Q True "settings" '```json\n{\n  "app": "settings"\n}\n```' 164 s
+Q True 144 '144' 166 s
+Q False enohp 'Sure! The word "phone" spelled backwards is **"ehnop".**' 168 s
+SUMQ 7 / 10

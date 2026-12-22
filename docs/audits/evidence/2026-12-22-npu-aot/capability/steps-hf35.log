@@ -1,0 +1,73 @@
+NUM ok  want 7 Bluetooth got '7' 2 s
+SHORT ok  want 7 Bluetooth got '#7 Bluetooth\n\nANSWER: 7' 4 s
+VI ok  want 7 Bluetooth got '#7' 2 s
+NUM BAD want 6 Giới thiệu điện thoại got '1' 2 s
+SHORT BAD want 6 Giới thiệu điện thoại got 'ion, including the Android version, is typically displayed.\n\nANSWER: 1' 9 s
+VI BAD want 6 Giới thiệu điện thoại got '#7' 2 s
+NUM ok  want 8 Hình nền got '8' 2 s
+SHORT BAD want 8 Hình nền got '#0 Cập nhật hệ thống [clickable]\n\nANSWER: 0' 5 s
+VI ok  want 8 Hình nền got '8' 2 s
+NUM BAD want 5 Bộ nhớ got '3' 2 s
+SHORT BAD want 5 Bộ nhớ got '#12 Ngôn ngữ & bàn phím\n\nANSWER: 12' 5 s
+VI BAD want 5 Bộ nhớ got '#1' 2 s
+NUM BAD want 13 Âm thanh & rung got '1' 2 s
+SHORT BAD want 13 Âm thanh & rung got '#1 Mật khẩu & bảo mật [clickable]\n\nANSWER: 1' 5 s
+VI BAD want 13 Âm thanh & rung got '#12' 2 s
+NUM ok  want 8 Wi-Fi got '8' 2 s
+SHORT ok  want 8 Wi-Fi got '#8 Wi-Fi\n\nANSWER: 8' 4 s
+VI BAD want 8 Wi-Fi got '9' 2 s
+NUM ok  want 2 Ứng dụng got '2' 2 s
+SHORT BAD want 2 Ứng dụng got '#1 Tìm kiếm [clickable]\n\nANSWER: 1' 5 s
+VI ok  want 2 Ứng dụng got '2' 2 s
+NUM BAD want 14 Ngôn ngữ & bàn phím got '1' 2 s
+SHORT BAD want 14 Ngôn ngữ & bàn phím got '#0 Cập nhật hệ thống [clickable]\n\nANSWER: 0' 5 s
+VI BAD want 14 Ngôn ngữ & bàn phím got '1' 2 s
+NUM ok  want 3 Bluetooth got '3' 2 s
+SHORT ok  want 3 Bluetooth got '#3 Bluetooth\n\nANSWER: 3' 4 s
+VI ok  want 3 Bluetooth got '#3' 2 s
+NUM BAD want 2 Giới thiệu điện thoại got '1' 2 s
+SHORT BAD want 2 Giới thiệu điện thoại got '#0 Mật khẩu & bảo mật [clickable]\n\nANSWER: 0' 6 s
+VI BAD want 2 Giới thiệu điện thoại got '1' 2 s
+NUM ok  want 11 Hình nền got '11' 2 s
+SHORT BAD want 11 Hình nền got '#0 Giới thiệu điện thoại [clickable]\n\nANSWER: 0' 5 s
+VI BAD want 11 Hình nền got '12' 2 s
+NUM BAD want 9 Bộ nhớ got '1' 2 s
+SHORT BAD want 9 Bộ nhớ got '#0 Mật khẩu & bảo mật [clickable]\n\nANSWER: 0' 5 s
+VI BAD want 9 Bộ nhớ got '#1' 2 s
+NUM BAD want 16 Âm thanh & rung got '1' 2 s
+SHORT BAD want 16 Âm thanh & rung got '#1 Bluetooth [clickable]\n#1 Bluetooth [clickable]\n\nANSWER: 1' 6 s
+VI BAD want 16 Âm thanh & rung got '1' 2 s
+NUM BAD want 8 Wi-Fi got '1' 2 s
+SHORT BAD want 8 Wi-Fi got '#1 Ngôn ngữ & bàn phím\n\nANSWER: 1' 5 s
+VI ok  want 8 Wi-Fi got '#8' 2 s
+NUM ok  want 3 Ứng dụng got '3' 2 s
+SHORT BAD want 3 Ứng dụng got '#1 Cập nhật hệ thống [clickable]\n\nANSWER: 1' 5 s
+VI ok  want 3 Ứng dụng got '#3' 2 s
+NUM BAD want 6 Ngôn ngữ & bàn phím got '1' 2 s
+SHORT BAD want 6 Ngôn ngữ & bàn phím got '#0 Hình nền [clickable]\n\nANSWER: 0' 5 s
+VI BAD want 6 Ngôn ngữ & bàn phím got '1' 2 s
+NUM ok  want 6 Bluetooth got '6' 2 s
+SHORT ok  want 6 Bluetooth got '#6 Bluetooth\n\nANSWER: 6' 4 s
+VI ok  want 6 Bluetooth got '#6' 2 s
+NUM BAD want 8 Giới thiệu điện thoại got '2' 2 s
+SHORT BAD want 8 Giới thiệu điện thoại got '#0 Ngôn ngữ & bàn phím [clickable]\n\nANSWER: 0' 6 s
+VI BAD want 8 Giới thiệu điện thoại got '#2' 2 s
+NUM BAD want 4 Hình nền got '6' 2 s
+SHORT BAD want 4 Hình nền got '#0 Tìm kiếm [clickable]\n\nANSWER: 0' 5 s
+VI ok  want 4 Hình nền got '4' 2 s
+NUM BAD want 5 Bộ nhớ got '1' 2 s
+SHORT BAD want 5 Bộ nhớ got '#1 Màn hình chính [clickable]\n\nANSWER: 1' 5 s
+VI BAD want 5 Bộ nhớ got '#1' 2 s
+NUM BAD want 15 Âm thanh & rung got '1' 2 s
+SHORT BAD want 15 Âm thanh & rung got '#1 Mạng di động [clickable]\n\nANSWER: 1' 6 s
+VI BAD want 15 Âm thanh & rung got '#1' 2 s
+NUM ok  want 8 Wi-Fi got '8' 2 s
+SHORT ok  want 8 Wi-Fi got '#8 Wi-Fi\n\nANSWER: 8' 4 s
+VI BAD want 8 Wi-Fi got '1' 2 s
+NUM BAD want 14 Ứng dụng got '1' 2 s
+SHORT BAD want 14 Ứng dụng got 'oal because it contains a "Gỡ ứng dụng" (Uninstall) button.\n\nANSWER: 1' 9 s
+VI ok  want 14 Ứng dụng got '#14' 2 s
+NUM BAD want 10 Ngôn ngữ & bàn phím got '1' 2 s
+SHORT BAD want 10 Ngôn ngữ & bàn phím got '#1 Âm thanh & rung [clickable]\n\nANSWER: 1' 5 s
+VI ok  want 10 Ngôn ngữ & bàn phím got '10' 2 s
+SUM hf35 {'NUM': [9, 24], 'SHORT': [5, 24], 'VI': [10, 24]}

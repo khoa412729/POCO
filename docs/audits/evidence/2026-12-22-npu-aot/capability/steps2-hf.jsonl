@@ -1,0 +1,97 @@
+{"v": "EN", "ok": false, "want": 10, "item": "Bluetooth", "goal": "kết nối tai nghe không dây", "out": "12", "s": 2}
+{"v": "VI", "ok": false, "want": 10, "item": "Bluetooth", "goal": "kết nối tai nghe không dây", "out": "1", "s": 1}
+{"v": "VIS", "ok": true, "want": 10, "item": "Bluetooth", "goal": "kết nối tai nghe không dây", "out": "Mục #10 Bluetooth dẫn tới việc kết nối tai nghe không dây.  \nTRẢ LỜI: 10", "s": 7}
+{"v": "EN", "ok": false, "want": 8, "item": "Giới thiệu điện thoại", "goal": "xem tên kiểu máy", "out": "1", "s": 1}
+{"v": "VI", "ok": false, "want": 8, "item": "Giới thiệu điện thoại", "goal": "xem tên kiểu máy", "out": "1", "s": 2}
+{"v": "VIS", "ok": false, "want": 8, "item": "Giới thiệu điện thoại", "goal": "xem tên kiểu máy", "out": "Mục #1 Cập nhật hệ thống dẫn tới việc này.  \nTRẢ LỜI: 1", "s": 7}
+{"v": "EN", "ok": false, "want": 5, "item": "Hình nền", "goal": "thay ảnh nền điện thoại", "out": "15", "s": 2}
+{"v": "VI", "ok": false, "want": 5, "item": "Hình nền", "goal": "thay ảnh nền điện thoại", "out": "1", "s": 2}
+{"v": "VIS", "ok": true, "want": 5, "item": "Hình nền", "goal": "thay ảnh nền điện thoại", "out": "Mục #5 Màn hình dẫn tới việc này.  \nTRẢ LỜI: #5 Màn hình.", "s": 7}
+{"v": "EN", "ok": false, "want": 8, "item": "Bộ nhớ", "goal": "xem còn bao nhiêu GB trống", "out": "12", "s": 2}
+{"v": "VI", "ok": false, "want": 8, "item": "Bộ nhớ", "goal": "xem còn bao nhiêu GB trống", "out": "1", "s": 2}
+{"v": "VIS", "ok": false, "want": 8, "item": "Bộ nhớ", "goal": "xem còn bao nhiêu GB trống", "out": "Mục #12 Pin dẫn tới việc này. TRẢ LỜI: 12", "s": 6}
+{"v": "EN", "ok": false, "want": 10, "item": "Âm thanh & rung", "goal": "chuyển máy sang chế độ im lặng", "out": "15", "s": 2}
+{"v": "VI", "ok": false, "want": 10, "item": "Âm thanh & rung", "goal": "chuyển máy sang chế độ im lặng", "out": "15", "s": 2}
+{"v": "VIS", "ok": false, "want": 10, "item": "Âm thanh & rung", "goal": "chuyển máy sang chế độ im lặng", "out": "Mục #1 dẫn tới việc này. TRẢ LỜI: #1", "s": 5}
+{"v": "EN", "ok": false, "want": 16, "item": "Wi-Fi", "goal": "xem các mạng không dây ở gần", "out": "12", "s": 2}
+{"v": "VI", "ok": false, "want": 16, "item": "Wi-Fi", "goal": "xem các mạng không dây ở gần", "out": "1", "s": 2}
+{"v": "VIS", "ok": true, "want": 16, "item": "Wi-Fi", "goal": "xem các mạng không dây ở gần", "out": "Mục #16 Wi-Fi dẫn tới việc xem các mạng không dây ở gần.  \nTRẢ LỜI: #16 Wi-Fi.", "s": 8}
+{"v": "EN", "ok": false, "want": 8, "item": "Ứng dụng", "goal": "xóa một trò chơi đã cài", "out": "13", "s": 2}
+{"v": "VI", "ok": false, "want": 8, "item": "Ứng dụng", "goal": "xóa một trò chơi đã cài", "out": "1", "s": 1}
+{"v": "VIS", "ok": false, "want": 8, "item": "Ứng dụng", "goal": "xóa một trò chơi đã cài", "out": "Mục #1 dẫn tới việc cần xóa một trò chơi đã cài.  \nTRẢ LỜI: 1", "s": 6}
+{"v": "EN", "ok": false, "want": 5, "item": "Ngôn ngữ & bàn phím", "goal": "thêm bàn phím tiếng Nhật", "out": "14", "s": 2}
+{"v": "VI", "ok": false, "want": 5, "item": "Ngôn ngữ & bàn phím", "goal": "thêm bàn phím tiếng Nhật", "out": "15", "s": 2}
+{"v": "VIS", "ok": false, "want": 5, "item": "Ngôn ngữ & bàn phím", "goal": "thêm bàn phím tiếng Nhật", "out": "Mục #12 Giới thiệu điện thoại dẫn tới việc này.  \nTRẢ LỜI: #12 Giới thiệu điện thoại.", "s": 7}
+{"v": "EN", "ok": false, "want": 8, "item": "Mạng di động", "goal": "bật dữ liệu 5G", "out": "12", "s": 2}
+{"v": "VI", "ok": false, "want": 8, "item": "Mạng di động", "goal": "bật dữ liệu 5G", "out": "1", "s": 1}
+{"v": "VIS", "ok": false, "want": 8, "item": "Mạng di động", "goal": "bật dữ liệu 5G", "out": "Mục #12 Bộ nhớ dẫn tới việc cần bật dữ liệu 5G.\n\nTRẢ LỜI: 12", "s": 6}
+{"v": "EN", "ok": false, "want": 2, "item": "Màn hình", "goal": "giảm độ sáng", "out": "14", "s": 1}
+{"v": "VI", "ok": false, "want": 2, "item": "Màn hình", "goal": "giảm độ sáng", "out": "1", "s": 1}
+{"v": "VIS", "ok": false, "want": 2, "item": "Màn hình", "goal": "giảm độ sáng", "out": "Mục #1 dẫn tới việc này. TRẢ LỜI: #1.", "s": 5}
+{"v": "EN", "ok": false, "want": 7, "item": "Thông báo", "goal": "chặn thông báo làm phiền", "out": "13", "s": 2}
+{"v": "VI", "ok": false, "want": 7, "item": "Thông báo", "goal": "chặn thông báo làm phiền", "out": "1", "s": 1}
+{"v": "VIS", "ok": true, "want": 7, "item": "Thông báo", "goal": "chặn thông báo làm phiền", "out": "Mục #7 Thông báo dẫn tới việc này.  \nTRẢ LỜI: Mục #7 Thông báo.", "s": 6}
+{"v": "EN", "ok": true, "want": 13, "item": "Pin", "goal": "xem phần trăm pin còn lại", "out": "13", "s": 2}
+{"v": "VI", "ok": false, "want": 13, "item": "Pin", "goal": "xem phần trăm pin còn lại", "out": "1", "s": 1}
+{"v": "VIS", "ok": true, "want": 13, "item": "Pin", "goal": "xem phần trăm pin còn lại", "out": "Mục **13 Pin** dẫn tới việc này.  \nTRẢ LỜI: 13", "s": 5}
+{"v": "EN", "ok": true, "want": 13, "item": "Mật khẩu & bảo mật", "goal": "thêm dấu vân tay để mở khóa", "out": "13", "s": 2}
+{"v": "VI", "ok": false, "want": 13, "item": "Mật khẩu & bảo mật", "goal": "thêm dấu vân tay để mở khóa", "out": "1", "s": 1}
+{"v": "VIS", "ok": false, "want": 13, "item": "Mật khẩu & bảo mật", "goal": "thêm dấu vân tay để mở khóa", "out": "Mục #12 Giới thiệu điện thoại dẫn tới việc này.  \nTRẢ LỜI: Mục #12 Giới thiệu điện thoại.", "s": 9}
+{"v": "EN", "ok": false, "want": 13, "item": "Vị trí", "goal": "tắt định vị GPS", "out": "12", "s": 2}
+{"v": "VI", "ok": false, "want": 13, "item": "Vị trí", "goal": "tắt định vị GPS", "out": "1", "s": 2}
+{"v": "VIS", "ok": true, "want": 13, "item": "Vị trí", "goal": "tắt định vị GPS", "out": "Mục 13 Vị trí dẫn tới việc này. TRẢ LỜI: 13 Vị trí.", "s": 7}
+{"v": "EN", "ok": false, "want": 15, "item": "Cập nhật hệ thống", "goal": "cài bản HyperOS mới", "out": "13", "s": 2}
+{"v": "VI", "ok": false, "want": 15, "item": "Cập nhật hệ thống", "goal": "cài bản HyperOS mới", "out": "1", "s": 1}
+{"v": "VIS", "ok": false, "want": 15, "item": "Cập nhật hệ thống", "goal": "cài bản HyperOS mới", "out": "Mục #1 dẫn tới việc này. TRẢ LỜI: #1", "s": 5}
+{"v": "EN", "ok": true, "want": 17, "item": "Màn hình chính", "goal": "đổi cách sắp xếp biểu tượng trên màn hình chính", "out": "17", "s": 2}
+{"v": "VI", "ok": false, "want": 17, "item": "Màn hình chính", "goal": "đổi cách sắp xếp biểu tượng trên màn hình chính", "out": "1", "s": 1}
+{"v": "VIS", "ok": false, "want": 17, "item": "Màn hình chính", "goal": "đổi cách sắp xếp biểu tượng trên màn hình chính", "out": "Mục #1 dẫn tới việc này. TRẢ LỜI: #1", "s": 5}
+{"v": "EN", "ok": false, "want": 15, "item": "Bluetooth", "goal": "kết nối tai nghe không dây", "out": "14", "s": 2}
+{"v": "VI", "ok": false, "want": 15, "item": "Bluetooth", "goal": "kết nối tai nghe không dây", "out": "9", "s": 2}
+{"v": "VIS", "ok": true, "want": 15, "item": "Bluetooth", "goal": "kết nối tai nghe không dây", "out": "Mục 15 Bluetooth dẫn tới việc kết nối tai nghe không dây.  \nTRẢ LỜI: 15 Bluetooth.", "s": 8}
+{"v": "EN", "ok": false, "want": 9, "item": "Giới thiệu điện thoại", "goal": "xem tên kiểu máy", "out": "15", "s": 2}
+{"v": "VI", "ok": false, "want": 9, "item": "Giới thiệu điện thoại", "goal": "xem tên kiểu máy", "out": "1", "s": 1}
+{"v": "VIS", "ok": false, "want": 9, "item": "Giới thiệu điện thoại", "goal": "xem tên kiểu máy", "out": "Mục **#15 Ứng dụng** dẫn tới việc này.  \nTRẢ LỜI: 15.", "s": 7}
+{"v": "EN", "ok": true, "want": 17, "item": "Hình nền", "goal": "thay ảnh nền điện thoại", "out": "17", "s": 2}
+{"v": "VI", "ok": false, "want": 17, "item": "Hình nền", "goal": "thay ảnh nền điện thoại", "out": "13", "s": 2}
+{"v": "VIS", "ok": false, "want": 17, "item": "Hình nền", "goal": "thay ảnh nền điện thoại", "out": "Mục #7 Màn hình dẫn tới việc này.  \nTRẢ LỜI: #7 Màn hình.", "s": 7}
+{"v": "EN", "ok": false, "want": 14, "item": "Bộ nhớ", "goal": "xem còn bao nhiêu GB trống", "out": "16", "s": 2}
+{"v": "VI", "ok": false, "want": 14, "item": "Bộ nhớ", "goal": "xem còn bao nhiêu GB trống", "out": "1", "s": 1}
+{"v": "VIS", "ok": false, "want": 14, "item": "Bộ nhớ", "goal": "xem còn bao nhiêu GB trống", "out": "Mục 10 Màn hình chính dẫn tới việc này. TRẢ LỜI: 10", "s": 7}
+{"v": "EN", "ok": false, "want": 13, "item": "Âm thanh & rung", "goal": "chuyển máy sang chế độ im lặng", "out": "17", "s": 2}
+{"v": "VI", "ok": false, "want": 13, "item": "Âm thanh & rung", "goal": "chuyển máy sang chế độ im lặng", "out": "1", "s": 2}
+{"v": "VIS", "ok": false, "want": 13, "item": "Âm thanh & rung", "goal": "chuyển máy sang chế độ im lặng", "out": "Mục #1 dẫn tới việc này. TRẢ LỜI: #1", "s": 5}
+{"v": "EN", "ok": false, "want": 8, "item": "Wi-Fi", "goal": "xem các mạng không dây ở gần", "out": "12", "s": 2}
+{"v": "VI", "ok": false, "want": 8, "item": "Wi-Fi", "goal": "xem các mạng không dây ở gần", "out": "1", "s": 2}
+{"v": "VIS", "ok": true, "want": 8, "item": "Wi-Fi", "goal": "xem các mạng không dây ở gần", "out": "Mục #8 Wi-Fi dẫn tới việc xem các mạng không dây ở gần.  \nTRẢ LỜI: 8", "s": 8}
+{"v": "EN", "ok": false, "want": 9, "item": "Ứng dụng", "goal": "xóa một trò chơi đã cài", "out": "12", "s": 2}
+{"v": "VI", "ok": false, "want": 9, "item": "Ứng dụng", "goal": "xóa một trò chơi đã cài", "out": "1", "s": 2}
+{"v": "VIS", "ok": true, "want": 9, "item": "Ứng dụng", "goal": "xóa một trò chơi đã cài", "out": "Mục #9 Ứng dụng dẫn tới việc này.  \nTRẢ LỜI: #9 Ứng dụng.", "s": 8}
+{"v": "EN", "ok": false, "want": 4, "item": "Ngôn ngữ & bàn phím", "goal": "thêm bàn phím tiếng Nhật", "out": "16", "s": 2}
+{"v": "VI", "ok": false, "want": 4, "item": "Ngôn ngữ & bàn phím", "goal": "thêm bàn phím tiếng Nhật", "out": "1", "s": 2}
+{"v": "VIS", "ok": true, "want": 4, "item": "Ngôn ngữ & bàn phím", "goal": "thêm bàn phím tiếng Nhật", "out": "Mục 4 dẫn tới việc cần thêm bàn phím tiếng Nhật.  \nTRẢ LỜI: 4.", "s": 8}
+{"v": "EN", "ok": false, "want": 11, "item": "Mạng di động", "goal": "bật dữ liệu 5G", "out": "15", "s": 2}
+{"v": "VI", "ok": false, "want": 11, "item": "Mạng di động", "goal": "bật dữ liệu 5G", "out": "1", "s": 2}
+{"v": "VIS", "ok": false, "want": 11, "item": "Mạng di động", "goal": "bật dữ liệu 5G", "out": "Mục #1 dẫn tới việc này. TRẢ LỜI: 1.", "s": 6}
+{"v": "EN", "ok": false, "want": 14, "item": "Màn hình", "goal": "giảm độ sáng", "out": "10", "s": 2}
+{"v": "VI", "ok": false, "want": 14, "item": "Màn hình", "goal": "giảm độ sáng", "out": "1", "s": 2}
+{"v": "VIS", "ok": false, "want": 14, "item": "Màn hình", "goal": "giảm độ sáng", "out": "Mục #10 Màn hình chính dẫn tới việc này. TRẢ LỜI: Mục #10 Màn hình chính.", "s": 8}
+{"v": "EN", "ok": false, "want": 3, "item": "Thông báo", "goal": "chặn thông báo làm phiền", "out": "14", "s": 2}
+{"v": "VI", "ok": false, "want": 3, "item": "Thông báo", "goal": "chặn thông báo làm phiền", "out": "1", "s": 2}
+{"v": "VIS", "ok": false, "want": 3, "item": "Thông báo", "goal": "chặn thông báo làm phiền", "out": "Mục #3 Thông báo dẫn tới việc này. TRẢ LỜI: #2 Cập nhật hệ thống.", "s": 7}
+{"v": "EN", "ok": false, "want": 9, "item": "Pin", "goal": "xem phần trăm pin còn lại", "out": "17", "s": 2}
+{"v": "VI", "ok": false, "want": 9, "item": "Pin", "goal": "xem phần trăm pin còn lại", "out": "1", "s": 1}
+{"v": "VIS", "ok": true, "want": 9, "item": "Pin", "goal": "xem phần trăm pin còn lại", "out": "Mục #9 Pin còn lại.  \nTRẢ LỜI: 9", "s": 5}
+{"v": "EN", "ok": false, "want": 15, "item": "Mật khẩu & bảo mật", "goal": "thêm dấu vân tay để mở khóa", "out": "13", "s": 2}
+{"v": "VI", "ok": false, "want": 15, "item": "Mật khẩu & bảo mật", "goal": "thêm dấu vân tay để mở khóa", "out": "1", "s": 1}
+{"v": "VIS", "ok": false, "want": 15, "item": "Mật khẩu & bảo mật", "goal": "thêm dấu vân tay để mở khóa", "out": "Mục #12 Màn hình chính dẫn tới việc này.  \nTRẢ LỜI: 12", "s": 6}
+{"v": "EN", "ok": true, "want": 12, "item": "Vị trí", "goal": "tắt định vị GPS", "out": "12", "s": 2}
+{"v": "VI", "ok": false, "want": 12, "item": "Vị trí", "goal": "tắt định vị GPS", "out": "1", "s": 2}
+{"v": "VIS", "ok": true, "want": 12, "item": "Vị trí", "goal": "tắt định vị GPS", "out": "Mục #12 Vị trí dẫn tới việc này. TRẢ LỜI: #12 Vị trí.", "s": 9}
+{"v": "EN", "ok": false, "want": 12, "item": "Cập nhật hệ thống", "goal": "cài bản HyperOS mới", "out": "13", "s": 2}
+{"v": "VI", "ok": false, "want": 12, "item": "Cập nhật hệ thống", "goal": "cài bản HyperOS mới", "out": "1", "s": 2}
+{"v": "VIS", "ok": false, "want": 12, "item": "Cập nhật hệ thống", "goal": "cài bản HyperOS mới", "out": "Mục #1 dẫn tới việc này. TRẢ LỜI: #1", "s": 6}
+{"v": "EN", "ok": false, "want": 9, "item": "Màn hình chính", "goal": "đổi cách sắp xếp biểu tượng trên màn hình chính", "out": "11", "s": 2}
+{"v": "VI", "ok": false, "want": 9, "item": "Màn hình chính", "goal": "đổi cách sắp xếp biểu tượng trên màn hình chính", "out": "1", "s": 2}
+{"v": "VIS", "ok": false, "want": 9, "item": "Màn hình chính", "goal": "đổi cách sắp xếp biểu tượng trên màn hình chính", "out": "Mục **19 Màn hình chính** dẫn tới việc này.  \nTRẢ LỜI: 19", "s": 8}
+SUM hf {'EN': [5, 32], 'VI': [0, 32], 'VIS': [12, 32]}

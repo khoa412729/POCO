@@ -27,6 +27,8 @@ The first two records are reconstructed from the actual Audit I/II conversation 
 
 ## POCO Local Intelligence research (living evidence index)
 
+- **Start here: [summary for the next agent (17–22 December 2026)](2026-12-22-POCO-Local-Intelligence-Summary.md)** — goal, results, lessons, traps, open questions and where everything is.
+
 - [Local Intelligence evidence map — 19 Dec 2026](2026-12-19-POCO-Local-Intelligence-Evidence-Map.md): hardware capability map, on-device services, model/backend compatibility, empirical benchmark, resource observations, integration alternatives, blockers and autonomy evidence.
 - [Native accelerator execution](2026-12-19-POCO-Native-Acceleration-Research.md)
 - [AICore empirical followup](2026-12-17-POCO-AICore-Empirical-Followup.md)
@@ -45,6 +47,10 @@ Research-only checkpoint; continued experiments do not imply adopting any backen
 - [Local agent long-horizon v18/v19 (2026-12-21)](2026-12-21-POCO-Local-Agent-Long-Horizon-Research.md) — real goal recovery PASS once, replication FAIL; all evidence archived.
 
 - [Native Android agent and receipt learning (2026-12-21)](2026-12-21-POCO-Native-Receipt-Learning-Research.md) — native no-ADB loop, goal recovery, automatically extracted structured experience, resource evidence; final-outcome versus sequence compliance distinguished.
+
+- [Open runtime guards, locked-screen execution and generic-tool agent v20 (2026-12-21)](2026-12-21-POCO-Generic-Agent-v20-Research.md) — runtime guards removed (Android's kept), device-wide offline Nano run, observe/act under keyguard, one generic tool set on unseen tasks: Settings PASS, files and multi-app FAIL by repetition and drift, the browser task PASS once after two tool faults were corrected (§12), the multi-app task in short steps 0/3 with the last run right except for one value (§12); private surfaces reached, evidence redacted.
+
+- [Compiling an LLM for the MT6899 NPU (2026-12-22)](2026-12-22-POCO-NPU-AOT-Research.md) — the generic Qwen3-0.6B is rejected for its format; an own INT8/INT16 build runs fully on the phone's NPU: a 678-token prompt in 0.95 s (CPU 4.1 s), 30 tokens/s decode (CPU 60), about 1/50 of the CPU time. Shell only, 1,024-token context. Qwen3-1.7B also compiled on the phone and runs beside POCO and the Debian VM, at about 8 tokens/s, once a spare copy of 3 GB is released.
 
 ## Clean Foundation
 

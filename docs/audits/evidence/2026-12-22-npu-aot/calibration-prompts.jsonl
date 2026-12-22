@@ -1,0 +1,16 @@
+{"prompt": "Summarize in one sentence: The library opens at eight, closes at six, and stays closed on public holidays."}
+{"prompt": "Hãy viết hai câu giới thiệu về món phở bò cho khách du lịch."}
+{"prompt": "What is 17 + 58? Reply with the number only."}
+{"prompt": "Dịch sang tiếng Anh: Hôm nay trời mưa nên tôi ở nhà đọc sách."}
+{"prompt": "You control a phone through tools. Available tools: launch_app(package), tap(text), read_screen(), write_file(name, content). Task: open the clock app and read the first alarm. Reply with the next tool call as JSON."}
+{"prompt": "Tool result: {\"nodes\":[{\"text\":\"Báo thức\",\"clickable\":true},{\"text\":\"06:30\",\"clickable\":false},{\"text\":\"Thêm\",\"clickable\":true}]}. Which time is shown? Answer briefly."}
+{"prompt": "Write a Python function that returns the largest value in a list without using max()."}
+{"prompt": "List four files with the extension .csv or .md from: a.md, b.csv, c.txt, d.log, e.json, f.md. Then count them."}
+{"prompt": "Giải thích ngắn gọn vì sao lá cây có màu xanh."}
+{"prompt": "Convert 3.5 kilometres to metres and explain the step."}
+{"prompt": "The meeting moved from Tuesday 14:00 to Thursday 09:30, the room changed from B2 to A1, and two people cancelled. Write a short message to the team with these changes. Keep a friendly tone and mention that the agenda stays the same. After that, list the open questions that the team should answer before the meeting, for example who takes notes, who presents first and whether the slides are ready."}
+{"prompt": "Trong thư mục có 5 tệp: 2 ảnh, 2 văn bản và 1 bảng tính. Hãy đề xuất cách sắp xếp vào các thư mục con và đếm số tệp trong mỗi thư mục."}
+{"prompt": "Name three rivers in Europe and one fact about each."}
+{"prompt": "Is the following sentence positive or negative? 'The battery lasts all day but the screen is far too dim.'"}
+{"prompt": "Sắp xếp các số sau theo thứ tự tăng dần: 42, 7, 19, 3, 88."}
+{"prompt": "Continue the story: The robot opened the old wooden door and saw"}

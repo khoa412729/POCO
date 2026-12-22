@@ -1,0 +1,138 @@
+INFO: [environment.cc:36] Creating LiteRT environment with options
+WARNING: [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtGpuAccelerator.so).
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtWebGpuAccelerator.so).
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtOpenClAccelerator.so).
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtVulkanAccelerator.so).
+WARNING: [gpu_registry.cc:173] GPU accelerator could not be loaded and registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xN, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [outstream.h:51] Setup file stream
+
+INFO: [outstream.h:41] Setup cerr stream
+
+CMD: apply
+MODEL: $WORK/m/add.tflite
+SOC_MANUFACTURER: MediaTek
+SOC_MODEL: mt6899
+
+    __    _ __       ____  __
+   / /   (_/ /____  / __ \/ /_
+  / /   / / __/ _ \/ /_/ / __/
+ / /___/ / /_/  __/ _, _/ /_
+/_____/_/\__/\___/_/ |_|\__/
+
+[LITERT_TOOLS:APPLY] Starting Load Model...
+[LITERT_TOOLS:APPLY] Loading model from: $WORK/m/add.tflite
+INFO: [environment.cc:36] Creating LiteRT environment with options
+WARNING: [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtGpuAccelerator.so).
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtWebGpuAccelerator.so).
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtOpenClAccelerator.so).
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtVulkanAccelerator.so).
+WARNING: [gpu_registry.cc:173] GPU accelerator could not be loaded and registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xN, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+[LITERT_TOOLS:APPLY] LiteRtModel : [ #subgraphs=1 ]
+[LITERT_TOOLS:APPLY] 	 Done!
+[LITERT_TOOLS:APPLY] Starting Load Plugins...
+[LITERT_TOOLS:APPLY] Loading plugins from: $WORK/v/lib/python3.12/site-packages/ai_edge_litert_sdk_mediatek/vendors/mediatek/compiler
+INFO: [compiler_plugin.cc:366] Attempting to load plugin at: $WORK/v/lib/python3.12/site-packages/ai_edge_litert_sdk_mediatek/vendors/mediatek/compiler/libLiteRtCompilerPlugin_MediaTek.so
+INFO: [compiler_plugin.cc:309] Loading plugin at: $WORK/v/lib/python3.12/site-packages/ai_edge_litert_sdk_mediatek/vendors/mediatek/compiler/libLiteRtCompilerPlugin_MediaTek.so
+INFO: [compiler_plugin.cc:319] Loaded plugin at: $WORK/v/lib/python3.12/site-packages/ai_edge_litert_sdk_mediatek/vendors/mediatek/compiler/libLiteRtCompilerPlugin_MediaTek.so
+INFO: [compiler_plugin.cc:323] Resolved plugin api at: $WORK/v/lib/python3.12/site-packages/ai_edge_litert_sdk_mediatek/vendors/mediatek/compiler/libLiteRtCompilerPlugin_MediaTek.so
+INFO: [compiler_plugin.cc:335] Initialize plugin at: $WORK/v/lib/python3.12/site-packages/ai_edge_litert_sdk_mediatek/vendors/mediatek/compiler/libLiteRtCompilerPlugin_MediaTek.so
+[LITERT_TOOLS:APPLY] Found plugins
+[LITERT_TOOLS:APPLY] Loaded 1 plugins
+[LITERT_TOOLS:APPLY] 	 Done!
+[LITERT_TOOLS:APPLY] Starting Select Plugin...
+[LITERT_TOOLS:APPLY] Trying plugin: MediaTek
+[LITERT_TOOLS:APPLY] Selected plugin for: MediaTek
+[LITERT_TOOLS:APPLY] 	 Done!
+[LITERT_TOOLS:APPLY] Starting Applying plugin...
+INFO: [neuron_adapter_api.cc:195] Loading MediaTek NeuronAdapter .so from: external/neuro_pilot/v8_latest/host/lib/libneuron_adapter.so
+INFO: [neuron_adapter_api.cc:206] Loaded NeuronAdapter shared library.
+WARNING: [neuron_adapter_api.cc:234] Failed to load symbol NeuronExecution_setConfig: (null)
+WARNING: [neuron_adapter_api.cc:236] Failed to load symbol NeuronExecution_setPreference: (null)
+WARNING: [neuron_adapter_api.cc:237] Failed to load symbol NeuronExecution_getPreference: (null)
+WARNING: [neuron_adapter_api.cc:260] Failed to load symbol NeuronModel_restoreFromCompiledNetworkV3: (null)
+INFO: [neuron_adapter_api.cc:278] NeuronAdapter symbols loaded
+INFO: [neuron_adapter_api.cc:335] Neuron api version: 8.2.30
+INFO: [compiler_plugin.cc:1825] Applying plugin with SDK version: np8.2.30
+INFO: [compiler_plugin.cc:936] SoC model mt6899 is supported
+INFO: [compiler_plugin.cc:1891] Registered 16 transformations.
+INFO: [compiler_plugin.cc:1901] Applied transformations.
+INFO: [compiler_plugin.cc:436] DLA dump directory path: /tmp/tempdir_dla.X8g75w7
+INFO: [compiler_plugin.cc:453] Compiling for MediaTek architecture: mt6899
+INFO: [neuron_adapter_api.cc:195] Loading MediaTek NeuronAdapter .so from: external/neuro_pilot/v8_latest/host/lib/libneuron_adapter.so
+INFO: [neuron_adapter_api.cc:206] Loaded NeuronAdapter shared library.
+WARNING: [neuron_adapter_api.cc:234] Failed to load symbol NeuronExecution_setConfig: (null)
+WARNING: [neuron_adapter_api.cc:236] Failed to load symbol NeuronExecution_setPreference: (null)
+WARNING: [neuron_adapter_api.cc:237] Failed to load symbol NeuronExecution_getPreference: (null)
+WARNING: [neuron_adapter_api.cc:260] Failed to load symbol NeuronModel_restoreFromCompiledNetworkV3: (null)
+INFO: [neuron_adapter_api.cc:278] NeuronAdapter symbols loaded
+INFO: [neuron_adapter_api.cc:335] Neuron api version: 8.2.30
+INFO: [compiler_plugin.cc:625] Use Get supported operations for partition.
+INFO: [create_model.cc:100] Legalizing op index: 0
+INFO: [add_op_legalization.cc:32] Legalize Add
+INFO: [create_model.cc:100] Legalizing op index: 1
+INFO: [add_op_legalization.cc:32] Legalize Add
+INFO: NeuronCompilation_createWithOptions: --opt-accuracy --opt 3
+INFO: [compile_model.cc:136] NeuronCompilation_setPreference being set with value: 2
+INFO: Validate optimization hint code: 0
+ERROR: libmvpuop25_mtk_nn.so: cannot open shared object file: No such file or directory
+ERROR: libmvpuop25_mtk_cv.so: cannot open shared object file: No such file or directory
+mvpu_runtime_api error: dlopen failed! libmvpu_runtime_25_pub.so: cannot open shared object file: No such file or directory
+mvpu_runtime_api error: unable to open function clGetPlatformIDs
+mvpu_runtime_api error: dlopen failed! libmvpu_runtime_25_pub.so: cannot open shared object file: No such file or directory
+mvpu_runtime_api error: unable to open function clGetPlatformIDs
+ERROR: [OpenCL Initialize] No platforms found. Check OpenCL installation!
+ERROR: Fail to create target. Ignore MVPU_2_5
+INFO: [compiler_plugin.cc:181] Successfully removed directory and its contents: /tmp/tempdir_dla.X8g75w7 (1 items deleted)
+INFO: [compiler_plugin.cc:698] Partition strategy: 0
+INFO: [compiler_plugin.cc:1093] Partitioned subgraph<0>, selected 2 ops, from a total of 2 ops. resulted in 1 partitions.
+INFO: [compiler_plugin.cc:436] DLA dump directory path: /tmp/tempdir_dla.X8g75w7
+INFO: [compiler_plugin.cc:453] Compiling for MediaTek architecture: mt6899
+INFO: [neuron_adapter_api.cc:195] Loading MediaTek NeuronAdapter .so from: external/neuro_pilot/v8_latest/host/lib/libneuron_adapter.so
+INFO: [neuron_adapter_api.cc:206] Loaded NeuronAdapter shared library.
+WARNING: [neuron_adapter_api.cc:234] Failed to load symbol NeuronExecution_setConfig: (null)
+WARNING: [neuron_adapter_api.cc:236] Failed to load symbol NeuronExecution_setPreference: (null)
+WARNING: [neuron_adapter_api.cc:237] Failed to load symbol NeuronExecution_getPreference: (null)
+WARNING: [neuron_adapter_api.cc:260] Failed to load symbol NeuronModel_restoreFromCompiledNetworkV3: (null)
+INFO: [neuron_adapter_api.cc:278] NeuronAdapter symbols loaded
+INFO: [neuron_adapter_api.cc:335] Neuron api version: 8.2.30
+INFO: [compiler_plugin.cc:740] Starting MediaTek Compilation for 1 subgraphs, soc_model=mt6899
+INFO: [compiler_plugin.cc:748] Recording Neuron SDK version in bytecode: 8.2.30
+INFO: [create_model.cc:100] Legalizing op index: 0
+INFO: [add_op_legalization.cc:32] Legalize Add
+INFO: [create_model.cc:100] Legalizing op index: 1
+INFO: [add_op_legalization.cc:32] Legalize Add
+INFO: NeuronCompilation_createWithOptions: --opt-accuracy --opt 3
+INFO: [compile_model.cc:136] NeuronCompilation_setPreference being set with value: 2
+INFO: Validate optimization hint code: 0
+ERROR: libmvpuop25_mtk_nn.so: cannot open shared object file: No such file or directory
+ERROR: libmvpuop25_mtk_cv.so: cannot open shared object file: No such file or directory
+mvpu_runtime_api error: dlopen failed! libmvpu_runtime_25_pub.so: cannot open shared object file: No such file or directory
+mvpu_runtime_api error: unable to open function clGetPlatformIDs
+mvpu_runtime_api error: dlopen failed! libmvpu_runtime_25_pub.so: cannot open shared object file: No such file or directory
+mvpu_runtime_api error: unable to open function clGetPlatformIDs
+ERROR: [OpenCL Initialize] No platforms found. Check OpenCL installation!
+ERROR: Fail to create target. Ignore MVPU_2_5
+ERROR: libmvpuop25_mtk_nn.so: cannot open shared object file: No such file or directory
+ERROR: libmvpuop25_mtk_cv.so: cannot open shared object file: No such file or directory
+mvpu_runtime_api error: dlopen failed! libmvpu_runtime_25_pub.so: cannot open shared object file: No such file or directory
+mvpu_runtime_api error: unable to open function clGetPlatformIDs
+mvpu_runtime_api error: dlopen failed! libmvpu_runtime_25_pub.so: cannot open shared object file: No such file or directory
+mvpu_runtime_api error: unable to open function clGetPlatformIDs
+ERROR: [OpenCL Initialize] No platforms found. Check OpenCL installation!
+ERROR: Fail to create target. Ignore MVPU_2_5
+INFO: [compiler_plugin.cc:181] Successfully removed directory and its contents: /tmp/tempdir_dla.X8g75w7 (3 items deleted)
+[LITERT_TOOLS:APPLY] 	 Done!
+[LITERT_TOOLS:APPLY] Starting Serializing model...
+[LITERT_TOOLS:APPLY] Serialized a model of size 7660 bytes
+[LITERT_TOOLS:APPLY] 	 Done!
+[LITERT_TOOLS:APPLY] Starting Verifying flatbuffer...
+[LITERT_TOOLS:APPLY] 	 Done!
+[LITERT_TOOLS:APPLY] Starting Writing to out...
+[LITERT_TOOLS:APPLY] 	 Done!
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xN, name=CpuAccelerator

@@ -1,0 +1,3 @@
+// node tail17.cjs <0.6B rest.br> <sk17 dir> <out>: the parts after the embedder. The tokenizer comes from the 0.6B files that are already on the phone.
+const fs=require('fs'),z=require('zlib'),c=require('crypto');const [r,d,o]=process.argv.slice(2),a=z.brotliDecompressSync(fs.readFileSync(r)),s=z.brotliDecompressSync(fs.readFileSync(d+'/small.br')),j=JSON.parse(fs.readFileSync(d+'/rest.json'));
+const x=Buffer.concat([s.subarray(0,j.insert_at),a.subarray(j.from,j.from+j.len),s.subarray(j.insert_at)]);if(c.createHash('sha256').update(x).digest('hex')!==j.sha256){console.error('HASH MISMATCH');process.exit(1)}fs.writeFileSync(o,x.subarray(16384));console.log('OK',o,x.length-16384);

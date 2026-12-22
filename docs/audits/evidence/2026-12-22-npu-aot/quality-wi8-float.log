@@ -1,0 +1,11 @@
+ANS True '23 + 19 = 42<|im_end|>\n<|endoftext|>' 4 s
+ANS True 'Tokyo<|im_end|>\n<|endoftext|>' 2 s
+ANS True 'Thủ đô của Pháp là **Paris**.<|im_end|>\n<|endoftext|>' 4 s
+ANS False 'con meo.<|im_end|>\n<|endoftext|>' 3 s
+ANS True '91 is larger than 19.<|im_end|>\n<|endoftext|>' 4 s
+ANS False 'Từ các tệp `a.txt`, `b.png`, `c.txt`, có **1** tệp `.' 8 s
+ANS False 'The answer is: **Green**.<|im_end|>\n<|endoftext|>' 3 s
+ANS True '{"app": "settings"}<|im_end|>\n<|endoftext|>' 3 s
+ANS True '144<|im_end|>\n<|endoftext|>' 2 s
+ANS False 'The word "phone" spelled backwards is **"nohep".**<|im_end|>\n<|endoftext|>' 5 s
+QUANT q/export/model.litertlm 6 / 10

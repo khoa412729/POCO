@@ -1,0 +1,1 @@
+{"sha256": "6ee71e1d5b902a422caeccd26b77db480296411cf26f038bf2538f51362b7dae", "bytes": 771296984, "parts": [{"file": "main.tflite", "offset": 16384, "bytes": 609762800}, {"file": "embed.tflite", "offset": 609779712, "bytes": 159232944}], "gaps": [[0, 16384], [609779184, 609779712], [769012656, 771296984]]}

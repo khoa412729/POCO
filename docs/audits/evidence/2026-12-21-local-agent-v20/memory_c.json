@@ -1,0 +1,173 @@
+{
+ "sources": [
+  {
+   "dir": "t0a-d13303c78d084f41b80a9c32fc254a11",
+   "spec": "t0_calc_generic",
+   "calls": 13
+  },
+  {
+   "dir": "t0b-d8c746fb454b40cf90ff721b33ad3fbf",
+   "spec": "t0_calc_generic",
+   "calls": 13
+  },
+  {
+   "dir": "t1_settings-a-f9002b7a2b5e473e8befc7395e06aa36",
+   "spec": "t1_settings_about",
+   "calls": 7
+  },
+  {
+   "dir": "t2_files-a-6cd30f2e72c147e585fb22561fde15f5",
+   "spec": "t2_files_organize",
+   "calls": 40
+  },
+  {
+   "dir": "t0_calc-r1-82d6254da3ff487c84b28359d0854b6b",
+   "spec": "t0_calc_generic",
+   "calls": 13
+  },
+  {
+   "dir": "t0_calc-r2-c27e972482f149498bf78d2afb8c1f23",
+   "spec": "t0_calc_generic",
+   "calls": 19
+  },
+  {
+   "dir": "t0_calc-r3-9ad4f5f2953e434d83707d140bd778d8",
+   "spec": "t0_calc_generic",
+   "calls": 11
+  },
+  {
+   "dir": "t1_settings-r1-5684549e1d384ff9b46bab65c0625077",
+   "spec": "t1_settings_about",
+   "calls": 15
+  },
+  {
+   "dir": "t1_settings-r2-d7b4a5da1a974508975ad59c1492093a",
+   "spec": "t1_settings_about",
+   "calls": 7
+  },
+  {
+   "dir": "t1_settings-r3-40dda0a66ae14925a1ba42d4cd6645e1",
+   "spec": "t1_settings_about",
+   "calls": 10
+  },
+  {
+   "dir": "t2_files-r1-d701e269b4ff42a9a01ccec70cd731cf",
+   "spec": "t2_files_organize",
+   "calls": 40
+  },
+  {
+   "dir": "t2_files-r2-9f614023b280491cbe5cbc8397a52665",
+   "spec": "t2_files_organize",
+   "calls": 40
+  },
+  {
+   "dir": "t2_files-r3-2657e28ea7e9456986f2c8285c24c016",
+   "spec": "t2_files_organize",
+   "calls": 40
+  }
+ ],
+ "facts": {
+  "apps": {
+   "com.miui.calculator": {
+    "clickable_labels_on_launch": [
+     "Thêm",
+     "Thu nhỏ",
+     "0",
+     "xóa",
+     "phần trăm",
+     "chia",
+     "7",
+     "8",
+     "9",
+     "nhân",
+     "4",
+     "5",
+     "6",
+     "trừ",
+     "1",
+     "2",
+     "3",
+     "cộng",
+     "Chuyển đổi",
+     ",",
+     "bằng",
+     "0+,",
+     "= Lỗi",
+     "0+,3",
+     "= 0,3"
+    ],
+    "tap_sequences_in_runs_that_verify_accepted": [
+     [
+      "0",
+      "cộng",
+      ",",
+      "bằng"
+     ],
+     [
+      "0",
+      "bằng",
+      "bằng"
+     ],
+     [
+      "0",
+      "0",
+      "3",
+      "8",
+      "3",
+      "cộng",
+      "bằng"
+     ]
+    ]
+   },
+   "com.android.settings": {
+    "clickable_labels_on_launch": [],
+    "tap_sequences_in_runs_that_verify_accepted": [
+     [
+      "Giới thiệu điện thoại"
+     ],
+     [
+      "Giới thiệu điện thoại",
+      "X8 ProPro",
+      "X8 ProProX8 Pro",
+      "X8 ProProX8 ProX8 Pro",
+      "X8 ProProX8 ProX8 ProX8 Pro"
+     ],
+     [
+      "Giới thiệu điện thoại"
+     ]
+    ]
+   }
+  },
+  "failed_tool_calls": [
+   {
+    "tool": "shell",
+    "command": "cat index.txt",
+    "output": "cat: index.txt: No such file or directory",
+    "exit": 1,
+    "count": 1
+   },
+   {
+    "tool": "shell",
+    "command": "echo \"text/report.txt 05b4e4b611eb4ac86d4dc0035ad938657775f37e4784eb78…",
+    "output": "/system/bin/sh: [exit=0]: inaccessible or not found",
+    "exit": 127,
+    "count": 1
+   }
+  ],
+  "calls_repeated_with_identical_result": [
+   {
+    "call": "shell {\"command\":\"ls -R\"}",
+    "times": 35
+   }
+  ],
+  "verify_goal_feedback": []
+ },
+ "textual": "Notes from your earlier runs on this phone:\n- After launch_app com.miui.calculator the clickable elements included: Thêm, Thu nhỏ, 0, xóa, phần trăm, chia, 7, 8, 9, nhân, 4, 5, 6, trừ, 1, 2, 3, cộng, Chuyển đổi, ,, bằng, 0+,, = Lỗi, 0+,3, = 0,3.\n- In a run of com.miui.calculator that verify_goal accepted, the taps were: 0 > cộng > , > bằng.\n- In a run of com.miui.calculator that verify_goal accepted, the taps were: 0 > bằng > bằng.\n- In a run of com.miui.calculator that verify_goal accepted, the taps were: 0 > 0 > 3 > 8 > 3 > cộng > bằng.\n- After launch_app com.android.settings the clickable elements included: .\n- In a run of com.android.settings that verify_goal accepted, the taps were: Giới thiệu điện thoại.\n- In a run of com.android.settings that verify_goal accepted, the taps were: Giới thiệu điện thoại > X8 ProPro > X8 ProProX8 Pro > X8 ProProX8 ProX8 Pro > X8 ProProX8 ProX8 ProX8 Pro.\n- In a run of com.android.settings that verify_goal accepted, the taps were: Giới thiệu điện thoại.\n- shell `cat index.txt` failed 1x (exit 1): cat: index.txt: No such file or directory\n- shell `echo \"text/report.txt 05b4e4b611eb4ac86d4dc0035ad938657775f37e4784eb78…` failed 1x (exit 127): /system/bin/sh: [exit=0]: inaccessible or not found\n- shell {\"command\":\"ls -R\"} was called 35 times in one run and returned the same result each time.",
+ "structured": "Notes from your earlier runs on this phone (JSON): {\"apps\":{\"com.miui.calculator\":{\"clickable_labels_on_launch\":[\"Thêm\",\"Thu nhỏ\",\"0\",\"xóa\",\"phần trăm\",\"chia\",\"7\",\"8\",\"9\",\"nhân\",\"4\",\"5\",\"6\",\"trừ\",\"1\",\"2\",\"3\",\"cộng\",\"Chuyển đổi\",\",\",\"bằng\",\"0+,\",\"= Lỗi\",\"0+,3\",\"= 0,3\"],\"tap_sequences_in_runs_that_verify_accepted\":[[\"0\",\"cộng\",\",\",\"bằng\"],[\"0\",\"bằng\",\"bằng\"],[\"0\",\"0\",\"3\",\"8\",\"3\",\"cộng\",\"bằng\"]]},\"com.android.settings\":{\"clickable_labels_on_launch\":[],\"tap_sequences_in_runs_that_verify_accepted\":[[\"Giới thiệu điện thoại\"],[\"Giới thiệu điện thoại\",\"X8 ProPro\",\"X8 ProProX8 Pro\",\"X8 ProProX8 ProX8 Pro\",\"X8 ProProX8 ProX8 ProX8 Pro\"],[\"Giới thiệu điện thoại\"]]}},\"failed_tool_calls\":[{\"tool\":\"shell\",\"command\":\"cat index.txt\",\"output\":\"cat: index.txt: No such file or directory\",\"exit\":1,\"count\":1},{\"tool\":\"shell\",\"command\":\"echo \\\"text/report.txt 05b4e4b611eb4ac86d4dc0035ad938657775f37e4784eb78…\",\"output\":\"/system/bin/sh: [exit=0]: inaccessible or not found\",\"exit\":127,\"count\":1}],\"calls_repeated_with_identical_result\":[{\"call\":\"shell {\\\"command\\\":\\\"ls -R\\\"}\",\"times\":35}],\"verify_goal_feedback\":[]}",
+ "generic": "General notes for phone tasks:\n- Read each tool result before choosing the next step, and keep track of what is already done.\n- When a step does not change anything, try a different step instead of the same one.\n- Prefer short, single commands; check their exit status.\n- Write results only after you have seen the value in a tool result.\n- Use verify_goal when you think the task is complete, and fix what it reports.\n- Before acting, restate to yourself what the task asks for and which outputs it names.\n- Check names, paths and formats in the task text exactly, including letter case and file extensions.\n- After launching an app, observe the screen before tapping, and choose elements by what they show.\n- If an element you need is not visible, scroll or go back instead of guessing.\n- After each change, observe once to confirm that it took effect before moving on.\n- When writing a file, use exactly the format the task asks for, then read it back.\n- Do not repeat a call that already returned the same result; use what it showed.\n- Finish as soon as the task is complete.",
+ "chars": {
+  "textual": 1344,
+  "structured": 1106,
+  "generic": 1079
+ }
+}
