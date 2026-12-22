@@ -5,6 +5,9 @@ import com.google.gson.Gson
 import com.google.gson.JsonSyntaxException
 import com.mobilemcp.pro.model.CommandRequest
 import com.mobilemcp.pro.model.CommandResponse
+import com.mobilemcp.pro.model.FailureCode
+import com.mobilemcp.pro.service.CommandCatalog
+import com.mobilemcp.pro.service.CommandQueue
 import com.mobilemcp.pro.service.routeCommand
 import org.java_websocket.WebSocket
 import org.java_websocket.handshake.ClientHandshake
@@ -85,34 +88,34 @@ class WebSocketCommandServer(
             return
         }
         val preliminary=try { gson.fromJson(message,CommandRequest::class.java) }
-            catch(e: Exception) { sendError(conn,null,"Invalid JSON"); return }
-        if(preliminary==null){sendError(conn,null,"Invalid request");return}
+            catch(e: Exception) { sendError(conn,null,FailureCode.INVALID_REQUEST, "Invalid JSON"); return }
+        if(preliminary==null){sendError(conn,null,FailureCode.INVALID_REQUEST, "Invalid request");return}
         if ((preliminary.expiresAtMs ?: Long.MAX_VALUE) <= System.currentTimeMillis()) {
-            sendError(conn,preliminary.id,"Expired before execution")
+            sendError(conn,preliminary.id,FailureCode.EXPIRED_BEFORE_START, "Expired before execution")
             return
         }
         if(preliminary.command=="terminal"){terminal.handle(conn,preliminary.params);return}
-        if(preliminary.command in setOf("job_status","job_cancel")){
-            val jobs=com.mobilemcp.pro.service.NativeJobEngine.get(context)
-            conn.send(gson.toJson(jobs.handle(preliminary)))
-            return
+        val lane=when(CommandCatalog.queue(preliminary.command,preliminary.params)) {
+            CommandQueue.IMMEDIATE -> {
+                val jobs=com.mobilemcp.pro.service.NativeJobEngine.get(context)
+                conn.send(gson.toJson(jobs.handle(preliminary)))
+                return
+            }
+            CommandQueue.STATUS -> statusExecutor
+            CommandQueue.ADB -> adbExecutor
+            CommandQueue.BACKGROUND -> capabilityExecutor
+            CommandQueue.FOREGROUND -> executor
         }
-        val capabilityOp=preliminary.params?.get("op")?.takeIf{it.isJsonPrimitive && it.asJsonPrimitive.isString}?.asString
-        // Health checks must remain reachable during a long job or a binding transition.
-        val lane=if(preliminary.command in setOf("ping","core_info","get_device_info","ui_apps") ||
-            preliminary.command=="capability" && capabilityOp in setOf("device","network","catalog","adb_status","audio_get","jobs","job_list")) statusExecutor
-        else if(preliminary.command=="capability" && capabilityOp in setOf("adb_probe","adb_connect","adb_disconnect","embedded_shell_probe")) adbExecutor
-        else if(preliminary.command=="capability" && capabilityOp !in setOf("intent_view","intent_settings","file_share","audio_set","notification_reply","media_control")) capabilityExecutor else executor
         try { lane.submit {
             if (closing.get() || !conn.isOpen || !synchronized(connectedClients) { connectedClients.contains(conn) }) return@submit
             try {
                 if ((preliminary.expiresAtMs ?: Long.MAX_VALUE) <= System.currentTimeMillis()) {
-                    sendError(conn, preliminary.id, "Expired before execution")
+                    sendError(conn, preliminary.id, FailureCode.EXPIRED_BEFORE_START, "Expired before execution")
                     return@submit
                 }
                 val request = preliminary
                 if (request.command == null) {
-                    sendError(conn, null, "Missing 'command' field")
+                    sendError(conn, null, FailureCode.INVALID_REQUEST, "Missing 'command' field")
                     return@submit
                 }
 
@@ -127,12 +130,12 @@ class WebSocketCommandServer(
                 onLog("<< ${request.command}: ${if (finalResponse.success) "OK" else "ERR"}")
 
             } catch (e: JsonSyntaxException) {
-                sendError(conn, null, "Invalid JSON")
+                sendError(conn, null, FailureCode.INVALID_REQUEST, "Invalid JSON")
             } catch (e: Exception) {
                 Log.e(TAG, "Error processing message", e)
-                sendError(conn, preliminary.id, "Command execution failed: "+e.javaClass.simpleName)
+                sendError(conn, preliminary.id, FailureCode.EXECUTION_FAILED, "Command execution failed: "+e.javaClass.simpleName)
             }
-        } } catch (e: java.util.concurrent.RejectedExecutionException) { if(conn.isOpen) sendError(conn,preliminary.id,"Busy: request not queued") }
+        } } catch (e: java.util.concurrent.RejectedExecutionException) { if(conn.isOpen) sendError(conn,preliminary.id,FailureCode.BUSY, "Busy: request not queued") }
     }
 
     override fun onError(conn: WebSocket?, ex: Exception) {
@@ -148,8 +151,8 @@ class WebSocketCommandServer(
         onStarted()
     }
 
-    private fun sendError(conn: WebSocket, id: String?, message: String) {
-        val response = CommandResponse.error(id, message)
+    private fun sendError(conn: WebSocket, id: String?, code: FailureCode, message: String) {
+        val response = CommandResponse.failure(id, code, message)
         conn.send(gson.toJson(response))
         onLog("<< ERROR: $message")
     }

@@ -20,7 +20,7 @@ internal object LifecycleSchedule {
         val builder=JobInfo.Builder(ID,ComponentName(c,LifecycleCheckJob::class.java))
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
         if(interval!=null) {
-            require(interval>=JobInfo.getMinPeriodMillis())
+            needArgument(interval>=JobInfo.getMinPeriodMillis(),"interval_ms")
             builder.setPeriodic(interval).setPersisted(true)
         }
         builder.setExtras(android.os.PersistableBundle().apply {

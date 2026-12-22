@@ -1,5 +1,7 @@
 package com.mobilemcp.pro
 
+import com.mobilemcp.pro.service.Light
+import com.mobilemcp.pro.service.Readiness
 import com.mobilemcp.pro.service.RuntimeHealth
 import android.content.Intent
 import android.graphics.drawable.GradientDrawable
@@ -161,13 +163,13 @@ class MainActivity : AppCompatActivity() {
         isServerRunning = state == "STARTING" || state == "RUNNING"
         binding.btnToggleServer.text = "Disconnect & Exit"
         binding.btnToggleServer.isEnabled = state != "SHUTTING_DOWN"
-        val summary = ConnectionForegroundService.summary(this)
-        binding.tvStatus.text = summary.first
-        binding.tvCapabilities.text = summary.second
-        setStatusColor(when(state){
-            "RUNNING" -> R.color.status_connected
-            "STARTING" -> R.color.status_waiting
-            else -> R.color.status_disconnected
+        val readiness = Readiness.now(this)
+        binding.tvStatus.text = readiness.overall.title
+        binding.tvCapabilities.text = readiness.detail
+        setStatusColor(when(readiness.overall.light){
+            Light.GREEN -> R.color.status_connected
+            Light.YELLOW -> R.color.status_waiting
+            Light.RED -> R.color.status_disconnected
         })
         binding.tvConnections.text = ConnectionForegroundService.connections.toString()
         val folder=if(com.mobilemcp.pro.service.NativeCapabilities.treeUri(this)!=null) "Granted" else "Not selected"
@@ -177,11 +179,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateAccessibilityStatus() {
         val info = RuntimeHealth.accessibility(this)
-        val (label, color) = when {
-            !info["enabled"].asBoolean -> "Off" to R.color.status_disconnected
-            !info["bound"].asBoolean -> "Enabled · waiting for service" to R.color.status_waiting
-            info["locked"].asBoolean -> "Connected · screen locked" to R.color.status_waiting
-            !info["window_available"].asBoolean -> "Connected · window unavailable" to R.color.status_waiting
+        val screen = Readiness.screen(info["enabled"].asBoolean, info["bound"].asBoolean, info["locked"].asBoolean, info["window_available"].asBoolean)
+        val (label, color) = when (screen.code) {
+            "ACCESSIBILITY_DISABLED" -> "Off" to R.color.status_disconnected
+            "ACCESSIBILITY_UNBOUND" -> "Enabled · waiting for service" to R.color.status_waiting
+            "DEVICE_LOCKED" -> "Connected · screen locked" to R.color.status_waiting
+            "WINDOW_UNAVAILABLE" -> "Connected · window unavailable" to R.color.status_waiting
             else -> "Connected · window available" to R.color.status_connected
         }
         binding.tvAccessibilityStatus.text = "Accessibility · $label"

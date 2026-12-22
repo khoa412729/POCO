@@ -31,58 +31,55 @@ internal fun jobStr(o: JsonObject, k: String): String? =
 internal fun jobBool(o: JsonObject, k: String): Boolean? =
     o.get(k)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean
 internal fun jobNumber(o: JsonObject, k: String, default: Long): Long {
-    val e=o.get(k) ?: return default
-    require(e.isJsonPrimitive && e.asJsonPrimitive.isNumber)
-    return e.asString.toLong().also { require(it > 0 && it < Long.MAX_VALUE / 2) }
+    if (!o.has(k)) return default
+    return capLong(o,k).also { needArgument(it > 0 && it < Long.MAX_VALUE / 2,k) }
 }
 internal fun jobChild(o: JsonObject, k: String): JsonObject =
-    o.get(k)?.takeIf { it.isJsonObject }?.asJsonObject ?: throw IllegalArgumentException(k)
+    o.get(k)?.takeIf { it.isJsonObject }?.asJsonObject ?: throw InvalidArgument(k)
 internal fun jobId(p: JsonObject): String =
-    jobStr(p, "job_id")?.takeIf { it.matches(jobIdPattern) }
-        ?: throw IllegalArgumentException("job_id")
+    jobStr(p, "job_id")?.takeIf { it.matches(jobIdPattern) } ?: throw InvalidArgument("job_id")
 internal fun jobPackageName(o: JsonObject): String =
-    jobStr(o,"package")?.takeIf { it.matches(Regex("[A-Za-z0-9_]+(?:[.][A-Za-z0-9_]+)*")) }
-        ?: throw IllegalArgumentException("package")
+    jobStr(o,"package")?.takeIf { it.matches(Regex("[A-Za-z0-9_]+(?:[.][A-Za-z0-9_]+)*")) } ?: throw InvalidArgument("package")
 internal fun jobDisplay(o: JsonObject): Int {
     if (!o.has("display_id")) return 0
-    val v=o.get("display_id")
-    require(v.isJsonPrimitive && v.asJsonPrimitive.isNumber)
-    return v.asString.toInt().also { require(it>=0) }
+    return capLong(o,"display_id").also { needArgument(it in 0..Int.MAX_VALUE,"display_id") }.toInt()
 }
 internal fun jobSelector(o: JsonObject) {
     jobPackageName(o); jobDisplay(o)
     val vid=jobStr(o,"view_id"); val label=jobStr(o,"label")
-    require(!vid.isNullOrBlank() || !label.isNullOrBlank())
-    if(o.has("text_equals")) require(jobStr(o,"text_equals")!=null)
+    needArgument(!vid.isNullOrBlank() || !label.isNullOrBlank(),"view_id")
+    if(o.has("text_equals")) needArgument(jobStr(o,"text_equals")!=null,"text_equals")
 }
+/** Names a wrong field by its place in the plan, such as `steps[1].post.package`. */
+private fun <T> inside(path: String, check: () -> T): T = try { check() }
+    catch(e: InvalidArgument) { throw InvalidArgument(path+"."+e.argument) }
+
 internal val jobActions = setOf("open","click","set_text","assert")
 internal fun jobValidate(p: JsonObject): List<JsonObject> {
     jobId(p); jobNumber(p,"budget_ms",JOB_BUDGET_MS)
-    val arr=p.getAsJsonArray("steps") ?: throw IllegalArgumentException("steps")
-    require(arr.size()>0)
-    val steps=arr.map { it.asJsonObject }
-    for(s in steps) {
-        val kind=jobStr(s,"action")
-        require(kind in jobActions)
-        jobNumber(s,"timeout_ms",STEP_TIMEOUT_MS)
-        val post=jobChild(s,"post"); jobSelector(post)
-        when(kind) {
-            "open" -> { jobPackageName(s); jobDisplay(s) }
-            "click","set_text" -> {
-                val target=jobChild(s,"target");jobSelector(target)
-                if(kind=="click") {
-                    val effect=jobStr(s,"effect")
-                    require(effect in setOf("navigate","edit","copy","send","delete","purchase"))
-                } else {
-                    require(jobStr(s,"expected_before")!=null && jobStr(s,"text")!=null)
-                    require(jobPackageName(target)==jobPackageName(post))
-                    // Omitted means the managed display. It never denotes display zero.
-                    require(target.has("display_id")==post.has("display_id") && jobDisplay(target)==jobDisplay(post))
-                    require(jobStr(target,"view_id")==jobStr(post,"view_id") && jobStr(target,"label")==jobStr(post,"label"))
-                    require(jobStr(post,"text_equals")==jobStr(s,"text"))
-                }
-            }
-        }
+    val steps=p.get("steps")?.takeIf { it.isJsonArray }?.asJsonArray?.map { it.takeIf(JsonElement::isJsonObject)?.asJsonObject }.orEmpty()
+    needArgument(steps.isNotEmpty() && null !in steps,"steps")
+    return steps.filterNotNull().onEachIndexed { i,step -> inside("steps[$i]") { jobStep(step) } }
+}
+private fun jobStep(s: JsonObject) {
+    val kind=jobStr(s,"action")
+    needArgument(kind in jobActions,"action")
+    jobNumber(s,"timeout_ms",STEP_TIMEOUT_MS)
+    val target=if(kind=="click" || kind=="set_text") jobChild(s,"target") else null
+    val post=jobChild(s,"post"); inside("post") { jobSelector(post) }
+    if(kind=="open") { jobPackageName(s); jobDisplay(s) }
+    if(target==null) return
+    inside("target") { jobSelector(target) }
+    if(kind=="click") needArgument(jobStr(s,"effect") in setOf("navigate","edit","copy","send","delete","purchase"),"effect")
+    else {
+        needArgument(jobStr(s,"expected_before")!=null,"expected_before")
+        needArgument(jobStr(s,"text")!=null,"text")
+        // The result is checked on the editor that was written.
+        needArgument(jobPackageName(target)==jobPackageName(post),"post.package")
+        // Omitted means the managed display. It never denotes display zero.
+        needArgument(target.has("display_id")==post.has("display_id") && jobDisplay(target)==jobDisplay(post),"post.display_id")
+        needArgument(jobStr(target,"view_id")==jobStr(post,"view_id"),"post.view_id")
+        needArgument(jobStr(target,"label")==jobStr(post,"label"),"post.label")
+        needArgument(jobStr(post,"text_equals")==jobStr(s,"text"),"post.text_equals")
     }
-    return steps
 }

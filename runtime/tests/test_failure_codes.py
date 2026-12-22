@@ -1,0 +1,114 @@
+"""Callers decide by the app's short code; an older app's sentence still works."""
+import json,sys,subprocess,unittest
+from pathlib import Path
+from unittest.mock import Mock,patch
+BASE=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(BASE))
+import ui_agent as u
+import universal_runtime as rt
+import unified_runtime as unified
+import poco_connect as link
+import vision_agent as vision
+import realtime_runtime as live
+import agent_gateway as gw
+
+def refused(code,message="câu khác",**data):
+    return rt.CommandError({"ok":False,"status":"FAILED","code":code,"error":message,"data":data or None})
+
+class FailureCodes(unittest.TestCase):
+    def test_code_comes_first_and_sentences_are_the_fallback(self):
+        self.assertEqual(u.failure_code(refused("NODE_CHANGED")),"NODE_CHANGED")
+        self.assertEqual(u.failure_code(RuntimeError("Node changed")),"NODE_CHANGED")
+        self.assertEqual(u.failure_code(rt.CommandError({"error":"Requested window unavailable"})),"WINDOW_UNAVAILABLE")
+        self.assertEqual(u.failure_code(RuntimeError("Window screenshot unavailable (code 3)")),"SCREENSHOT_INTERVAL")
+        self.assertIsNone(u.failure_code(RuntimeError("Something else")))
+    def test_no_module_compares_an_app_sentence(self):
+        app=(BASE.parent/"app/src/main/kotlin/com/mobilemcp/pro/model/FailureCode.kt").read_text()
+        for sentence,code in u.OLD_SENTENCES.items():
+            self.assertIn(code,app)
+            for file in BASE.glob("*.py"):
+                if file.name!="ui_agent.py":self.assertNotIn('"%s"'%sentence,file.read_text(),file.name)
+    def test_one_shot_command_keeps_status_code_and_data(self):
+        reply=json.dumps({"ok":False,"status":"FAILED","code":"INVALID_ARGUMENT","error":"Invalid argument: x","data":{"argument":"x"}})
+        with patch.object(u.subprocess,"run",return_value=subprocess.CompletedProcess([],1,"",reply)):
+            with self.assertRaises(u.CommandError) as caught:u.invoke("act",{})
+        self.assertEqual((caught.exception.code,caught.exception.status,caught.exception.data["argument"]),
+                         ("INVALID_ARGUMENT","FAILED","x"))
+        with patch.object(u.subprocess,"run",return_value=subprocess.CompletedProcess([],1,"","Timeout; outcome uncertain\n")):
+            with self.assertRaisesRegex(RuntimeError,"outcome uncertain"):u.invoke("act",{})
+    def test_missing_window_is_a_status_not_a_crash(self):
+        opened=[]
+        def app(action,params=None):
+            if action=="ui-current":
+                if not opened:raise refused("WINDOW_UNAVAILABLE")
+                return {"package":"test.app"}
+            opened.append(action);return {}
+        with patch.object(rt,"settled_window"):rt.open_app("test.app",app)
+        self.assertEqual(opened,["ui-open"])
+    def test_screenshot_waits_out_only_its_own_interval(self):
+        frame={"window":1,"snapshot":"s","geometry":{}}
+        for code,pause in (("SCREENSHOT_INTERVAL",.35),("SCREENSHOT_TIMEOUT",.8)):
+            slept=[];shots=[]
+            def call(action,params=None):
+                shots.append(action)
+                if len(shots)==1:raise refused(code)
+                return {"image":"/9j/"}
+            agent=Mock(display_id=None);agent.observe.return_value=frame
+            with patch.object(vision.u,"Agent",return_value=agent),patch.object(vision.u,"window_geometry",return_value=True):
+                vision.capture("test.app",call,slept.append)
+            self.assertEqual(slept,[pause])
+
+class PlanWords(unittest.TestCase):
+    def test_every_plan_state_is_one_of_the_shared_words(self):
+        def word(state,next=0,rows=(),**extra):
+            return unified.plan_status({"state":state,"next":next,"results":[{"status":s} for s in rows],**extra})
+        self.assertEqual(word("DONE",2,["PASS","OBSERVED"]),"COMPLETED")
+        self.assertEqual(word("DONE",2,["PASS","DISPATCHED"]),"DISPATCHED")
+        self.assertEqual(word("PAUSED",1,["PASS"],action_dispatched=False),"PARTIAL")
+        self.assertEqual(word("PAUSED",action_dispatched=False),"FAILED")
+        self.assertEqual(word("PAUSED"),"PENDING")
+        for state in ("READY","IN_FLIGHT","BLOCKED"):self.assertEqual(word(state),"PENDING")
+    def test_app_and_debian_commands_have_one_shape(self):
+        app=(BASE.parent/"app/src/main/kotlin/com/mobilemcp/pro/service/CommandCatalog.kt").read_text()
+        describe=app[app.index("fun describe()"):]
+        shared={"op","category","read_only","args","via"}
+        for key in shared:self.assertIn('"%s" to'%key,describe)
+        for row in unified.catalog()["capabilities"]:self.assertLessEqual(shared,set(row))
+
+class Restore(unittest.TestCase):
+    def test_refused_restore_is_reported_with_its_reason(self):
+        state={"autonomous":True,"wifi":True,"auto_reconnect":True,"last_restore":"denied","native_adb":False,"embedded_shell":False}
+        def call(command,params=None):
+            if (params or {}).get("action")=="restore":raise refused("RESTORE_DENIED",**state)
+            if command=="core":return {"version":"1"}
+            return {"connectivity":state}
+        report=link.inspect(call,restore=True)
+        self.assertEqual(report["last_restore"],"denied")
+        self.assertEqual(report["restore_error"],"RESTORE_DENIED")
+    def test_restore_without_an_answer_still_fails(self):
+        with self.assertRaises(RuntimeError):
+            link.inspect(Mock(side_effect=RuntimeError("Connection closed; outcome uncertain")),restore=True)
+
+class AppReadiness(unittest.TestCase):
+    """The app decides what is ready; Debian passes that on instead of working it out again."""
+    def core(self,screen,**access):
+        return {"protocol":2,"general_ui":True,"verified_edit":True,"window_geometry":True,"window_screenshot":True,
+                "accessibility":{"bound":False,"locked":False,"window_available":False,**access},
+                "readiness":{"state":"PARTIALLY_CONNECTED","title":"Partially Connected","parts":{"screen":screen}}}
+    def test_reason_is_the_apps_code(self):
+        for screen,reason in (({"state":"needs_owner","code":"ACCESSIBILITY_DISABLED"},"ACCESSIBILITY_DISABLED"),
+                              ({"state":"starting","code":"ACCESSIBILITY_UNBOUND"},"ACCESSIBILITY_UNBOUND")):
+            core=self.core(screen)
+            call=lambda action,params=None:{"core":core,"ping":{"pong":True}}[action]
+            self.assertEqual(live.production_status(call)["app"],core["readiness"])
+            self.assertEqual(gw.interaction_status(call)["reason"],reason)
+            with self.assertRaisesRegex(unified.InteractionUnavailable,reason):unified.guard(call,"inspect_app")
+    def test_window_and_lock_words_stay_the_same(self):
+        for code,access,reason in (("WINDOW_UNAVAILABLE",{},"NO_ACCESSIBLE_WINDOW"),("DEVICE_LOCKED",{"locked":True},"DEVICE_LOCKED")):
+            core=self.core({"state":"ready","code":code},bound=True,**access)
+            call=lambda action,params=None:{"core":core,"ping":{"pong":True}}[action]
+            self.assertEqual(gw.interaction_status(call)["reason"],reason)
+    def test_connection_report_carries_the_apps_report(self):
+        report={"state":"READY","title":"Ready","parts":{}}
+        self.assertEqual(link.snapshot({"readiness":report},{})["readiness"],report)
+        self.assertIsNone(link.snapshot({},{})["readiness"])

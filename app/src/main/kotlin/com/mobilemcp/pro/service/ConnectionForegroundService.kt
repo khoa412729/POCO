@@ -84,33 +84,7 @@ class ConnectionForegroundService : Service() {
             }
         }
 
-        internal fun summary(c: Context): Pair<String,String> {
-            val rdc = EmbeddedRdc.status(c)
-            val phase = rdc["rdc_phase"].asString
-            val guest = rdc.getAsJsonObject("terminal")["launch"].asString
-            val configured = rdc["debian_configured"].asBoolean
-            val androidReady = state == "RUNNING" && MobileAccessibilityService.isRunning
-            val adb = WirelessAdb.status(c)["connected"].asBoolean
-            val jobs = NativeJobEngine.get(c).activeCount()
-            val compute = rdc["active_compute"].asInt
-            val remote = rdc["active_remote_processes"].asInt
-            val title = when {
-                state == "SHUTTING_DOWN" -> "Shutting Down"
-                state == "STOPPED" -> "Stopped"
-                state == "STARTING" || phase in setOf("preparing","starting","authenticated") -> "Starting"
-                phase in setOf("reconnecting","retry_wait") -> "Reconnecting"
-                jobs + compute + remote > 0 -> "Working"
-                androidReady && phase == "connected" && (!configured || guest == "ready") && adb -> "Ready"
-                else -> "Partially Connected"
-            }
-            val android = if (androidReady) "ready" else if (!RuntimeHealth.accessibilityEnabled(c)) "accessibility permission required" else state.lowercase()
-            val detail = "RDC: $phase · Android: $android / ADB: "+(if(adb) "ready" else "offline")+" · Debian: "+(if(configured) guest else "not configured")+
-                (if (jobs > 0) " · $jobs native job(s)" else "")+
-                (if (compute > 0) " · $compute compute operation(s)" else "")+
-                (if (remote > 0) " · $remote remote process(es)" else "")+
-                (if (rdc["diagnostic"].asString.isNotBlank()) " · "+rdc["diagnostic"].asString else "")
-            return title to detail
-        }
+        internal fun summary(c: Context): Pair<String,String> = Readiness.now(c).let { it.overall.title to it.detail }
 
         internal fun resumeIfEnabled(context: Context, source: String) {
             if (state == "STARTING" || state == "RUNNING" || state == "SHUTTING_DOWN") return

@@ -211,7 +211,7 @@ def snapshot(core, catalog):
     vm = computing.get("terminal", {})
     return {
         "agent": "POCO", "version": core.get("version"), "version_code": core.get("version_code"),
-        "listener": core.get("listener", {}).get("state"),
+        "listener": core.get("listener", {}).get("state"), "readiness": core.get("readiness"),
         "accessibility": core.get("accessibility"),
         "rdc_phase": computing.get("rdc_phase"), "rdc_diagnostic": computing.get("diagnostic"),
         "rdc_enabled": computing.get("enabled"), "enrollment_present": computing.get("enrollment_present"),
@@ -227,8 +227,16 @@ def snapshot(core, catalog):
 def inspect(call, *, repair=False, restore=False):
     def cap(op, **params):
         return call("capability", {"op": op, **params})
+    refused = None
     if restore:
-        state = cap("connectivity", action="restore")
+        try:
+            state = cap("connectivity", action="restore")
+        except RuntimeError as error:
+            # Refused by Android or not set up: the answer still says where the connection stands.
+            state = getattr(error, "data", None)
+            if not state:
+                raise
+            refused = error.code
         # Two native discovery windows and the intervening recovery tick.
         until = time.monotonic() + 45
         while (state["autonomous"] and state["wifi"] and state["auto_reconnect"]
@@ -237,6 +245,8 @@ def inspect(call, *, repair=False, restore=False):
             time.sleep(.5)
             state = cap("connectivity")
     report = snapshot(call("core"), cap("catalog"))
+    if refused:
+        report["restore_error"] = refused
     if repair:
         paired_target(native=cap("adb_status"))
         report["debian_adb_verified"] = True

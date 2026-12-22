@@ -72,8 +72,8 @@ def run(g,a,goal,sleep=time.sleep,*,source=None):
                 else:raise ValueError("Unsupported action")
                 break
             except RuntimeError as err:
-                # This exact server error is a pre-action rejection, not an uncertain execution.
-                if attempt or str(err) not in u.STALE_TARGET:raise
+                # These codes are a pre-action rejection, not an uncertain execution.
+                if attempt or u.failure_code(err) not in u.STALE_TARGET:raise
                 refreshes+=1;f=settled(g,a,s)
                 if state_of(g,f)!=s:return result("STATE_CHANGED")
         actions.append(s+"->"+e["to"])

@@ -88,12 +88,16 @@ class OperationsActivity : AppCompatActivity() {
         AlertDialog.Builder(this).setTitle(title).setView(input).setNegativeButton("Cancel",null)
             .setPositiveButton(title) { _,_ -> input.text.toString().trim().takeIf { it.isNotEmpty() }?.let(use) }.show()
     }
+    private fun answer(op: String, args: Array<out Pair<String,Any?>>) = NativeCapabilities.get(applicationContext)
+        .handle(CommandRequest(null,"capability",NativeCapabilities.objectOf("op" to op,*args)))
     private fun cap(op: String, vararg args: Pair<String,Any?>): JsonObject {
-        val params = NativeCapabilities.objectOf("op" to op,*args)
-        val response = NativeCapabilities.get(applicationContext).handle(CommandRequest(null,"capability",params))
-        if (!response.success) error(response.error ?: response.data?.field("install_state") ?: "Operation failed")
+        val response = answer(op,args)
+        if (!response.success) error(response.error ?: "Operation failed")
         return checkNotNull(response.data)
     }
+    /** Debian's own report, which says what happened also when the action did not succeed. */
+    private fun compute(vararg args: Pair<String,Any?>): JsonObject =
+        answer("computing",args).let { it.data ?: error(it.error ?: "Operation failed") }
     private fun job(command: String,id: String): JsonObject {
         val response = NativeJobEngine.get(applicationContext).handle(
             CommandRequest(null,command,NativeCapabilities.objectOf("job_id" to id)))
@@ -313,17 +317,17 @@ class OperationsActivity : AppCompatActivity() {
                 else "Chưa xác minh được shell. Kiểm tra Wi-Fi và Wireless Debugging."
             } }
         }
-        val compute = catalog.getAsJsonObject("computing")
-        if (compute["packaged"].asBoolean) {
-            fun action(verb: String) = cap("computing","action" to verb)
-            val vm = compute.getAsJsonObject("terminal")
-            val account = if (compute["enrollment_present"].asBoolean) "Đã lưu phiên" else "Chưa liên kết"
-            val linux = if (compute["debian_configured"].asBoolean) "Đã cấu hình SSH" else "Chưa cấu hình SSH"
-            card("Remote Desktop Commander", account+" · "+compute.field("rdc_phase")+"\nChạy trong ứng dụng "+getString(R.string.app_name)) {
-                button(if (compute["enabled"].asBoolean) "Dừng RDC" else "Bật RDC") {
-                    request({ action(if (compute["enabled"].asBoolean) "stop" else "start") }) { load() }
+        val debian = catalog.getAsJsonObject("computing")
+        if (debian["packaged"].asBoolean) {
+            fun action(verb: String) = compute("action" to verb)
+            val vm = debian.getAsJsonObject("terminal")
+            val account = if (debian["enrollment_present"].asBoolean) "Đã lưu phiên" else "Chưa liên kết"
+            val linux = if (debian["debian_configured"].asBoolean) "Đã cấu hình SSH" else "Chưa cấu hình SSH"
+            card("Remote Desktop Commander", account+" · "+debian.field("rdc_phase")+"\nChạy trong ứng dụng "+getString(R.string.app_name)) {
+                button(if (debian["enabled"].asBoolean) "Dừng RDC" else "Bật RDC") {
+                    request({ action(if (debian["enabled"].asBoolean) "stop" else "start") }) { load() }
                 }
-                if (compute["pairing_available"].asBoolean) button("Liên kết Desktop Commander") {
+                if (debian["pairing_available"].asBoolean) button("Liên kết Desktop Commander") {
                     request({ action("authorize") }) { load() }
                 }
                 button("Làm mới") { load() }
@@ -343,7 +347,7 @@ class OperationsActivity : AppCompatActivity() {
                     } }
                     val enabled = vm["resume"].asBoolean
                     button(if (enabled) "Tắt tự khởi động Debian" else "Khởi động Debian cùng "+getString(R.string.app_name)) {
-                        request({ cap("computing","action" to "vm_resume","enabled" to !enabled) }) { load() }
+                        request({ compute("action" to "vm_resume","enabled" to !enabled) }) { load() }
                     }
                 }
             }

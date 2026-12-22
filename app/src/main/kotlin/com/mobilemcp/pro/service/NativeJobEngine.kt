@@ -5,6 +5,7 @@ import android.util.AtomicFile
 import com.google.gson.*
 import com.mobilemcp.pro.model.CommandRequest
 import com.mobilemcp.pro.model.CommandResponse
+import com.mobilemcp.pro.model.FailureCode
 import com.mobilemcp.pro.model.ExecutionStatus
 import java.io.File
 
@@ -173,7 +174,7 @@ internal class NativeJobEngine private constructor(
             val previous=read(id)
             if(previous!=null) {
                 val previousDigest=if(previous.has("canonical_plan")) digest else jobDigest(p,legacy=true)
-                require(jobStr(previous,"plan_sha256")==previousDigest)
+                needState(jobStr(previous,"plan_sha256")==previousDigest,"job_id","This job_id belongs to another plan")
                 return status(id)
             }
             val fresh=obj("job_id" to id,"plan_sha256" to digest,"canonical_plan" to true,"state" to "RUNNING","phase" to "PREPARED",
@@ -234,7 +235,7 @@ internal class NativeJobEngine private constructor(
                                 save(id,r)
                                 continue
                             }
-                            throw Stop(jobStr(result.data,"code") ?: "ACTION_REJECTED",result.error)
+                            throw Stop(result.code ?: "ACTION_REJECTED",result.error)
                         }
                         throw Stop("ACTION_REJECTED_OR_UNCERTAIN",result.error)
                     }
@@ -274,7 +275,7 @@ internal class NativeJobEngine private constructor(
     fun list(p: JsonObject): JsonObject {
         val offset = p.get("offset")?.asInt ?: 0
         val limit = p.get("limit")?.asInt ?: 50
-        require(offset >= 0 && limit > 0)
+        needArgument(offset >= 0,"offset");needArgument(limit > 0,"limit")
         val files = journalFiles()
             .map { it.nameWithoutExtension to it.lastModified() }
             .sortedWith(compareByDescending<Pair<String,Long>> { it.second }.thenBy { it.first })
@@ -303,22 +304,20 @@ internal class NativeJobEngine private constructor(
         return obj("total" to entries.size,"active" to activeCount(),"states" to counts)
     }
     fun handle(request: CommandRequest): CommandResponse = try {
-        val p=request.params ?: throw IllegalArgumentException("params")
+        val p=request.params ?: throw InvalidArgument("params")
         val data=when(request.command) {
             "job_run" -> run(p)
             "job_status" -> status(jobId(p))
             "job_cancel" -> cancel(jobId(p))
-            else -> throw IllegalArgumentException("command")
+            else -> throw Refusal(FailureCode.UNKNOWN_COMMAND,"command","Unknown job command")
         }
         val state = jobStr(data,"state")
         val status=jobExecutionStatus(state,data.get("next_step")?.asInt ?: 0)
         if(status==ExecutionStatus.FAILED || status==ExecutionStatus.PARTIAL)
-            CommandResponse(request.id,false,data,jobStr(data,"reason") ?: state ?: "Unknown job state",status)
+            (jobStr(data,"reason") ?: state ?: "UNKNOWN_JOB_STATE").let { CommandResponse.failure(request.id,it,it,data,status) }
         else CommandResponse.success(request.id,data,status)
-    } catch(e: IllegalArgumentException) {
-        CommandResponse.error(request.id,"Invalid native job, selector, authorization or ID")
     } catch(e: Exception) {
-        CommandResponse.error(request.id,"Native job journal unavailable")
+        failed(request.id,e,FailureCode.JOB_JOURNAL_UNAVAILABLE,"Native job journal unavailable")
     }
 }
 

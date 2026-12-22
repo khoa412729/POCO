@@ -15,13 +15,18 @@ function matches(n,p){
  const keys=Object.keys(fields).filter(k=>p[k]!=null);
  return keys.length>0 && keys.every(k=>n[fields[k]]===p[k]);
 }
+// An app from before the codes sends only these sentences.
+const oldSentences={"No isolated display session":"DISPLAY_UNAVAILABLE","Window geometry changed":"GEOMETRY_CHANGED",
+ "Node changed":"NODE_CHANGED","Node no longer exists":"NODE_GONE","Target observation changed":"OBSERVATION_CHANGED"};
+const codeOf=error=>error.code??oldSentences[error.message];
+const stale=["GEOMETRY_CHANGED","NODE_CHANGED","NODE_GONE","OBSERVATION_CHANGED"];
 async function legacy(action,p,send,deadline){
  const target={package:p.package,display_id:p.display_id};
  const observe=async()=>{
   let f;
   try{f=(await send("ui_observe",{...target,include_text:true,observation_budget:p.observation_budget})).data;}
   catch(e){
-   if(target.display_id!=null||!target.package||e.message!=="No isolated display session")throw e;
+   if(target.display_id!=null||!target.package||codeOf(e)!=="DISPLAY_UNAVAILABLE")throw e;
    const launch=(await send("ui_open",{package:target.package})).data;
    target.display_id=launch.display_id;
    f=(await send("ui_observe",{...target,include_text:true,observation_budget:p.observation_budget})).data;
@@ -114,7 +119,7 @@ async function legacy(action,p,send,deadline){
  catch(error){
   // As in Agent.act, only reacquire a semantic target rejected before dispatch.
   // A keyboard transition may change bounds while leaving the editor unchanged.
-  if(!node||!["Window geometry changed","Node changed","Node no longer exists","Target observation changed"].includes(error.message))throw error;
+  if(!node||!stale.includes(codeOf(error)))throw error;
   const fields=["view_id","class","text","description","hint","editable","enabled","focused","clickable","selection_start","selection_end"];
   const identical=n=>fields.every(key=>node[key]===n[key]);
   if(f.nodes.filter(identical).length!==1)throw error;

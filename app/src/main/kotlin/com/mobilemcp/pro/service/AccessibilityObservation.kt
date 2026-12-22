@@ -8,6 +8,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import com.google.gson.JsonObject
 import com.mobilemcp.pro.model.CommandResponse
+import com.mobilemcp.pro.model.FailureCode
 import com.mobilemcp.pro.model.ExecutionStatus
 
 // General UI primitives. No unattended loops, no password fields, no lock-screen bypass.
@@ -265,7 +266,7 @@ internal fun AccessibilityRuntime.observationPage(id:String?,data:JsonObject,p:J
     val all=data.getAsJsonArray("nodes")
     val offset=p.get("page_offset")?.asInt ?: 0
     val count=p.get("page_size")?.asInt ?: Int.MAX_VALUE
-    if(offset<0 || offset>all.size() || count<=0)return CommandResponse.error(id,"Invalid page range")
+    if(offset<0 || offset>all.size() || count<=0)return invalidArgument(id,"page_offset","Invalid page range")
     val page=JsonObject()
     for((key,value) in data.entrySet())if(key!="nodes")page.add(key,value)
     val nodes=com.google.gson.JsonArray()
@@ -278,7 +279,7 @@ internal fun AccessibilityRuntime.observationPage(id:String?,data:JsonObject,p:J
         val n=gson.toJson(node).toByteArray(Charsets.UTF_8).size+1
         // Match the existing 2 MiB client frame envelope, allowing JSON metadata overhead.
         if(bytes+n>1900000 && nodes.size()>0)break
-        if(bytes+n>1900000)return CommandResponse.error(id,"Single observation node exceeds transport capacity")
+        if(bytes+n>1900000)return CommandResponse.failure(id,FailureCode.OBSERVATION_TOO_LARGE, "Single observation node exceeds transport capacity")
         nodes.add(node);bytes+=n;next++
     }
     page.addProperty("page_offset",offset);page.addProperty("total_nodes",all.size())

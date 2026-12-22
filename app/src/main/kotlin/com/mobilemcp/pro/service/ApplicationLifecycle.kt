@@ -51,7 +51,7 @@ internal class ApplicationLifecycle(private val context: Context) {
     fun prepare(p: JsonObject, root: File): JsonObject {
         val pkg = capString(p,"package")
         val entry = prefs.getString(pkg,null)?.let{JsonParser.parseString(it).asJsonObject}
-            ?: throw IllegalArgumentException("Source not tracked")
+            ?: throw StateMismatch("package","Source not tracked")
         val args = entry.deepCopy()
         for(key in listOf("asset_name","tag","asset_regex")) if(p.has(key)) args.add(key,p.get(key))
         if(args.get("track_only")?.asBoolean==true) return check(args)
@@ -265,7 +265,7 @@ internal class ApplicationLifecycle(private val context: Context) {
                     "assets" to listOf(chosen.getAsJsonObject("asset")))
             }
             "fdroid","izzyondroid" -> {
-                val pkg = p.get("package")?.takeUnless{it.isJsonNull}?.asString ?: u.lastPathSegment ?: throw IllegalArgumentException("Missing package")
+                val pkg = p.get("package")?.takeUnless{it.isJsonNull}?.asString ?: u.lastPathSegment ?: throw InvalidArgument("package")
                 val api=if(kind=="izzyondroid")"https://apt.izzysoft.de/fdroid/api/v1/packages/" else "https://f-droid.org/api/v1/packages/"
                 val data = json(api+android.net.Uri.encode(pkg)).asJsonObject
                 val versions = data.getAsJsonArray("packages").map { it.asJsonObject }
@@ -276,13 +276,13 @@ internal class ApplicationLifecycle(private val context: Context) {
                 obj("source" to source,"source_type" to kind,"tag" to v.get("versionName").asString,
                     "version_code" to code,"assets" to filtered(p,listOf(asset(name,(if(kind=="izzyondroid")"https://android.izzysoft.de/frepo/" else "https://f-droid.org/repo/")+name))))
             }
-            else -> throw IllegalArgumentException("Unknown source type")
+            else -> throw InvalidArgument("source_type")
         }
     }
     fun check(p: JsonObject): JsonObject {
         val pkg = capString(p,"package")
         val entry = prefs.getString(pkg,null)?.let { JsonParser.parseString(it).asJsonObject }
-            ?: throw IllegalArgumentException("Source not tracked")
+            ?: throw StateMismatch("package","Source not tracked")
         val args=entry.deepCopy().apply{for((k,v) in p.entrySet())add(k,v)}
         val m = installedMetadata(entry)
         if(args.get("disabled")?.asBoolean==true)return m.apply{addProperty("state","DISABLED")}
@@ -328,7 +328,7 @@ internal class ApplicationLifecycle(private val context: Context) {
     fun reconcile(p: JsonObject, root: File, install: Boolean = false): JsonObject {
         val pkg = capString(p,"package")
         val entry = prefs.getString(pkg,null)?.let{JsonParser.parseString(it).asJsonObject}
-            ?: throw IllegalArgumentException("Source not tracked")
+            ?: throw StateMismatch("package","Source not tracked")
         val args = entry.deepCopy().apply{for((k,v) in p.entrySet())add(k,v)}
         if(args.get("disabled")?.asBoolean==true || args.get("track_only")?.asBoolean==true)return check(args)
         val backend = args.get("backend")?.takeUnless{it.isJsonNull}?.asString ?: "stock"
@@ -440,7 +440,7 @@ internal class ApplicationLifecycle(private val context: Context) {
                 obj("format" to destination.name.substringAfterLast('.'),"package_validation" to "REQUIRES_UNPACK")
             }
             require(!metadata.has("package") || pkg == null || pkg == metadata.get("package").asString) { "APK package mismatch" }
-            require(!destination.exists()) { "Destination exists" }
+            needState(!destination.exists(),"name","A file already has this name")
             RequestDeadline.checkTime()
             check(tmp.renameTo(destination))
             return obj("name" to destination.name, "sha256" to sha, "size" to destination.length(),
@@ -481,7 +481,7 @@ internal class ApplicationLifecycle(private val context: Context) {
     }
     fun searchSources(p:JsonObject):JsonObject{
         val q=capString(p,"query").trim()
-        require(q.isNotEmpty())
+        needArgument(q.isNotEmpty(),"query")
         val data=json("https://api.github.com/search/repositories?q="+android.net.Uri.encode(q)+"&sort=stars&order=desc&per_page=20").asJsonObject
         return obj("query" to q,"results" to data.getAsJsonArray("items").map{it.asJsonObject}.map{
             obj("source" to str(it,"html_url"),"name" to str(it,"full_name"),"description" to str(it,"description"),
@@ -490,7 +490,7 @@ internal class ApplicationLifecycle(private val context: Context) {
     }
     fun communityConfig(p:JsonObject):JsonObject{
         val pkg=capString(p,"package")
-        require(pkg.matches(Regex("[A-Za-z0-9_.]+"))){"Invalid package name"}
+        needArgument(pkg.matches(Regex("[A-Za-z0-9_.]+")),"package")
         val base="https://raw.githubusercontent.com/ImranR98/apps.obtainium.imranr.dev/main/public/data/apps/"
         for(kind in listOf("simple","complex")){
             val conn=request(base+kind+"/"+pkg+".json")

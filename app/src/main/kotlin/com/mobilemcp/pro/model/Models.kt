@@ -16,16 +16,20 @@ data class CommandResponse(
     val success: Boolean,
     val data: JsonObject? = null,
     val error: String? = null,
-    val status: ExecutionStatus = if (success) ExecutionStatus.COMPLETED else ExecutionStatus.FAILED
+    val status: ExecutionStatus = if (success) ExecutionStatus.COMPLETED else ExecutionStatus.FAILED,
+    val code: String? = null
 ) {
     companion object {
-        fun success(id: String?, data: JsonObject, status: ExecutionStatus = ExecutionStatus.COMPLETED): CommandResponse {
-            return CommandResponse(id = id, success = true, data = data, status = status)
-        }
+        fun success(id: String?, data: JsonObject, status: ExecutionStatus = ExecutionStatus.COMPLETED, code: String? = null) =
+            CommandResponse(id, true, data, null, status, code)
 
-        fun error(id: String?, message: String): CommandResponse {
-            return CommandResponse(id = id, success = false, error = message)
-        }
+        fun failure(id: String?, code: FailureCode, message: String, data: JsonObject? = null) =
+            failure(id, code.name, message, data)
+
+        /** [code] is a [FailureCode] or the reason a job, an install or Debian recorded. */
+        fun failure(id: String?, code: String, message: String, data: JsonObject? = null,
+                    status: ExecutionStatus = ExecutionStatus.FAILED) =
+            CommandResponse(id, false, data, message, status, code)
     }
 }
 

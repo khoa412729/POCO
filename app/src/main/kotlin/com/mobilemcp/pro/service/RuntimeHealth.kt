@@ -9,6 +9,7 @@ import android.provider.Settings
 import com.google.gson.JsonObject
 import com.mobilemcp.pro.BuildConfig
 import com.mobilemcp.pro.model.CommandResponse
+import com.mobilemcp.pro.model.FailureCode
 
 /** A live observation, independent of whether the app has an Accessibility instance. */
 internal object RuntimeHealth {
@@ -35,7 +36,7 @@ internal object RuntimeHealth {
     fun missingBinding(c: Context, id: String?) =
         bindingFailure(id, accessibilityEnabled(c))
 
-    fun bindingCode(enabled: Boolean) = if (enabled) "ACCESSIBILITY_UNBOUND" else "ACCESSIBILITY_DISABLED"
+    fun bindingCode(enabled: Boolean) = (if (enabled) FailureCode.ACCESSIBILITY_UNBOUND else FailureCode.ACCESSIBILITY_DISABLED).name
 
     fun bindingFailure(id: String?, enabled: Boolean): CommandResponse {
         val code = bindingCode(enabled)
@@ -47,7 +48,7 @@ internal object RuntimeHealth {
             addProperty("bound",false)
             addProperty("action_dispatched",false)
         }
-        return CommandResponse(id,false,data,message)
+        return CommandResponse.failure(id,code,message,data)
     }
 
     fun core(c: Context, runtime: AccessibilityRuntime? = MobileAccessibilityService.runtime) = JsonObject().apply {
@@ -76,7 +77,9 @@ internal object RuntimeHealth {
             addProperty("native_dispatches",it.nativeDispatches.get())
             addProperty("native_postread_failures",it.nativePostReadFailures.get())
         }
-        add("accessibility", accessibility(c))
+        val access = accessibility(c)
+        add("accessibility", access)
+        add("readiness", com.google.gson.Gson().toJsonTree(Readiness.now(c, access).json()))
         val policy = ConnectionForegroundService.policy(c)
         add("listener", NativeCapabilities.objectOf(
             "state" to ConnectionForegroundService.state,
@@ -92,12 +95,14 @@ internal object RuntimeHealth {
         val shell = EmbeddedShell.status()
         val adb = WirelessAdb.status(c).get("connected").asBoolean
         val bound = shell.get("connected").asBoolean
+        val access = accessibility(c)
         return NativeCapabilities.objectOf(
-            "operations" to NativeCapabilities.operations.sorted(),
+            "operations" to CommandCatalog.capabilities.sorted(),
+            "commands" to CommandCatalog.describe(),
             "computing" to EmbeddedRdc.status(c),
             "connectivity" to Connectivity.status(c),
             "agent" to "POCO", "version" to BuildConfig.VERSION_NAME, "version_code" to BuildConfig.VERSION_CODE, "protocol" to 2,
-            "accessibility" to accessibility(c),
+            "accessibility" to access, "readiness" to Readiness.now(c, access).json(),
             "tree_granted" to (NativeCapabilities.treeUri(c) != null),
             "notification_access" to NativeCapabilities.accessGranted(c),
             "notification_connected" to (PilotNotificationService.instance != null),

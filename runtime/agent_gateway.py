@@ -96,15 +96,11 @@ def interaction_status(c):
     import realtime_runtime as real
     ready=real.production_status(c)
     if not ready["available"]["semantic"]:
-        checks=ready["checks"]
-        reason=("CAPTURE_ACTIVE" if ready["live_projection"] else
-                "ACCESSIBILITY_UNBOUND" if checks.get("accessibility_bound") is False else
-                "DEVICE_LOCKED" if checks.get("unlocked") is False else
-                "NO_ACCESSIBLE_WINDOW" if checks.get("window_available") is False else "RUNTIME_NOT_READY")
+        reason="CAPTURE_ACTIVE" if ready["live_projection"] else real.screen_reason(ready) or "RUNTIME_NOT_READY"
         return {"verified":True,"available":False,"reason":reason}
     try:pkg=c("ui-current").get("package")
     except RuntimeError as err:
-        if str(err) not in u.WINDOW_UNAVAILABLE:raise
+        if u.failure_code(err) not in u.WINDOW_UNAVAILABLE:raise
         return {"verified":True,"available":False,"reason":"NO_ACCESSIBLE_WINDOW"}
     if not isinstance(pkg,str) or not pkg:
         raise RuntimeError("Foreground identity unverified")
@@ -352,7 +348,7 @@ def handoff(c,package,view_id,label,destination,marker_id,marker):
     while time.monotonic()<deadline:
         try:current=c("ui-current").get("package")
         except RuntimeError as e:
-            if str(e)!="No accessible app window":raise
+            if u.failure_code(e)!="WINDOW_UNAVAILABLE":raise
             time.sleep(.18);continue
         if current==destination:
             f=rt.settled_window(u.Agent(destination,c),True,lambda z:matching_marker(z,destination,marker_id,marker),timeout=max(.1,deadline-time.monotonic()))

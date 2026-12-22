@@ -8,7 +8,7 @@ import subprocess
 import time
 
 from device_ui import Session, assert_geometry, vb
-from ui_agent import WINDOW_UNAVAILABLE
+from ui_agent import WINDOW_UNAVAILABLE, failure_code
 
 CLOCK = "com.android.deskclock"
 SETTINGS = "com.android.settings"
@@ -28,7 +28,7 @@ def observe(session, display, predicate, timeout=9):
         try:
             frame = session.call("observe", dict(package=display.package, display_id=display.did, include_text=True))
         except RuntimeError as error:
-            if str(error) not in WINDOW_UNAVAILABLE:
+            if failure_code(error) not in WINDOW_UNAVAILABLE:
                 raise
             previous = None
         else:

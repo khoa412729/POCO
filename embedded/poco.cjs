@@ -31,7 +31,8 @@ async function main(){
     const dc=require('./poco-android.cjs');
     const call=async action=>(await dc.call('capability',dc.identity(),8765,{op:'computing',action})).data;
     if(!(await call('status')).terminal.resume)return false;
-    const state=await call('vm_start');
+    // A refused start still reports the state it found.
+    const state=await call('vm_start').catch(e=>{if(e.data)return e.data;throw e;});
     return ['background_requested','guest_service_active'].includes(state.launch)||state.exit_code===0;
   };
   // Never wake for a status query, and never replay an admitted operation.
@@ -43,5 +44,7 @@ main().then(r=>{if(r)console.log(JSON.stringify(r));}).catch(e=>{
   const syscall=e.syscall||'';
   const scope=e.path?.startsWith(process.env.HOME)?'home':e.path?.startsWith('/data/data/com.termux')?'builder':e.path?'system':undefined;
   const source=String(e.stack).split('\n').slice(1,5).map(s=>s.match(/[a-zA-Z0-9_.-]+\.[cm]?js:\d+/)?.[0]).filter(Boolean);
-  console.log(JSON.stringify({error:e.code||e.level||e.name,syscall,scope,source}));process.exitCode=1;
+  // An answer from the app: its code, its sentence and what it measured.
+  if(e.status)console.log(JSON.stringify({error:e.code||e.name,message:e.message,status:e.status,data:e.data}));
+  else console.log(JSON.stringify({error:e.code||e.level||e.name,syscall,scope,source}));process.exitCode=1;
 });

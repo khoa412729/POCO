@@ -344,4 +344,15 @@ def production_status(c, *, core=None, ping=None):
     return {"backend":"production_runtime","scope":"current_capability_readiness",
         "verified":all(v for k,v in checks.items() if k!="unlocked"),"available":available,"checks":checks,"live_projection":active,
         "lab_state":state,"production_projection_state":projection_state,"production_streaming_verified":False,
-        "vision_backend":"request_scoped_window_screenshot"}
+        "vision_backend":"request_scoped_window_screenshot","app":core.get("readiness")}
+# Plans know this code of the app under an older name.
+SCREEN_WORDS={"WINDOW_UNAVAILABLE":"NO_ACCESSIBLE_WINDOW"}
+def screen_reason(status):
+    """Why the screen cannot be used, in the app's words, or None when the screen is not the cause."""
+    checks=status["checks"]
+    if all(checks.get(key) is not False for key in ("accessibility_bound","unlocked","window_available")):return None
+    code=((status.get("app") or {}).get("parts",{}).get("screen") or {}).get("code")
+    if code:return SCREEN_WORDS.get(code,code)
+    # An app from before the report sends only its measurements.
+    return ("ACCESSIBILITY_UNBOUND" if checks.get("accessibility_bound") is False else
+            "DEVICE_LOCKED" if checks.get("unlocked") is False else "NO_ACCESSIBLE_WINDOW")
