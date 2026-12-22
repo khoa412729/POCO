@@ -53,7 +53,6 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
             }.also { shared=it }
         }
         private val gson=Gson()
-        val operations=setOf("catalog","computing","connectivity","device","network","audio_get","audio_set","intent_view","intent_settings","file_begin","file_chunk","file_finish","file_info","file_read","file_list","file_remove","file_share","tree_list","tree_import","tree_export","image_info","image_thumbnail","image_ocr","notifications","notification_reply","media_list","media_control","jobs","job_list","apk_install","apk_status","apk_install_info","apk_release","apk_download","apk_inspect","apk_track","apk_tracked","apk_untrack","apk_check","apk_check_all","apk_install_set","apk_select","apk_prepare","apk_unpack","apk_schedule","apk_schedule_status","apk_schedule_cancel","apk_reconcile","apk_reconcile_all","apk_update","apk_external_install","apk_install_archive","apk_import_sources","apk_export_sources","apk_sessions","apk_open_confirmation","apk_cancel_session","apk_external_handlers","apk_installer_connection","apk_install_shizuku","apk_install_embedded","apk_install_adb","embedded_shell_status","embedded_shell_probe","adb_status","adb_connect","adb_disconnect","adb_probe","apk_fixture_inspect","apk_source_search","apk_community_config","apk_update_health")
         private val fileLock=Any()
         fun objectOf(vararg values:Pair<String,Any?>):JsonObject=gson.toJsonTree(values.toMap()).asJsonObject
         fun accessGranted(c:Context)=c.getSystemService(NotificationManager::class.java).isNotificationListenerAccessGranted(ComponentName(c,PilotNotificationService::class.java))
@@ -305,7 +304,7 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
     private fun execute(r:CommandRequest):CommandResponse {
         return try{
             val p=r.params?:throw IllegalArgumentException("params")
-            val op=capString(p,"op");require(op in operations)
+            val op=capString(p,"op");require(op in CommandCatalog.capabilities)
             val result=when(op){
                 "catalog"->RuntimeHealth.catalog(context)
                 "computing"->EmbeddedRdc.handle(context,p)

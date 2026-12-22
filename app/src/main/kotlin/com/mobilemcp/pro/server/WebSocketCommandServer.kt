@@ -5,6 +5,8 @@ import com.google.gson.Gson
 import com.google.gson.JsonSyntaxException
 import com.mobilemcp.pro.model.CommandRequest
 import com.mobilemcp.pro.model.CommandResponse
+import com.mobilemcp.pro.service.CommandCatalog
+import com.mobilemcp.pro.service.CommandQueue
 import com.mobilemcp.pro.service.routeCommand
 import org.java_websocket.WebSocket
 import org.java_websocket.handshake.ClientHandshake
@@ -92,17 +94,17 @@ class WebSocketCommandServer(
             return
         }
         if(preliminary.command=="terminal"){terminal.handle(conn,preliminary.params);return}
-        if(preliminary.command in setOf("job_status","job_cancel")){
-            val jobs=com.mobilemcp.pro.service.NativeJobEngine.get(context)
-            conn.send(gson.toJson(jobs.handle(preliminary)))
-            return
+        val lane=when(CommandCatalog.queue(preliminary.command,preliminary.params)) {
+            CommandQueue.IMMEDIATE -> {
+                val jobs=com.mobilemcp.pro.service.NativeJobEngine.get(context)
+                conn.send(gson.toJson(jobs.handle(preliminary)))
+                return
+            }
+            CommandQueue.STATUS -> statusExecutor
+            CommandQueue.ADB -> adbExecutor
+            CommandQueue.BACKGROUND -> capabilityExecutor
+            CommandQueue.FOREGROUND -> executor
         }
-        val capabilityOp=preliminary.params?.get("op")?.takeIf{it.isJsonPrimitive && it.asJsonPrimitive.isString}?.asString
-        // Health checks must remain reachable during a long job or a binding transition.
-        val lane=if(preliminary.command in setOf("ping","core_info","get_device_info","ui_apps") ||
-            preliminary.command=="capability" && capabilityOp in setOf("device","network","catalog","adb_status","audio_get","jobs","job_list")) statusExecutor
-        else if(preliminary.command=="capability" && capabilityOp in setOf("adb_probe","adb_connect","adb_disconnect","embedded_shell_probe")) adbExecutor
-        else if(preliminary.command=="capability" && capabilityOp !in setOf("intent_view","intent_settings","file_share","audio_set","notification_reply","media_control")) capabilityExecutor else executor
         try { lane.submit {
             if (closing.get() || !conn.isOpen || !synchronized(connectedClients) { connectedClients.contains(conn) }) return@submit
             try {

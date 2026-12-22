@@ -93,7 +93,8 @@ internal object RuntimeHealth {
         val adb = WirelessAdb.status(c).get("connected").asBoolean
         val bound = shell.get("connected").asBoolean
         return NativeCapabilities.objectOf(
-            "operations" to NativeCapabilities.operations.sorted(),
+            "operations" to CommandCatalog.capabilities.sorted(),
+            "commands" to CommandCatalog.describe(),
             "computing" to EmbeddedRdc.status(c),
             "connectivity" to Connectivity.status(c),
             "agent" to "POCO", "version" to BuildConfig.VERSION_NAME, "version_code" to BuildConfig.VERSION_CODE, "protocol" to 2,
