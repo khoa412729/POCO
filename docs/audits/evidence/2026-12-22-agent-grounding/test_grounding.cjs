@@ -12,6 +12,7 @@ const t={
  'an unknown line or text resolves to nothing'(){assert.strictEqual(L.tapped({index:'99'},settings),null);assert.strictEqual(L.tapped({text:'About phone'},settings),null);assert.strictEqual(L.tapped({},settings),null)},
  'a line number is read with or without its hash and label'(){assert.deepStrictEqual(['3','#3','#33 cộng','#17 phần trăm [clickable]',' 5 '].map(L.lineNo),[3,3,33,17,5]);assert.deepStrictEqual(['cộng','',null,undefined].map(L.lineNo),[null,null,null,null])},
  'an answer such as "#1 xóa" is scored by its line'(){assert.strictEqual(L.tapped({index:'#7 cộng'},calc),'cộng')},
+ 'the varied goals differ from each other only in the formula'(){const g='x compute (version*17+6), entering';const v=Array.from({length:8},(_,i)=>L.vary(g,i));assert.strictEqual(new Set(v).size,8);for(const x of v)assert.strictEqual(x.replace(/version\*\d+\+\d+/,'F'),'x compute (F), entering')},
  'first tap is found after other calls'(){assert.deepStrictEqual(L.firstTap([{request:{op:'launch_app',args:{}}},{request:{op:'tap',args:{index:'2'}}}]),{index:'2'});assert.strictEqual(L.firstTap([{request:{op:'observe',args:{}}}]),null)},
  'every target names a line that exists exactly as listed'(){for(const [want,label] of L.TARGETS.calc)if(['+','=','-'].includes(want))assert(L.parse(calc).some(x=>x.label===label),want)},
  'only targets present on the recorded screen are asked'(){assert.deepStrictEqual(L.usable('settings',settings).map(x=>x[0]).includes('About phone'),true);assert.strictEqual(L.usable('calc',settings).length,0)},

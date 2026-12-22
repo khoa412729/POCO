@@ -16,4 +16,6 @@ const firstTap=receipts=>{const r=receipts.find(x=>x.request.op==='tap');return 
 const TARGETS={settings:[['About phone','Giới thiệu điện thoại'],['System app updater','Trình cập nhật ứng dụng hệ thống'],['Security status','Trạng thái bảo mật'],['Mobile network','Mạng di động'],['Search settings','Cài đặt tìm kiếm']],
  calc:[['+','cộng'],['-','trừ'],['×','nhân'],['÷','chia'],['=','bằng'],['%','phần trăm'],['clear','xóa'],['square root','căn bậc 2'],['factorial','giai thừa'],['open bracket','ngoặc trái']]};
 const usable=(name,screen)=>{const have=new Set(parse(screen).map(x=>x.label));return TARGETS[name].filter(([,l])=>have.has(l))};
-module.exports={parse,lineNo,pageTruth,scorePage,tapped,firstTap,TARGETS,usable,norm};
+// The same goal with another formula. Nano answers one prompt the same way every time, so repeating a prompt adds no information.
+const vary=(goal,i)=>goal.replace(/version\*\d+\+\d+/,'version*'+(11+(i*7+3)%20)+'+'+(3+(i*5+1)%9));
+module.exports={vary,parse,lineNo,pageTruth,scorePage,tapped,firstTap,TARGETS,usable,norm};
