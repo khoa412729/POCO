@@ -16,15 +16,11 @@ class PilotNotificationService:NotificationListenerService(){
     private fun str(p:JsonObject,k:String):String=p.get(k)?.takeIf{it.isJsonPrimitive&&it.asJsonPrimitive.isString}?.asString?:throw IllegalArgumentException(k)
     private fun pkg(p:JsonObject)=str(p,"package").also{require(it.matches(Regex("[A-Za-z0-9_.]{3,160}")))}
     private fun title(n:Notification)=n.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-    private fun sensitive(n:Notification):Boolean {
-        val content=(title(n)+" "+n.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()).lowercase()
-        return listOf("otp","verification code","one-time code","one time password","mã xác minh","mã xác thực","mã bảo mật","password","passcode").any{content.contains(it)}
-    }
     internal fun snapshot(p:JsonObject):JsonObject {
         require(NativeCapabilities.accessGranted(this))
         val packageName=pkg(p)
         val includeText=p.get("include_text")?.takeIf{it.isJsonPrimitive&&it.asJsonPrimitive.isBoolean}?.asBoolean==true
-        val list=activeNotifications.orEmpty().filter{it.packageName==packageName&&!sensitive(it.notification)}.map{
+        val list=activeNotifications.orEmpty().filter{it.packageName==packageName}.map{
             NativeCapabilities.objectOf("key" to it.key,"package" to it.packageName,"title" to title(it.notification),"category" to it.notification.category,"posted_ms" to it.postTime,
                 "reply_available" to it.notification.actions.orEmpty().any{a->a.remoteInputs.orEmpty().any{ri->ri.allowFreeFormInput}}).apply{
                     if(includeText)addProperty("text",it.notification.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty())
@@ -34,9 +30,8 @@ class PilotNotificationService:NotificationListenerService(){
     }
     internal fun reply(p:JsonObject):JsonObject {
         require(NativeCapabilities.accessGranted(this))
-        require(p.get("confirmed")?.takeIf{it.isJsonPrimitive&&it.asJsonPrimitive.isBoolean}?.asBoolean==true)
         val pack=pkg(p);val key=str(p,"key");val expected=str(p,"expected_title");val text=str(p,"text");require(text.isNotBlank())
-        val matches=activeNotifications.orEmpty().filter{it.packageName==pack&&it.key==key&&title(it.notification)==expected&&!sensitive(it.notification)}
+        val matches=activeNotifications.orEmpty().filter{it.packageName==pack&&it.key==key&&title(it.notification)==expected}
         require(matches.size==1)
         val actions=matches[0].notification.actions.orEmpty().filter{a->a.remoteInputs.orEmpty().count{it.allowFreeFormInput}==1}
         require(actions.size==1)

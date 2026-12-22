@@ -1,6 +1,5 @@
 package com.mobilemcp.pro.service
 
-import android.app.KeyguardManager
 import android.graphics.Point
 import android.graphics.Rect
 import android.hardware.display.DisplayManager
@@ -61,9 +60,7 @@ private data class SelectedRoot(
 )
 
 private fun AccessibilityRuntime.virtualWindow(expected: String, displayId: Int): SelectedRoot? {
-    if (displayId <= 0 || getSystemService(KeyguardManager::class.java)?.isDeviceLocked == true) return null
-    if (expected in setOf("com.android.systemui","com.android.permissioncontroller",
-        "com.google.android.permissioncontroller","com.android.packageinstaller","com.google.android.packageinstaller")) return null
+    if (displayId <= 0) return null
     val all = service.windowsOnAllDisplays
     var selected: SelectedRoot? = null
     try {
@@ -72,9 +69,7 @@ private fun AccessibilityRuntime.virtualWindow(expected: String, displayId: Int)
             val root = w.root ?: continue
             try {
                 val actual=root.packageName?.toString() ?: continue
-                if ((expected.isNotBlank() && actual != expected) || !root.isVisibleToUser ||
-                    actual in setOf("com.android.systemui","com.android.permissioncontroller",
-                        "com.google.android.permissioncontroller","com.android.packageinstaller","com.google.android.packageinstaller")) continue
+                if ((expected.isNotBlank() && actual != expected) || !root.isVisibleToUser) continue
                 if (selected != null) return null
                 val bounds = Rect().also { w.getBoundsInScreen(it) }
                 selected = SelectedRoot(root, w.displayId, w.id, bounds.coordinates())
@@ -139,12 +134,10 @@ internal fun AccessibilityRuntime.currentGeometry(pkg: String, display: Int): Wi
 
 internal fun AccessibilityRuntime.hashUi(s:String):String = java.security.MessageDigest.getInstance("SHA-256")
     .digest(s.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it.toInt() and 255) }
-internal fun AccessibilityRuntime.sensitive(n:AccessibilityNodeInfo):Boolean {
-    if(n.isPassword) return true
-    val labels=(n.viewIdResourceName.orEmpty()+" "+n.hintText?.toString().orEmpty()).lowercase()
-    return labels.contains("password") || labels.contains("passcode") || labels.contains("pin_code") ||
-        labels.contains("otp_code") || labels.contains("verification_code")
-}
+// POCO no longer withholds password, passcode or code fields. Whatever Android masks in the
+// accessibility tree stays masked by Android; nothing more is filtered here.
+@Suppress("UNUSED_PARAMETER")
+internal fun AccessibilityRuntime.sensitive(n:AccessibilityNodeInfo):Boolean = false
 internal fun AccessibilityRuntime.signature(n:AccessibilityNodeInfo):String {
     val b=android.graphics.Rect();n.getBoundsInScreen(b)
     return hashUi(listOf(n.className,n.viewIdResourceName,n.text,n.contentDescription,n.hintText,

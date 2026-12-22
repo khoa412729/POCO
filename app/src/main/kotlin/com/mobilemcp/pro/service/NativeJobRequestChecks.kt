@@ -73,7 +73,6 @@ internal fun jobValidate(p: JsonObject): List<JsonObject> {
                 if(kind=="click") {
                     val effect=jobStr(s,"effect")
                     require(effect in setOf("navigate","edit","copy","send","delete","purchase"))
-                    if(effect in setOf("send","delete","purchase")) require(jobBool(s,"confirmed")==true)
                 } else {
                     require(jobStr(s,"expected_before")!=null && jobStr(s,"text")!=null)
                     require(jobPackageName(target)==jobPackageName(post))

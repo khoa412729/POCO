@@ -2,7 +2,6 @@ package com.mobilemcp.pro.service
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
-import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Path
@@ -22,7 +21,7 @@ private fun result(id:String?,status:ExecutionStatus=ExecutionStatus.COMPLETED,b
     CommandResponse.success(id,JsonObject().apply(block),status)
 
 internal fun AccessibilityRuntime.rootFor(pkg:String,display:Int):Node? {
-    if(!attached || getSystemService(KeyguardManager::class.java)?.isDeviceLocked==true)return null
+    if(!attached)return null
     if(display!=0)return virtualEditorRoot(pkg,display)
     val root=service.rootInActiveWindow ?: return null
     if(pkg.isNotBlank() && root.packageName?.toString()!=pkg){root.recycle();return null}
@@ -46,7 +45,6 @@ private fun Context.executeCommand(r:CommandRequest, jobBinding:AccessibilityRun
             "ping" -> done{addProperty("pong",true);addProperty("server_time_ms",System.currentTimeMillis())}
             "core_info" -> CommandResponse.success(id,RuntimeHealth.core(this,binding()))
             "open_fixture" -> {
-                if(getSystemService(KeyguardManager::class.java).isDeviceLocked)return fail("Device locked")
                 val input=p.flag("input_lab")
                 val target=if(input) com.mobilemcp.pro.NativeInputTestActivity::class.java else com.mobilemcp.pro.TestActivity::class.java
                 val intent=Intent(this,target).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -71,12 +69,11 @@ private fun Context.executeCommand(r:CommandRequest, jobBinding:AccessibilityRun
             "ui_current","foreground_package" -> {
                 val ui=binding() ?: return missing()
                 val display=automationDisplay(p) ?: if(p.str("package").isBlank()) 0 else return fail("No accessible app window")
-                val root=ui.rootFor(p.str("package"),display) ?: return fail("Requested window unavailable or device locked")
+                val root=ui.rootFor(p.str("package"),display) ?: return fail("Requested window unavailable or device locked") // wire string kept: runtime/*.py match it
                 try{done{addProperty("package",root.packageName?.toString());addProperty("window",root.windowId);addProperty("display_id",display)}}finally{root.recycle()}
             }
             "ui_open","open_app" -> {
                 val pkg=p.str("package");if(pkg.isBlank())return fail("Missing package")
-                if(getSystemService(KeyguardManager::class.java)?.isDeviceLocked==true)return fail("Device locked")
                 var display=automationDisplay(p)
                 val already=display?.let { binding()?.rootFor(pkg,it) }
                 if(already!=null){already.recycle();return done{addProperty("already_open",true);addProperty("foreground_verified",true);addProperty("opened",pkg);addProperty("display_id",display)}}
@@ -140,7 +137,6 @@ private fun Context.executeCommand(r:CommandRequest, jobBinding:AccessibilityRun
 }
 
 private fun Context.globalKey(id:String?,key:String,display:Int,owner:AccessibilityRuntime?):CommandResponse {
-    if(getSystemService(KeyguardManager::class.java)?.isDeviceLocked==true)return CommandResponse.error(id,"Device locked")
     if (owner != null && !owner.attached) return RuntimeHealth.missingBinding(this,id)
     if(display!=0) {
         if(ManagedSecondaryDisplay.navigate(this,display,key))
@@ -226,25 +222,20 @@ private fun AccessibilityRuntime.executeUi(r:CommandRequest,p:JsonObject):Comman
         }
         val action=p.str("action");val effect=p.str("effect")
         val navigation=isNavigationAction(action)
-        platformInteractionError(actual,action,effect,capture)?.let { return fail(it) }
         if(pkg.isBlank())return fail("Target package required for interaction")
         val frame = observations[display]?.first ?: return fail("Target observation changed",true)
         observationMismatch(frame,p.str("snapshot"),actual,root.windowId)?.let { return fail(it,true) }
         geometryMismatch(frame,window.geometry.json(gson).toString())?.let { return fail(it,true) }
-        sensitiveFrameError(frame)?.let { return fail(it) }
         if(capture){
             val fresh=stableObservation(display,window.geometry,
                 read={snapshot(window,false,frame.budget).second},
                 recheck={currentGeometry(actual,display)}) ?: return fail("Window geometry changed")
-            captureFrameError(fresh)?.let { return fail(it) }
             return captureAppWindow(fresh,id,display)
         }
-        actionAuthorizationError(effect, { p.flag("confirmed") })?.let { return fail(it) }
         if(navigation){
             return globalKey(id,action,display,this)
         }
         if(action.endsWith("_xy")){
-            coordinateIntentError(effect)?.let { return fail(it) }
             val fresh=stableObservation(display,window.geometry,
                 read={snapshot(window,false,frame.budget).second},
                 recheck={currentGeometry(actual,display)}) ?: return fail("Window geometry changed")
@@ -258,9 +249,6 @@ private fun AccessibilityRuntime.executeUi(r:CommandRequest,p:JsonObject):Comman
         val n=targetAt(root,target.path)?:return fail("Node no longer exists",true)
         try{
             nodeStateError(n,target,actual)?.let { (reason,moved) -> return fail(reason,moved) }
-            systemUiTargetError(actual,action,effect,n.viewIdResourceName)?.let { return fail(it) }
-            val label=(n.text?.toString().orEmpty()+" "+n.contentDescription?.toString().orEmpty()).lowercase()
-            actionEffectError(action,effect,label)?.let { return fail(it) }
             var verified=false
             var nativeReadback:Boolean?=null
             var accessibilityReadback:Boolean?=null
