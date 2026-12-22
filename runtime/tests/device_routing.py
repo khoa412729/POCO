@@ -50,7 +50,8 @@ def verify():
                 assert call("capability", {"op": "embedded_shell_probe"})["outcome_verified"]
                 assert call("capability", {"op": "computing"})["runtime_ready"]
                 assert call("job-run", original) == receipt
-                assert "Invalid native job" in str(rejected(call, "job-run", dict(original, steps=[])))
+                err = rejected(call, "job-run", dict(original, steps=[]))
+                assert err.code == "INVALID_ARGUMENT" and err.data == dict(argument="steps")
                 print("Discovery, shell, computing, cached receipt and validation passed")
                 for action in ("ui-current", "observe", "window-shot", "act"):
                     err = rejected(call, action, target)

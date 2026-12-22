@@ -142,6 +142,7 @@ class OutcomeWordsTest {
         assertEquals("steps[1].effect", wrong("""{$id,"steps":[{"action":"assert",$post},{"action":"click","target":{"package":"a.b","label":"x"},$post}]}"""))
         assertEquals("steps[0].post.package", wrong("""{$id,"steps":[{"action":"assert","post":{"label":"x"}}]}"""))
         assertEquals("steps[0].target", wrong("""{$id,"steps":[{"action":"click",$post}]}"""))
+        assertEquals("steps[0].display_id", wrong("""{$id,"steps":[{"action":"open","package":"a.b","display_id":4294967296,$post}]}"""))
         assertEquals("budget_ms", wrong("""{$id,"budget_ms":0,"steps":[{"action":"assert",$post}]}"""))
     }
     @Test fun codeTravelsBesideTheSentence() {

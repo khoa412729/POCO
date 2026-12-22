@@ -42,7 +42,7 @@ internal fun jobPackageName(o: JsonObject): String =
     jobStr(o,"package")?.takeIf { it.matches(Regex("[A-Za-z0-9_]+(?:[.][A-Za-z0-9_]+)*")) } ?: throw InvalidArgument("package")
 internal fun jobDisplay(o: JsonObject): Int {
     if (!o.has("display_id")) return 0
-    return capLong(o,"display_id").toInt().also { needArgument(it>=0,"display_id") }
+    return capLong(o,"display_id").also { needArgument(it in 0..Int.MAX_VALUE,"display_id") }.toInt()
 }
 internal fun jobSelector(o: JsonObject) {
     jobPackageName(o); jobDisplay(o)

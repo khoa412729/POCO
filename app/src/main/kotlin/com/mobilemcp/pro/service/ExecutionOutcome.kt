@@ -103,7 +103,7 @@ private fun computingOutcome(args: JsonObject, d: JsonObject): Outcome {
 /** A state POCO names, or a network error, is its own reason; anything else is an exception's class name. */
 private fun unopened(word: String, other: FailureCode, message: String?) =
     Outcome(ExecutionStatus.FAILED, stateCode(word) ?: other.name, message ?: "Debian was not started: $word")
-internal fun stateCode(word: String) = word.takeIf { it.matches(Regex("[a-z_]+|[A-Z][A-Z0-9_]+")) }?.uppercase()
+internal fun stateCode(word: String) = word.takeIf { it.matches(Regex("[a-z_]{4,}|[A-Z][A-Z0-9_]{3,}")) }?.uppercase()
 
 /** A request the code cannot act on. [argument] names the part of the request it is about. */
 internal open class Refusal(val code: FailureCode, val argument: String?, message: String) : IllegalArgumentException(message)
