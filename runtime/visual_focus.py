@@ -1,6 +1,6 @@
 """Verified visual focus recovery. Only known navigation controls; no arbitrary visual taps."""
 import time
-import ui_agent as u,adaptive_runtime as ad,input_runtime as ir
+import ui_agent as u,universal_runtime as rt,input_runtime as ir
 import vision_agent as v,local_vision as lv
 def mapping(f,d):
     b=d.get("image_bounds_screen")
@@ -24,7 +24,7 @@ def capture(a):
     f,d,raw=v.capture(a.pkg,a.call)
     return f,d,lv.decode(raw)
 def guarded_tap(a,selector):
-    f=ad.stable(a);n=unique(f,selector)
+    f=rt.settled_content(a);n=unique(f,selector)
     if f.get("sensitive_fields_omitted"):raise RuntimeError("Sensitive window")
     first,d,img=capture(a);screen=mapping(first,d)
     if first["window"]!=f["window"] or first["geometry"]!=f["geometry"]:raise RuntimeError("Window changed")

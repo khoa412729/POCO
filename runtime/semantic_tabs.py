@@ -1,5 +1,5 @@
 """Structural peer navigation; no arbitrary click API or application-specific routes."""
-import re,time
+import re
 import universal_runtime as rt,realtime_runtime as rr
 # Identify tab peers from their current structure and selection, independent of locale.
 LAYOUTS={"android.widget.FrameLayout","android.widget.LinearLayout","android.widget.RelativeLayout"}
@@ -53,23 +53,10 @@ def move(a,expected,target):
     key,rows=found[0]
     target_node=[n for n,label,selected in rows if label==target and not selected and n.get("clickable")]
     if len(target_node)!=1:raise RuntimeError("Peer target not unique")
-    geometry=f["geometry"]
     a.act("click",target_node[0]["id"])
-    # A tab may replace its own Activity. Re-observation is read-only;
-    # require the same package, exact peer group, verified geometry and
-    # stable selected destination, even if the window ID is new.
-    deadline=time.monotonic()+6;stable_since=None;last=None
-    while time.monotonic()<deadline:
-        try:z=a.observe(True)
-        except RuntimeError as e:
-            if str(e) not in {"App changed or window restricted","Wrong window","UI request failed","Window geometry changed; observe again","Screen changed; observe again"}:raise
-            stable_since=None;last=None;time.sleep(.18);continue
-        if z.get("package")!=pkg or z.get("sensitive_fields_omitted"):raise RuntimeError("Peer scope changed; no replay")
+    # A tab may replace its own Activity, so the window ID may change; the peer group may not.
+    def arrived(z):
         new=groups(z,pkg)
-        if len(new)==1 and new[0][0]==key and state(z,pkg)["selected"]==target:
-            context=(z.get("window"),z["geometry"])
-            if context!=last:stable_since=time.monotonic();last=context
-            elif stable_since is not None and time.monotonic()-stable_since>=.35:return {"status":"PASS","actions":1}
-        else:stable_since=None;last=None
-        time.sleep(.15)
-    raise RuntimeError("Peer destination unverified; no replay")
+        return len(new)==1 and new[0][0]==key and state(z,pkg)["selected"]==target
+    rt.settled_window(a,True,arrived,timeout=6,hold=.35,error="Peer destination unverified; no replay")
+    return {"status":"PASS","actions":1}

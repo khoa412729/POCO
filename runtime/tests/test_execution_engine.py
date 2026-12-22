@@ -21,7 +21,7 @@ class ExecutionEngineTests(unittest.TestCase):
         pkg,resource=SEARCH[name];used=[];frames=iter(frames)
         def click(a,match):used.append(next(n for n in a.frame["nodes"] if match(n)))
         def stable(a):a.frame={"package":pkg,"nodes":next(frames)};return a.frame
-        with patch.object(ex.rt,"open_app",lambda p,c:SimpleNamespace(pkg=p)),patch.object(ex.ad,"stable",stable),\
+        with patch.object(ex.rt,"open_app",lambda p,c:SimpleNamespace(pkg=p)),patch.object(ex.rt,"settled_content",stable),\
              patch.object(ex,"navigate_control",click),patch.object(ex.vf,"get_editor",lambda a:SimpleNamespace(view_id=resource)):
             editor,actions=ex.search_editor(None,name)
         self.assertEqual(editor.view_id,resource)

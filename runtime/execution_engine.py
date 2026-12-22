@@ -2,7 +2,7 @@
 import time
 from pathlib import Path
 from reliability_runtime import downloads_root,find_local_file,hash_local_file,publish_verified
-import universal_runtime as rt,ui_agent as u,adaptive_runtime as ad,visual_focus as vf
+import universal_runtime as rt,ui_agent as u,visual_focus as vf
 import input_runtime as ir,graph_runner as gr
 BASE=u.BASE
 SEARCH={
@@ -16,7 +16,7 @@ def selector(name,n):
     return False
 def navigate_control(a,match):
     """Use a unique semantic control first; vision only for non-clickable labels or rejected actions."""
-    f=ad.stable(a)
+    f=rt.settled_content(a)
     if f.get("sensitive_fields_omitted"):raise RuntimeError("Sensitive window")
     if not rt.geometry_valid(f):raise RuntimeError("Navigation window unverified")
     n=vf.unique(f,match)
@@ -34,7 +34,7 @@ def navigate_control(a,match):
             if str(err)=="Action rejected; observe again":
                 return vf.guarded_tap(a,match)
             if attempt or str(err) not in {"Node changed; observe again","Window geometry changed; observe again","Observation expired; observe again"}:raise
-            new=ad.stable(a)
+            new=rt.settled_content(a)
             if new["window"]!=f["window"]:raise RuntimeError("Navigation window changed")
             target=vf.unique(new,match)
             if target.get("view_id")!=n.get("view_id") or target.get("text")!=n.get("text") or target.get("description")!=n.get("description"):raise RuntimeError("Target identity changed")
@@ -45,7 +45,7 @@ def navigate_control(a,match):
 def search_editor(c,name):
     pkg,resource=SEARCH[name]
     a=rt.open_app(pkg,c)
-    f=ad.stable(a)
+    f=rt.settled_content(a)
     hits=[n for n in f["nodes"] if n.get("editable") and n.get("focused")]
     if hits:
         if len(hits)!=1 or ir.value(hits[0])!="":raise RuntimeError("Unexpected or nonempty editor")
@@ -55,7 +55,7 @@ def search_editor(c,name):
 
     if name=="filemanager_plus" and not vf.candidates(f,lambda n:selector(name,n)):
         navigate_control(a,lambda n:n.get("text")=="Downloads" and n.get("view_id","").endswith(":id/name"))
-        f=ad.stable(a)
+        f=rt.settled_content(a)
         if not any(n.get("view_id","").endswith(":id/title") and n.get("text")=="Downloads" for n in f["nodes"]):raise RuntimeError("Downloads not verified")
         actions=1
     else:actions=0

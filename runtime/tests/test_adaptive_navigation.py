@@ -6,6 +6,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import adaptive_navigation as nav,agent_gateway as gw
 
 GALLERY,CALCULATOR="com.miui.gallery","com.miui.calculator"
+GEOMETRY={"display_id":0,"window_bounds_verified":True,"window_bounds":[0,0,100,100],"display_size":[100,100]}
 def gallery(*selected):
     return {"package":GALLERY,"nodes":[
         {"description":"Ảnh","clickable":True,"selected":"photos" in selected},
@@ -43,7 +44,7 @@ class AdaptiveNavigationTests(unittest.TestCase):
         class Fake:
             pkg=CALCULATOR
             def __init__(self):self.frame=frame;self.actions=[]
-            def observe(self,include_text=False):return dict(self.frame,window=1,geometry={})
+            def observe(self,include_text=False):return dict(self.frame,window=1,geometry=GEOMETRY)
             def act(self,action,*args,**kw):self.actions.append(action);self.frame=calculator("conversion")
         app=Fake()
         def click(a,match):

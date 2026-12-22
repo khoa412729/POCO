@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Bounded read-only navigation graph. No state mutation, no blind replay."""
-import ui_agent as u,json,time,sys,fcntl
+import ui_agent as u,universal_runtime as rt,json,time,sys,fcntl
 from collections import deque
 GRAPH=u.BASE/"recipes/settings-graph.json"
 def settings_graph():
@@ -34,26 +34,16 @@ def route(g,start,goal):
             if e["from"]==s and e["to"] not in seen:
                 seen.add(e["to"]);q.append((e["to"],p+[e]))
     raise RuntimeError("No verified route")
-def settled(g,a,sleep,expected=None):
-    prev=None
-    for _ in range(16):
-        f=a.observe(True);geo=f.get("geometry")
+def settled(g,a,expected=None):
+    def known(f):
         state=state_of(g,f)
-        if expected is not None and state is not None and state!=expected:raise RuntimeError("Navigation state changed")
-        if geo is None:return f  # Legacy/mock frames; server still enforces native guards.
-        size=geo.get("display_size",[]);b=geo.get("window_bounds",[]);r=geo.get("root_bounds",[])
-        valid=u.window_geometry(geo) and len(r)==4
-        if valid:
-            valid=0<=b[0]<b[2]<=size[0] and 0<=b[1]<b[3]<=size[1] and b[0]<=r[0]<r[2]<=b[2] and b[1]<=r[1]<r[3]<=b[3]
-        key=(f.get("window"),geo,state)
-        if valid and key==prev and state is not None and (expected is None or state==expected):return f
-        prev=key if valid else None;sleep(.2)
-    if expected is None and state is None and valid:return f
-    raise RuntimeError("Navigation geometry or state not stable")
+        if expected is not None and state not in (None,expected):raise RuntimeError("Navigation state changed")
+        return state is not None
+    return rt.settled_window(a,True,known,key=lambda f:(rt.window_key(f),state_of(g,f)),hold=0,error="No known navigation state")
 def run(g,a,goal,sleep=time.sleep,*,source=None):
     if a.pkg!=g["package"] or goal not in g["states"]:raise ValueError("Invalid goal")
     if not getattr(a,"frame",None):a.open()
-    f=settled(g,a,sleep,source);s=state_of(g,f)
+    f=settled(g,a,source);s=state_of(g,f)
     actions=[];refreshes=0;viewport_actions=0
     def result(status):
         return {"status":status,"state":s,"goal":goal,"actions":len(actions)+viewport_actions,"transitions":actions,"refreshes":refreshes}
@@ -64,8 +54,7 @@ def run(g,a,goal,sleep=time.sleep,*,source=None):
             n,f=restore_settings_top(a);viewport_actions+=n
             if state_of(g,f)!="home" or not has(f,g["states"]["home"]):return result("UNVERIFIED")
         if s==goal:return result("ALREADY_DONE" if not actions and not viewport_actions else "PASS")
-        if s is None:return result("UNKNOWN_STATE")
-        f=settled(g,a,sleep,s)
+        f=settled(g,a,s)
         if state_of(g,f)!=s:return result("STATE_CHANGED")
         if s in visited:return result("ROUTE_CYCLE")
         visited.add(s)
@@ -79,14 +68,14 @@ def run(g,a,goal,sleep=time.sleep,*,source=None):
             except RuntimeError as err:
                 # This exact server error is a pre-action rejection, not an uncertain execution.
                 if attempt or str(err) not in {"Node changed; observe again","Window geometry changed; observe again","Observation expired; observe again"}:raise
-                refreshes+=1;f=settled(g,a,sleep,s)
+                refreshes+=1;f=settled(g,a,s)
                 if state_of(g,f)!=s:return result("STATE_CHANGED")
         actions.append(s+"->"+e["to"])
         reached=False
         for i in range(6):
             sleep(.3);f=a.observe(True);observed=state_of(g,f)
             if observed==e["to"]:
-                f=settled(g,a,sleep,observed);s=state_of(g,f);reached=s==observed;break
+                f=settled(g,a,observed);s=state_of(g,f);reached=s==observed;break
             if observed is not None and observed!=s:
                 s=observed;return result("UNEXPECTED_TRANSITION")
         if not reached:s=state_of(g,f);return result("UNVERIFIED")

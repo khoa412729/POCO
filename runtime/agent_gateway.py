@@ -1,6 +1,6 @@
 """Typed plan gateway. ChatGPT plans; POCO executes bounded, verified capabilities."""
 import time,re
-import ui_agent as u,universal_runtime as rt,execution_engine as ex,adaptive_navigation as nav,adaptive_runtime as ad
+import ui_agent as u,universal_runtime as rt,execution_engine as ex,adaptive_navigation as nav
 BASE=u.BASE
 from autonomous_runtime import owner_count,owner_duration,count_ok
 # op -> category, typed arguments, referenceable output fields
@@ -181,17 +181,8 @@ def stable_screen(c,pkg,include_text=False):
     if current!=pkg:
         apps=c("apps")["apps"]
         if sum(a.get("package")==pkg for a in apps)!=1:raise RuntimeError("App not installed or ambiguous")
-    a=rt.open_app(pkg,c,include_text=include_text)
-    first=a.frame
-    prev=(first["window"],first["geometry"],len(first["nodes"])) if rt.geometry_valid(first) else None
-    for _ in range(12):
-        f=a.observe(include_text);g=f.get("geometry",{})
-        key=(f["window"],g,len(f["nodes"]))
-        valid=rt.geometry_valid(f)
-        if valid and key==prev:
-            return f
-        prev=key if valid else None;time.sleep(.2)
-    raise RuntimeError("Accessible stable screen not verified")
+    # A page that is still loading gains nodes after its window has settled.
+    return rt.open_app(pkg,c,include_text=include_text,key=lambda f:(rt.window_key(f),len(f["nodes"]))).frame
 def inspect(c,pkg):
     f=stable_screen(c,pkg)
     return {"package":pkg,"node_count":len(f["nodes"]),"editable_count":sum(bool(n.get("editable")) for n in f["nodes"]),"clickable_count":sum(bool(n.get("clickable")) for n in f["nodes"]),"geometry_verified":True}
@@ -219,7 +210,7 @@ def downloads(c):
     a=rt.open_app(pkg,c)
     def titled(f,title):
         return not f.get("truncated") and not f.get("sensitive_fields_omitted") and sum(n.get("view_id")==pkg+":id/title" and n.get("text")==title for n in f["nodes"])==1
-    f=ad.stable(a);actions=0
+    f=rt.settled_content(a);actions=0
     if text_viewer(f,pkg):
         a.act("back");actions+=1
         f=rt.settled_window(a,True,lambda z:any(titled(z,t) for t in ("Search: Downloads","Downloads","File Manager +")))
@@ -289,16 +280,14 @@ def search_download_row(c,name):
     from surface_display import shell
     a=e.a
     shell(f"input -d {a.display_id} keyevent 66",timeout=9)
-    deadline=time.monotonic()+7
-    while time.monotonic()<deadline:
-        f=a.observe(True)
-        if rt.geometry_valid(f) and any(n.get("view_id")==pkg+":id/title" and n.get("text")=="Search: Downloads" for n in f["nodes"]):
-            exact=[n for n in f["nodes"] if n.get("view_id")==pkg+":id/filename" and n.get("text")==name]
-            if len(exact)>1:raise RuntimeError("Ambiguous search result")
-            # The page slides in; a click on a moving row is rejected.
-            if len(exact)==1:return a,text_file_row(ad.stable(a),name,search=True)
-        time.sleep(.18)
-    raise RuntimeError("Exact local search result not verified")
+    def found(f):
+        exact=sum(n.get("view_id")==pkg+":id/filename" and n.get("text")==name for n in f["nodes"])
+        if not any(n.get("view_id")==pkg+":id/title" and n.get("text")=="Search: Downloads" for n in f["nodes"]):return False
+        if exact>1:raise RuntimeError("Ambiguous search result")
+        return exact==1
+    # The page slides in; a click on a moving row is rejected.
+    f=rt.settled_window(a,True,found,key=rt.content_key,hold=0,error="Exact local search result not verified")
+    return a,text_file_row(f,name,search=True)
 
 def open_text_file(c,p):
     import reliability_runtime as rel
@@ -306,7 +295,7 @@ def open_text_file(c,p):
     content=rel.text_read(p)
     if not content.strip():raise RuntimeError("Empty text viewer content")
     pkg="com.alphainventor.filemanager"
-    downloads(c);a=u.Agent(pkg,c);f=ad.stable(a)
+    downloads(c);a=u.Agent(pkg,c);f=rt.settled_content(a)
     method="accessibility_exact_file_row"
     try:node=text_file_row(f,p.name)
     except RuntimeError as err:
