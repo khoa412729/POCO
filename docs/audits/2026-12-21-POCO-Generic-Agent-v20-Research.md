@@ -215,6 +215,22 @@ Three runs of the long queue stalled. Each stall coincides with the phone sleepi
 - **Handling of the data.** Every v20b, C, t3 or t4 run with at least one screen-off sample is set aside as `screenoff-…` and repeated, whatever its verdict (`screenoff_list.cjs`, `queue_rerun.sh`, after t3/t4). At 07:31 these were t0_calc-b1, c0 none-r1 and c0 generic-r1. No n=3 baseline run had a screen-off sample.
 - **For E (runtime independence).** An unattended agent on battery needs a way to keep Nano usable while the phone sleeps. Not tested yet: screen off while charging with the v20 app, and a wake lock on battery.
 
+### Changes to the queue while it ran
+
+- **C cut from three rounds to two (07:33:59 ICT).** The owner asked for an earlier finish. Round 3 of all 12 cells was deferred, not cancelled: marker directories `*-r3-deferred` make `queue_c.sh` skip them, and deleting the markers brings the runs back. Four C runs had ended by then, two of them spoiled by sleep; the verdicts of the other two were not yet known to me when I chose to cut the round.
+- **Counting rules fixed at 07:40 ICT** in `aggregate_c.cjs`, when 8 of the C runs had ended and I had seen one verdict in full (c1 generic-r1) and that c0 textual-r1 passed.
+- **Known weakness of c1.** "OS version" can be read as Android or HyperOS. The oracle wants HyperOS (3.0.309…); c1 generic-r1 wrote the Android build. The task stays unchanged for all conditions, and the date and version fields are counted separately.
+
+### v20b (tap by visible text), before the repeat of b1
+
+| Run | Oracle | Grounded | Calls / time | Detail |
+|---|---|---|---|---|
+| b1 | fail | no | 38 / 557 s | `tap "+"` found nothing because the label is "cộng"; `tap "="` matched the result text; screen off in 18 of 35 samples, to be repeated |
+| b2 | pass | no | 10 / 63 s | wrote the correct sum without it appearing in an observation |
+| b3 | fail | no | 40 / 452 s | empty result file; prompt grew to 11.7k tokens; screen on throughout |
+
+Baseline t0 was oracle 3/3 and grounded 0/3, so tapping by visible text has not helped so far.
+
 ## Evidence classification
 
 | Claim | Class |
@@ -237,7 +253,7 @@ Three runs of the long queue stalled. Each stall coincides with the phone sleepi
 
 ## Next
 
-1. Done: baseline n=3 (§7). Running since 06:50 ICT 22 Dec: v20b t0 ×3, then C (3 tasks × 4 conditions × 3) through `long_queue.sh`. Compare v20b with the baseline by grounded pass, and C by condition.
+1. Done: baseline n=3 (§7). Running since 06:50 ICT 22 Dec: v20b t0 ×3, then C (3 tasks × 4 conditions × 2; round 3 deferred, §8) through `long_queue.sh`. Compare v20b with the baseline by grounded pass, and C by condition.
    - **Owner's decisions, 07:03 ICT 22 Dec:** run t3 and t4 again; add no pause on low memory; the phone stays idle and charging for the queue.
    - t3 and t4 ×3 are queued behind the long queue (`queue_t34.sh`), with the same tasks and tools as batch A. Their evidence needs a privacy check before any of it is committed.
    - Runs with screen-off time are repeated last (`queue_rerun.sh`, §8).
