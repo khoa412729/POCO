@@ -184,6 +184,32 @@ Before building a larger model for the NPU, the original weights were tested on 
 
 - The default exporter needs more than the container's 15 GB and was killed. The V2 converter with `delete_in_memory_params` reads the weights from disk: 511 s, 9.6 GB peak, a 2,056,917,840-byte model with a 4,096-token context. It needs a newer TensorFlow (`tf-nightly` 2.23.0.dev20261203).
 
+### Calibrating, quantizing and compiling the 1.7B model (12:00–13:30 ICT)
+
+- The exported float model answers 9 of the 10 questions.
+- Calibration ran in three parts (650, 411 and 326 s, 12.6–13.0 GB peak). Quantizing took 42 s and 8.5 GB. The output layer is split into four parts, as for the 0.6B model.
+- The container compiled the whole model for the NPU: decode 1,578 of 1,578 operators and prefill 1,616 of 1,616, one partition each, 120 s. The result is 3,100,545,384 bytes, because decode and prefill each keep a full copy of the weights.
+- **Compiling the whole model needs 14 GB of memory**, more than this 12 GB phone has. Compiling only one of the two graphs still needs 12.5 GB (decode) or 11.6 GB (prefill).
+
+### Compiling one block of layers at a time (13:30–14:00 ICT)
+
+Cutting the graph into blocks inside one file helps little, because the compiler keeps every finished block in memory: seven blocks still needed 11.1 GB. Compiling each block as a separate model solves it.
+
+`piece.py` writes the 1.7B model as 15 small models: seven blocks of layers for prefill, seven for decode, and the output layer. The phone rebuilds each block from the public weights and a small skeleton (`sk17.tar`, 2.4 MB for everything), checks its SHA-256, compiles it with `npu_piece` and deletes the source.
+
+| Where | What | Peak memory | Time | NPU operators |
+|---|---|---:|---:|---|
+| Container | whole model | 14.0 GB | 120 s | 3,194 of 3,194 |
+| Container | one block of layers | 1.7–1.8 GB | 7–8 s | all |
+| **Phone** | each of the 14 blocks of layers | 1.0–1.3 GB | 10–13 s | all |
+| **Phone** | output layer | 1.9 GB | 13 s | all |
+
+**All 15 blocks compiled on the phone (13:50–13:57 ICT)**, on battery at 43 °C, in under seven minutes including rebuilding the weights. The 0.6B model compiled whole needs 4.1 GB there. The container peaks come from `RssAnon` plus file pages; the phone's from `getrusage`. Details: `blocks-1.7b/phone-blocks.txt`.
+
+`asm17.py` then joins the compiled blocks into one model with the original inputs and outputs, where every block is one NPU call. The phone wrote the joined bundle (3,418,115,800 bytes) in 14 s. **It has not been loaded or run yet**: the compiled code alone is 3.1 GB, about 2–2.8 GB of memory was free, and loading it can make Android close background apps, so that waits for the owner.
+
+The integer version of the model answered 4 of the first 5 of the ten questions in the container (the float export 9 of 10). The miss was the answer "con mèo" to a question that expected "cat".
+
 ## Not established
 
 - That the integer version keeps the quality of the original beyond the ten short questions and three long prompts above.
@@ -193,7 +219,7 @@ Before building a larger model for the NPU, the original weights were tested on 
 
 ## Next
 
-1. Calibrate, quantize and compile the Qwen3-1.7B export for the NPU. The main risk is memory while compiling on the phone (0.6B already needs 4.1 GB).
+1. Load the joined 1.7B model on the phone. The main risk is memory: the compiled model is about 3.1 GB plus the embedder.
 2. Load the compiled model from the research APK instead of the shell.
 3. Measure power on battery against Gemini Nano and the CPU.
 

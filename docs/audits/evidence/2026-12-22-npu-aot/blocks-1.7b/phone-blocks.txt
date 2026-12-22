@@ -1,0 +1,18 @@
+Phone (MT6899, adapter 9.2.1), npu_piece, 22 Dec 2026, 13:50-13:57 ICT, on battery at 42.7-43.7 C. Copied from p17a.log and p17b.log.
+block          compile_ms cpu_s peak_rss_mb fully_accelerated npu_only compiled_bytes
+prefill_128_0  10404 16 1024 1 1 164583024
+prefill_128_1  13026 21 1239 1 1 202478168
+prefill_128_2  12881 20 1236 1 1 202478200
+prefill_128_3  12214 20 1238 1 1 202478232
+prefill_128_4  11764 19 1238 1 1 202478232
+prefill_128_5  12180 19 1161 1 1 189769016
+prefill_128_6  12318 20 1262 1 1 206722300
+decode_0       10960 18 1242 1 1 202486836
+decode_1       11660 19 1238 1 1 202481604
+decode_2       11405 19 1238 1 1 202481604
+decode_3       11707 19 1240 1 1 202481620
+decode_4       11555 20 1240 1 1 202481620
+decode_5       11252 19 1240 1 1 202481620
+decode_6       11631 19 1243 1 1 202493600
+decode_7       13428 20 1868 1 1 312587096
+Joined bundle: 3418115800 bytes, 13.8 s, sha256 of the first 64 KB of block decode_1 equal in the bundle and in the block file (7a0ee7fb5b3a).
