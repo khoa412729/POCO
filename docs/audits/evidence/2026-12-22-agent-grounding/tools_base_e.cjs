@@ -1,5 +1,6 @@
-// Copy of tools_lib_b.cjs for v20e with three changes: sentences that arrive in pieces are joined (screen_text.cjs), text that cannot be
-// tapped is cut at 400 characters instead of 90, and the tool texts do not name the task folder (its random name changed the prompt in every run).
+// Copy of tools_lib_b.cjs for v20e with four changes: sentences that arrive in pieces are joined (screen_text.cjs), text that cannot be
+// tapped is cut at 400 characters instead of 90, and the tool texts do not name the task folder (its random name changed the prompt in every run),
+// and the receipts on the phone keep the raw pieces with their bounds (never shown to the model).
 // Generic, task-agnostic tools for the v20 agent loop (research). Each tool returns {result, detail}. No task-specific action chains.
 // v20b variant (tools_lib_b.cjs): tap also accepts the element's visible text, because v20 runs tapped wrong line numbers
 // (t0_calc-r1 entered 3,8,3 for 84+88 after the listing switched between OCR and a11y numbering). All other tools are unchanged.
@@ -34,11 +35,11 @@ async function ocrPng(ctx,png){
 async function lookA11y(ctx){
   const D=await ensureDisplay(ctx);const t=Date.now();const r=await ctx.android('observe',{display_id:D,include_text:true});
   const items=joinPieces(r.nodes||[]).filter(n=>Array.isArray(n.bounds)&&strip(n.text||n.description||n.hint)).map(n=>({label:clip(strip(n.text||n.description||n.hint),n.clickable||n.editable?90:400),bounds:n.bounds,flags:[n.clickable&&'clickable',n.editable&&'editable',n.checked&&'checked',n.selected&&'selected'].filter(Boolean)})).sort((a,b)=>a.bounds[1]-b.bounds[1]||a.bounds[0]-b.bounds[0]);
-  return {items,ms:Date.now()-t,package:r.package,truncated:r.truncated}}
+  return {items,ms:Date.now()-t,package:r.package,truncated:r.truncated,raw:(r.nodes||[]).map(n=>[strip(n.text||n.description||n.hint),n.bounds,n.clickable?1:0])}}
 function render(items,extra={}){const lines=items.slice(0,60).map((it,i)=>'#'+i+' '+it.label+(it.flags&&it.flags.length?' ['+it.flags.join(',')+']':''));return {items:Math.min(items.length,60),screen:lines.join('\n'),...extra}}
 async function look(ctx){
   try{let items=null,meta;
-    if(((ctx.opts&&ctx.opts.perception)||'a11y')==='a11y'){try{const o=await lookA11y(ctx);if(o.items.length){items=o.items;meta={perception:'a11y',observe_ms:o.ms,package:o.package,truncated:o.truncated}}else ctx.state.a11y_error='empty tree'}catch(e){ctx.state.a11y_error=clip(e.stdout||e.message,160)}}
+    if(((ctx.opts&&ctx.opts.perception)||'a11y')==='a11y'){try{const o=await lookA11y(ctx);if(o.items.length){items=o.items;meta={perception:'a11y',observe_ms:o.ms,package:o.package,truncated:o.truncated,raw:o.raw}}else ctx.state.a11y_error='empty tree'}catch(e){ctx.state.a11y_error=clip(e.stdout||e.message,160)}}
     if(!items){const c=await capture(ctx);const o=await ocrPng(ctx,c.png);items=o.items;ctx.state.last_png=c.png;meta={perception:'ocr',capture_ms:c.ms,ocr_total_ms:o.ms,ocr_ms:o.ocr_ms,png_bytes:c.png.length,a11y_error:ctx.state.a11y_error}}
     items=items.slice(0,60);ctx.state.screen={items,at:Date.now()};ctx.state.perf=meta;return {out:render(items),meta}}
   catch(e){return {error:'screen read failed: '+clip(e.stderr||e.message,200)}}}
