@@ -210,12 +210,19 @@ def empty_search_exit(f,pkg):
     if n.get("view_id")!=pkg+":id/edit" or n.get("hint")!="Search" or n.get("text") and not n.get("showing_hint"):return None
     exits=[n for n in f["nodes"] if n.get("class")=="android.widget.ImageButton" and n.get("description") in {"Thu gọn","Collapse"} and n.get("clickable") and n.get("enabled",True)]
     return exits[0]["id"] if len(exits)==1 else None
+def text_viewer(f,pkg):
+    """The page open_text_file leaves open, with nobody typing in it."""
+    editors=[n for n in f["nodes"] if n.get("editable")]
+    return bool(editors) and any(n.get("view_id")==pkg+":id/menu_save" for n in f["nodes"]) and all(n.get("view_id")==pkg+":id/edit_line" and not n.get("focused") for n in editors)
 def downloads(c):
     pkg="com.alphainventor.filemanager"
     a=rt.open_app(pkg,c)
     def titled(f,title):
         return not f.get("truncated") and not f.get("sensitive_fields_omitted") and sum(n.get("view_id")==pkg+":id/title" and n.get("text")==title for n in f["nodes"])==1
     f=ad.stable(a);actions=0
+    if text_viewer(f,pkg):
+        a.act("back");actions+=1
+        f=rt.settled_window(a,True,lambda z:any(titled(z,t) for t in ("Search: Downloads","Downloads","File Manager +")))
     if titled(f,"Search: Downloads") and not any(n.get("editable") for n in f["nodes"]):
         a.act("back");actions+=1
         f=rt.settled_window(a,True,lambda z:titled(z,"Downloads"))
