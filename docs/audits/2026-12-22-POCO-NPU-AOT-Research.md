@@ -1,6 +1,6 @@
 # POCO Local Intelligence — compiling an LLM for the MT6899 NPU (research branch A)
 
-Research only, 22 Dec 2026. All compilation ran on a Linux x86-64 container. Nothing in this file has run on the phone yet.
+Research only, 22 Dec 2026. All export, quantization, compilation and quality checks ran in a Linux x86-64 container. Nothing in this file has run on the phone yet.
 
 ## Question
 
@@ -42,14 +42,47 @@ The mapping of the 112 to those four names is inferred from the counts; the log 
 
 No public LLM build for MT6899 was found. Public MediaTek LLM builds in the litert-community collection target MT6989, MT6991 and MT6993.
 
+## Own build of Qwen3-0.6B for MT6899
+
+Pipeline: `litert-torch` 0.11.1 (`npu_export` stages: export, calibrate, quantize), then the MediaTek compiler. Source: `Qwen/Qwen3-0.6B`, `model.safetensors` SHA-256 `f47f7117…`. Prefill length 128, context 1024.
+
+| Stage | Result |
+|---|---|
+| Export in split-cache layout (INT8 weights, float activations) | 134 s. Every operator was translated, but the NPU took 0 of 2,055 and 0 of 1,968: "Bias should be floating point type" on the mixed INT8/float layers |
+| Calibration (16 prompts, 24 generated tokens each) and quantization to INT16 activations, INT8 weights | 501 s + 26 s |
+| Compile for MT6899, SDK v8 | 25 s. Prefill 1,616 of 1,616 operators, decode 1,573 of 1,574, one partition each. Output 1.04 GB, SHA-256 `8a79f505…` |
+| Compile for MT6899, SDK v9 | 38 s, same partitioning. SHA-256 `7ca2937e…` |
+
+The operator left out of decode is the output layer (`lm_head`, 151,936 × 1,024, INT8), which would run on the CPU for each generated token. The structure is the same as in the published MT6993 model: one `DISPATCH_OP` for each of prefill and decode.
+
+The phone has both NeuronAdapter libraries (`libneuronusdk_adapter.mtk.so` and `libneuronusdk_adapter.9.mtk.so`).
+
+### Quality check on the container CPU
+
+Ten short questions that were not used for calibration, greedy decoding, thinking switched off, up to 24 new tokens. An answer counts if it contains the expected text (`prompts.py`, `ev_torch.py`, `ev_q.py`, `quality-*.log`).
+
+| Version | Correct |
+|---|---:|
+| Original, FP32 in PyTorch | 6/10 |
+| INT8 weights, float activations (export stage) | 6/10 |
+| INT8 weights, INT16 activations (the version compiled for the NPU) | 5/10 |
+
+The integer version lost one question the other two got right: it answered "Japan" for the capital of Japan. Ten questions are too few to measure a small loss. The original itself fails 4 of them, so Qwen3-0.6B is a test of the NPU route and not a candidate for the agent.
+
+### Getting the model to the phone without publishing it
+
+The phone can rebuild the quantized model from the public checkpoint. All 198 large weight tensors (197 in the transformer, 1 embedding) equal `clamp(round(weight / scale))` exactly, so only a 1.1 MB skeleton has to be sent (`skeleton/`). `rebuild.cjs` produced both files bit-identical to the originals in the container (12 s for the transformer) and refuses to write a file whose SHA-256 differs. The NPU compilation then has to happen on the phone.
+
+Compiling needs 3.6 GB of peak memory on x86. The Debian guest has 3.9 GB in total, so running the x86 compiler there under its installed `qemu-x86_64` is likely too tight. LiteRT's on-device compilation on Android, which already worked for the small graph in v15, is the first route to try. Two compilations of the same input gave different output hashes, so a compiled file cannot be checked by hash.
+
 ## Not established
 
-- That an LLM compiles for MT6899 in this format.
-- That a compiled model loads and runs on the phone, which has NeuronAdapter 8.2.26, or how fast and accurate it is.
+- That the compiled model loads and runs on the phone, or how fast it is there. A successful compilation does not show that.
+- That the integer version keeps the quality of the original beyond the ten questions above.
 
 ## Next
 
-1. Export Qwen3-0.6B with `litert-torch export_hf --split_cache --externalize_embedder` and compile it for MT6899.
-2. If it compiles, run it on the phone after the v20 queue has finished, and compare speed, memory and answers with the CPU and GPU results of v16.
+1. After the v20 queue: on the phone, download the public checkpoint (1.5 GB), rebuild, compile for the NPU, and run. Compare speed, memory and answers with the CPU and GPU results of v16.
+2. If the NPU run works, repeat the pipeline with a larger model and a larger calibration set.
 
 Evidence: [`evidence/2026-12-22-npu-aot/`](evidence/2026-12-22-npu-aot/) (compiler logs, wrapper, operator lister). `$WORK` in the logs replaces the working directory. The "MVPU" and OpenCL errors in the logs also appear in the compilations that succeeded.

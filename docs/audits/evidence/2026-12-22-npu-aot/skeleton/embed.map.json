@@ -1,0 +1,1 @@
+{"sha256": "9e2848c11afc85b130e1230594488e94f93c6b0c754ce4e7e4a5cfbeb5c5cdce", "bytes": 159232944, "source": "Qwen/Qwen3-0.6B model.safetensors", "buffers": [{"offset": 3650480, "shape": [151936, 1024], "tensor": "lm_head.weight", "scale_offset": 3042124, "scales": 151936}]}

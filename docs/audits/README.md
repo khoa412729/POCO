@@ -48,4 +48,4 @@ Research-only checkpoint; continued experiments do not imply adopting any backen
 
 - [Open runtime guards, locked-screen execution and generic-tool agent v20 (2026-12-21)](2026-12-21-POCO-Generic-Agent-v20-Research.md) — runtime guards removed (Android's kept), device-wide offline Nano run, observe/act under keyguard, one generic tool set on unseen tasks: Settings PASS, files/browser/multi-app FAIL by repetition and drift; private surfaces reached, evidence redacted.
 
-- [Compiling an LLM for the MT6899 NPU (2026-12-22)](2026-12-22-POCO-NPU-AOT-Research.md) — the compiler accepts MT6899; the generic Qwen3-0.6B is rejected for its format, on the Dimensity 9400 too; nothing run on the phone yet.
+- [Compiling an LLM for the MT6899 NPU (2026-12-22)](2026-12-22-POCO-NPU-AOT-Research.md) — the generic Qwen3-0.6B is rejected for its format; an own INT8/INT16 build compiles for MT6899 as one NPU block (all prefill operators, all but the output layer in decode); nothing run on the phone yet.
