@@ -15,7 +15,7 @@ module.exports=function session(ctx,{research,log=()=>{}}){
     const id=crypto.randomUUID().replace(/-/g,''),byName=new Map(tools.map(t=>[t.name,t])),calls=[],reps={};const t0=Date.now();stats.runs++;
     const since=(await ctx.sh('date +%m-%d\\ %H:%M:%S.000')).trim();if(!first){first=since;for(const f of (await as('ls files')).split(/\s+/))seen.add(f)} // thousands of files of earlier runs lie there
     
-    await push(id,{run:id,goal,system:'',tools:tools.map(({name,description,params})=>({name,description,params:params||[]})),max_turns:turns,verify_on_stop:!!onStop,...options});
+    await push(id,{run:id,goal,system:'',tools:tools.map(({name,description,params})=>({name,description,params:params||[]})),max_turns:turns,turn_timeout_s:nested?20:30,verify_on_stop:!!onStop,...options});
     await ctx.sh('am start -W -f '+FLAGS+' --display '+research+' -n '+PKG+'/'+ACT+' --es run '+id);
     let end=null,logs='';
     while(!end){if(Date.now()-t0>timeout){end='timeout';break}
@@ -30,9 +30,10 @@ module.exports=function session(ctx,{research,log=()=>{}}){
         await reply(f,result)}
       if(end)break;if(logs.includes('ALL_DONE '+id))end='model stopped';else if(!String(pid).trim()&&Date.now()-t0>15000)end='the app is gone';else await nap(250)}
     const own=[];let on=false;for(const l of logs.split('\n')){if(l.includes('INIT {'))on=l.includes(id);if(on||l.includes(id))own.push(l)}
+    if(end==='model stopped'){const e=own.join('\n').match(/ ERROR=(.*)/);if(e)end=/TimeoutException/.test(e[1])?'stalled':'model error: '+e[1].slice(0,160)}
     const text=(own.join('\n').match(/ FINAL=(.*?) total_ms=/)||[])[1]||null;
     if(!nested)await stop();return {id,end,calls,text,ms:Date.now()-t0}}
   // One short question. Returns the arguments of the answer, or {text} when the model answered in prose.
-  async function ask(goal,params){let got=null;const r=await model({goal,turns:1,nested:true,timeout:45000,tools:[{name:'choose',description:'Give the number of the line that matches.',params,impl:async a=>{got=a;return {result:{ok:true}}}}]});return got||(r.text?{text:r.text}:null)}
+  async function ask(goal,params,{name='choose',description='Give the number of the line that matches.'}={}){let got=null;const r=await model({goal,turns:1,nested:true,timeout:45000,tools:[{name,description,params,impl:async a=>{got=a;return {result:{ok:true}}}}]});return got||(r.text?{text:r.text}:null)}
   async function finish(){const logs=first?await ctx.sh('logcat -d -T '+quote(first)+' -s POCO_AGENT20:I'):'';ctx.save('model.log',logs);for(const m of String(logs).matchAll(/TURN (\{.*\})/g)){try{const t=JSON.parse(m[1]);stats.turns++;stats.infer_ms+=t.inference_ms||0}catch{}}return stats}
   return {model,ask,stop,finish}};
