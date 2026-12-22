@@ -22,8 +22,9 @@ def state_of(g,f):
     hits=[k for k,v in g["states"].items() if has(f,v)]
     if len(hits)>1:return None
     if g.get("package")=="com.android.settings" and f.get("package")==g["package"] and not hits:
-        from semantic_explore import settings_home
+        from semantic_explore import settings_about,settings_home
         if settings_home(f):return "home"
+        if settings_about(f):return "about"
     return hits[0] if len(hits)==1 else None
 def route(g,start,goal):
     q=deque([(start,[])]);seen={start}
@@ -59,6 +60,11 @@ def run(g,a,goal,sleep=time.sleep,*,source=None):
         if s in visited:return result("ROUTE_CYCLE")
         visited.add(s)
         e=route(g,s,goal)[0]
+        if s=="home" and g.get("package")=="com.android.settings" and e["action"]=="click" and not has(f,[e["target"]]):
+            from semantic_explore import explore
+            found=explore(a.call,a.pkg,e["target"],"forward");viewport_actions+=found["actions"]
+            if not found["matched"]:return result("TARGET_NOT_FOUND")
+            f=settled(g,a,s)
         for attempt in range(2):
             try:
                 if e["action"]=="click":a.act("click",target_node(f,e["target"]))
@@ -67,7 +73,7 @@ def run(g,a,goal,sleep=time.sleep,*,source=None):
                 break
             except RuntimeError as err:
                 # This exact server error is a pre-action rejection, not an uncertain execution.
-                if attempt or str(err) not in {"Node changed; observe again","Window geometry changed; observe again","Observation expired; observe again"}:raise
+                if attempt or str(err) not in u.STALE_TARGET:raise
                 refreshes+=1;f=settled(g,a,s)
                 if state_of(g,f)!=s:return result("STATE_CHANGED")
         actions.append(s+"->"+e["to"])

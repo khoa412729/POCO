@@ -17,7 +17,7 @@ class GraphRunnerTests(unittest.TestCase):
             def observe(self,_):return {"window":1,"geometry":GEOMETRY,"nodes":[{"id":"1","text":self.s.upper(),"clickable":True}]}
             def act(self,*args):
                 self.calls+=1
-                if self.mode=="stale" and self.calls==1:raise RuntimeError("Node changed; observe again")
+                if self.mode=="stale" and self.calls==1:raise RuntimeError("Node changed")
                 if self.mode=="timeout":raise RuntimeError("Timeout")
                 self.s={"a":"b","b":"c"}[self.s]
         for start,count in [("a",2),("b",1),("c",0)]:
@@ -29,6 +29,31 @@ class GraphRunnerTests(unittest.TestCase):
         a=Fake("a","timeout")
         try:run(g,a,"c",lambda _:None);assert False
         except RuntimeError:assert a.calls==1
+
+    def test_settings_scrolls_to_a_row_below_the_fold(self):
+        g=gr.settings_graph();P=g["package"]
+        def row(text,**more):return dict({"id":text,"text":text,"clickable":True},**more)
+        title=row("Cài đặt",view_id=P+":id/action_bar_title")
+        class Fake:
+            pkg=P;call=None;page="home";scrolled=False
+            def open(self):pass
+            def observe(self,_):
+                rows={"home":[title,row("Giới thiệu điện thoại"),row("Wi-Fi")]+([row("Bluetooth")] if self.scrolled else []),
+                      "bluetooth":[row(x) for x in g["states"]["bluetooth"]],
+                      "about":[{"id":"card","view_id":P+":id/version_card_click_view","clickable":True}]}[self.page]
+                return {"package":P,"window":1,"geometry":GEOMETRY,"nodes":rows}
+            def act(self,action,node=None):self.page={"Bluetooth":"bluetooth","Giới thiệu điện thoại":"about"}[node]
+        import semantic_explore as se
+        def explore(call,pkg,label,direction):
+            a.scrolled=True;return {"matched":True,"actions":1}
+        a=Fake()
+        with patch.object(se,"explore",explore):out=run(g,a,"bluetooth",lambda _:None)
+        self.assertEqual((out["status"],out["actions"]),("PASS",2))
+        # On a wide display the About page has no labels, only its version card.
+        a=Fake();self.assertEqual(run(g,a,"about",lambda _:None)["status"],"PASS")
+        a=Fake()
+        with patch.object(se,"explore",lambda *_:{"matched":False,"actions":3}):out=run(g,a,"bluetooth",lambda _:None)
+        self.assertEqual((out["status"],a.page),("TARGET_NOT_FOUND","home"))
 
     def test_label_target_uses_its_single_clickable_container(self):
         label={"text":"Wi-Fi","bounds":[10,10,40,20]}

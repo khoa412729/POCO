@@ -31,9 +31,9 @@ def navigate_control(a,match):
             a.act("click",node)
             return {"method":"accessibility"}
         except RuntimeError as err:
-            if str(err)=="Action rejected; observe again":
+            if str(err)==u.ACTION_REJECTED:
                 return vf.guarded_tap(a,match)
-            if attempt or str(err) not in {"Node changed; observe again","Window geometry changed; observe again","Observation expired; observe again"}:raise
+            if attempt or str(err) not in u.STALE_TARGET:raise
             new=rt.settled_content(a)
             if new["window"]!=f["window"]:raise RuntimeError("Navigation window changed")
             target=vf.unique(new,match)

@@ -27,6 +27,25 @@ class ExecutionEngineTests(unittest.TestCase):
         self.assertEqual(editor.view_id,resource)
         return actions,[n.get("view_id") for n in used]
 
+    def test_a_refused_click_is_tried_once_more(self):
+        row={"id":"1","text":"Downloads","clickable":True};match=lambda n:n.get("text")=="Downloads"
+        def run(*answers):
+            answers=list(answers);log=[]
+            def act(action,node):
+                log.append(action);answer=answers.pop(0)
+                if answer:raise RuntimeError(answer)
+            frame={"window":1,"nodes":[row]}
+            with patch.object(ex.rt,"settled_content",lambda a:frame),patch.object(ex.rt,"geometry_valid",lambda f:True),\
+                 patch.object(ex.vf,"guarded_tap",lambda a,m:log.append("visual tap")):
+                try:ex.navigate_control(SimpleNamespace(act=act),match)
+                except RuntimeError as e:log.append(str(e))
+            return log
+        self.assertEqual(run("Node changed",None),["click","click"])
+        self.assertEqual(run("Android rejected action"),["click","visual tap"])
+        self.assertEqual(run("Node changed","Node changed"),["click","click","Node changed"])
+        # An unknown outcome is never repeated.
+        self.assertEqual(run("Timeout"),["click","Timeout"])
+
     def test_search_routes(self):
         pkg,resource=SEARCH["filemanager_plus"]
         home=[{"text":"Downloads","view_id":pkg+":id/name"}]

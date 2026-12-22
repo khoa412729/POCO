@@ -179,12 +179,12 @@ class Editor:
                 if n.get("focused"):return n
                 try:self.a.act("focus_input",n["id"],effect="edit");break
                 except RuntimeError as err:
-                    if attempt or str(err) not in {"Window geometry changed; observe again","Node changed; observe again","Observation expired; observe again"}:raise
+                    if attempt or str(err) not in u.STALE_TARGET:raise
             return self.await_state(lambda n:n.get("focused"))
         try:self.a.act("click",n["id"])
         except RuntimeError as e:
             # Only pre-action rejection or explicit action rejection; never retry a timeout.
-            if str(e) not in {"Action rejected; observe again","Node changed; observe again","Window geometry changed; observe again"}:raise
+            if str(e)!=u.ACTION_REJECTED and str(e) not in u.STALE_TARGET:raise
             n=self.observe()
             if n.get("focused"):return n
             b=n["bounds"]
