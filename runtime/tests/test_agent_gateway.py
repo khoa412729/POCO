@@ -5,6 +5,21 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from agent_gateway import discover_controls,empty_search_exit,handoff,handoff_target,matching_marker,resolve,text_file_row,text_view_verified,validate
 
 class AgentGatewayTests(unittest.TestCase):
+    def test_search_uses_the_app_display_and_a_settled_row(self):
+        """A bare Enter would reach the app the owner is using; a row that still slides in is rejected on click."""
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        import agent_gateway as gw
+        pkg="com.alphainventor.filemanager";name="a.txt";sent=[]
+        def results(node,top):
+            return {"package":pkg,"window":1,"nodes":[{"view_id":pkg+":id/title","text":"Search: Downloads"},{"view_id":pkg+":id/filename","text":name,"bounds":[1,top+2,9,top+10]},{"view_id":pkg+":id/item_container","id":node,"clickable":True,"bounds":[0,top,10,top+12]}]}
+        frames=[results("sliding",40),results("sliding",20),results("row",0),results("row",0)]
+        a=SimpleNamespace(display_id=143,observe=lambda _:frames.pop(0) if len(frames)>1 else frames[0])
+        editor=SimpleNamespace(a=a,observe=lambda:{"view_id":pkg+":id/edit","focused":True,"text":name})
+        with patch.object(gw.ex,"search_editor",lambda c,app:(editor,1)),patch("input_runtime.focused_edit"),\
+             patch.object(gw.rt,"geometry_valid",lambda f:True),patch("surface_display.shell",lambda command,**kw:sent.append(command)):
+            self.assertEqual(gw.search_download_row(lambda *_:{"package":pkg},name),(a,"row"))
+        self.assertEqual(sent,["input -d 143 keyevent 66"])
     def test_contract(self):
         a={"id":"find","op":"find_file","args":{"name":"a.txt"}}
         b={"id":"hash","op":"verify_file","args":{"name":{"from":"find","field":"name"},"sha256":"a"*64}}

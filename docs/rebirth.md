@@ -16,7 +16,7 @@ None. The owner directed on 21 December that an issue that has not recurred for 
 
 **Known limitations**
 - Android binds the IME to the top-focused display, which is the owner's. On POCO's own displays use Accessibility `set_text` or the SDK's `text_ascii`, both verified on 19 December. A native `commit_input` there would take the owner's keyboard focus.
-- The default background display (720x1280 at 240 dpi) cuts off the Calculator's second tab, so its label cannot be read. Use the phone's own size, 1268x2756 at 520 dpi, for that app.
+- A `VirtualSession` test display with the default size (720x1280 at 240 dpi) cuts off the Calculator's second tab, so its label cannot be read. Use the phone's own size, 1268x2756 at 520 dpi, for that app. POCO's own display (2756x1268 at 520 dpi), which plans use, is not affected.
 
 Use [Debian](../embedded/README.md) and [continuous release](poco-continuous-release.md) for current operations. The Termux builder, source locations, acceptance scripts and test counts below describe the earlier installation.
 
