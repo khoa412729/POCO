@@ -183,7 +183,8 @@ At 22:37:02 I started t0, t1 and t2, three times each and interleaved. I held ba
 - **Failed guest restarts.** A Terminal process alive since about 02:40 started VMs 2055 (06:43:27), 2056 (06:46:02) and 2057 (06:46:51). Each ended after 30 s with `TimeoutException` (`terminal_service_timeout`), the same pattern as 22:42–22:45.
   - `e2fsck` on the guest disk completed before each start.
   - With no VM, no `avf_tap` and no VM service left, I applied the documented recovery: at 06:49:03 I force-stopped Terminal and requested POCO's `vm_start`.
-  - POCO then held the next launch in its unconfirmed-launch backoff (`launch_deferred`, `launches_since_ready=3`). The next launch will use a fresh Terminal process.
+  - POCO then held the next launch in its unconfirmed-launch backoff (`launch_deferred`, `launches_since_ready=3`). The next launch used a fresh Terminal process, which found the terminal service after 8.6 s.
+  - At 06:57 the probe returned exit 0 (boot `60489967…`). There were no failed units and no ext4 errors, and ssh, ttyd and the Actions runner were active.
 - **Long queue.** The research harness needs no guest, so the long queue (`long_queue.sh`) started at 06:50:40 with 5.1 GB available.
 
 **Runner check, n=1 (`t1_settings-x1`, agent_run2, stuck stop off).**
@@ -217,7 +218,8 @@ At 22:37:02 I started t0, t1 and t2, three times each and interleaved. I held ba
 
 ## Next
 
-1. Done: baseline n=3 (§7). Running since 06:50 ICT 22 Dec: v20b t0 ×3, then C (3 tasks × 4 conditions × 3) through `long_queue.sh`. Compare v20b with the baseline by grounded pass, and C by condition. t3 and t4 wait for the owner's decision on private and outward-facing surfaces.
+1. Done: baseline n=3 (§7). Running since 06:50 ICT 22 Dec: v20b t0 ×3, then C (3 tasks × 4 conditions × 3) through `long_queue.sh`. Compare v20b with the baseline by grounded pass, and C by condition.
+   - **Owner's decisions, 07:03 ICT 22 Dec:** run t3 and t4 again; add no pause on low memory; the phone stays idle and charging for the queue.
+   - t3 and t4 ×3 are queued behind the long queue (`queue_t34.sh`), with the same tasks and tools as batch A. Their evidence needs a privacy check before any of it is committed.
 2. Re-run E1 offline after PR #23, when the owner agrees to cut the network.
-3. Confirm that the guest comes back on POCO's next launch from a fresh Terminal process (§7).
-4. Decide with the owner whether the loop should report repeated identical calls back to the model. That is a behaviour change, not a guard, but it still needs the owner's yes.
+3. Decide with the owner whether the loop should report repeated identical calls back to the model. That is a behaviour change, not a guard, but it still needs the owner's yes.
