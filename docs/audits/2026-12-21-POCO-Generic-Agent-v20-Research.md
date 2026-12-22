@@ -431,7 +431,7 @@ The six runs left of the nine approved. All nine are listed in `whole_runs.json`
 - **The end check of the runner accepts any file in the right format,** so t4-e2 ended with an invented result. The oracle caught it afterwards. This is a property of the research tasks, not of the product.
 - `test_screen.cjs` 11/11, one test with the bounds recorded in t3b-e2.
 
-### One short step at a time (from 19:52 ICT, on battery)
+### One short step at a time (19:52–20:21 ICT, s1 on battery, s2 and s3 charging)
 
 The owner approved three whole runs of the multi-app task with a new runner. Code: `evidence/2026-12-22-agent-steps/`.
 
@@ -442,6 +442,37 @@ The owner approved three whole runs of the multi-app task with a new runner. Cod
 - The set-up and the oracle are those of t4. The oracle runs after the last step and is not shown to the model.
 
 A first start at 19:53 was stopped by the researcher after the plan: the runner opened every one of some 3,500 request files left by earlier runs. No app had been opened. It is not counted as a run.
+
+| Run | Start | Time, calls | Oracle | What happened |
+|---|---|---|---|---|
+| t4-s1 | 19:54 | 77 s, 10 | FAIL | Plan of four steps, a copy of the parts of the task. Right first tap, right line for the Android version, but the whole line `16 BP2A.250605.031.A3` was kept as the value. In step 2 Nano opened `com.android.calculator2`, which is not installed, and stopped. The runner counted this as done. Step 3 wrote `result=0`. |
+| t4-s2 | 20:11 | 180 s, 11 | FAIL | Step 1 as in s1. The calculator opened through the one installed app with a similar name. Nano cleared it, then used `type_text` instead of the keys and entered `19+10`: the formula said `version*19+10`, and `version` had not been replaced. "bằng" gave `1`, because this calculator does not evaluate injected text. The next model turn did not answer; the app ended it after 90 s. |
+| t4-s3 | 20:18 | 128 s, 14 | FAIL | All four steps ran in order. Asked which part of the line is the value, Nano chose `BP2A.250605.031.A3`, the build, and not `16`. That part was then written into the formula, the calculator showed `2` for it, and the file got `version=BP2A.250605.031.A3; result=2`. |
+
+Changes after s1, before s2:
+
+- A wrong package name opens the only installed app with a similar name, and the answer says so.
+- A model that stops without `finish_step` is told that the step is not done, at most twice. A step that still ends this way is a failure.
+- What a step reported is passed on when it read no value.
+
+Changes after s2, before s3:
+
+- When the model gives back a whole line, a second short question lists the parts of the line and asks which one is the value.
+- Before a step starts, Nano rewrites it with the known values in it. The rewrite is used only if it contains one of the values.
+- Numbers and signs sent with `type_text` to a screen that has its own number keys are tapped on those keys.
+- A turn without an answer ends after 30 s, and the step starts once more.
+
+The runner also waited on a stale temperature: `dumpsys battery` stayed at 40.7 °C while the phone slept. It now reads the live value from the thermal service.
+
+**Result: 0 of 3 by the oracle, but s3 did every step in the right order.** The three runs used three versions of the runner, so they are not a rate.
+
+- **Order is no longer the failure.** The plan was right in 3 of 3. In s3 no step was skipped, and the value and the result went into the file as they were read. The runs with one long goal wrote `result=0` early (e1) or never opened the calculator (e2).
+- **Nothing was invented in s3.** The file holds what the screen and the calculator showed. s1 still wrote `result=0`.
+- **One wrong choice is left:** which part of `16 BP2A.250605.031.A3` is the Android version. Nano gave the whole line in 3 of 3 and the wrong part in the one time it was asked for a part. The right line was found in 3 of 3; with the long goal both v20e runs took the line of the HyperOS version.
+- **Not reached by any run:** `tap_keys`, tapping keys in place of typed numbers, and starting a stalled step again. Nano never called `tap_keys`, and the text it typed in s3 held letters. All three are tested only without a phone.
+- **A second fault of the rewrite question:** once Nano called `save step` instead of `save_step`. The runner then kept the original step.
+- s2 ended on a model turn without an answer for 90 s. It happened once and the cause is not known. The phone had just gone on the charger and was at about 42 °C.
+- `test_steps.cjs` 26/26. Data: `step_runs.json`, without screen texts.
 
 
 ## Evidence classification
@@ -473,6 +504,7 @@ A first start at 19:53 was stopped by the researcher after the plan: the runner 
 | Asking what is looked for before the tap | Executed, 18/18 right first taps on two recorded screens (§12); one target, not yet a rate for other screens |
 | `launch_app` reported a failed start as started | Verified in t4-r1 and t4-d0, fixed, tested without a phone (§12) |
 | Reporting repeated identical calls to the model | Executed, t0 3/3 PASS against 1/3 without (n=3 each, 0/3 grounded); t4 stopped by the researcher (§11) |
+| t4 in short steps | Executed, 0/3 on three versions of the runner; the last run did all steps in order and failed on one value (§12) |
 
 ## Next
 
@@ -483,4 +515,5 @@ A first start at 19:53 was stopped by the researcher after the plan: the runner 
 2. Done: E1 offline after PR #23 (§11).
 3. Reporting repeated calls ended the loops in the research runner (§11). Whether the product's loop should do it is the owner's decision.
 4. Done: both one-step probes and the nine whole runs (§12). The browser task passes; t4 fails on long goals.
-5. Proposed, not started, needs the owner's yes because it runs on the phone: **give Nano one short step at a time.** Nano splits the task into steps once; each step then runs with its own short goal and the facts found so far; a value is read with one short question and copied from the screen by the runner, not retyped by the model. Reason: with a short goal the first tap was right in 8 of 8 rounds and 2 of 2 cases even by line number, against 0 of 8 and 0 of 6 with the long goal, and short questions were right in 26 of 30.
+5. Done, 0/3: Nano gets one short step at a time (§12, "One short step at a time"). It repaired the order of the steps and the invented results, not the choice of the value.
+6. Proposed, not started: **leave the value whole and let the step that uses it take the part it needs.** The rewrite question would get `Phiên bản Android = 16 BP2A.250605.031.A3` and the step with the formula. It can be tried first as a one-step probe on recorded lines, without opening an app. The owner asked to stop after s3, so nothing is running.
