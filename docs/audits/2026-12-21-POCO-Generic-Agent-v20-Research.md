@@ -411,6 +411,26 @@ B was right in all cases, but the whole run t4-d1 used the same tap and failed. 
 - A sentence that Chrome reports in pieces is shown as one line, and text that cannot be tapped is cut at 400 characters instead of 90.
 - **Correction:** the corrected `launch_app` and `open_url` were tested, but `specs_d.cjs` replaced only `tap`, so t4-d1, t3b-d1 and t0-d1 still ran with the old ones. The results stand, because every app and page that the model asked for did open. `test_tools_e.cjs` now checks the tools inside the tasks (8/8; 3/8 against the version of the recorded runs).
 
+### Whole runs with v20e (19:26–19:46 ICT, charging)
+
+The six runs left of the nine approved. All nine are listed in `whole_runs.json`. Between runs the batch waited until the battery was at 42.0 °C or less on the charger.
+
+| Run | Result | What happened |
+|---|---|---|
+| t4-e1 | fail, 13 calls | First tap right. Took the OS version 3.0.309.0 for the Android version, although "Phiên bản Android" and "16 BP2A…" were two lines of the same screen. Wrote `result=0` before any calculation. In the calculator it did not clear "83+", typed 7 and 8, then asked for `=` six times although "bằng" was in the answer |
+| t3b-e1 | fail, 8 calls | Sentence cut at "example.com and": the joining stopped where the line wrapped. The model copied the line it was shown |
+| t0-e1 | fail, 15 calls | Used `type_text` for "42", "+", "18". The calculator showed "042+18", but "bằng" gave 0. Then wrote 42+18=50. It asked for "bằng" by its listed name |
+| t4-e2 | fail, 7 calls | First tap right. Same wrong version. Never opened the calculator and invented 117 |
+| t3b-e2 (joining corrected) | **pass**, 8 calls, 63 s | Opened the page, read it, wrote heading and full sentence, read the file back. The oracle compared both with the live page |
+| t0-e2 | pass, 10 calls, 76 s, not grounded | Typed "60", "+", "61" with `type_text` again. "bằng" showed 6. Wrote the right sum 121 from its own arithmetic |
+
+- **The browser task passes once the tools show whole sentences.** Both earlier failures of t3b were faults of the reading tool. One pass is not a success rate.
+- **The first tap of t4 is right in 2 of 2 whole runs,** as the one-step probe predicted (0 of 1 with v20d; 1 of 1 in the stopped run t4-d0).
+- **t4 now fails later, at three other points:** picking a value from a screen with several similar numbers, keeping the order of the steps, and stopping without the result. A better `tap` cannot repair these.
+- **Injected text does not reach Xiaomi's calculator.** It is displayed, but "bằng" does not evaluate it. `type_text` reports only what is displayed.
+- **The end check of the runner accepts any file in the right format,** so t4-e2 ended with an invented result. The oracle caught it afterwards. This is a property of the research tasks, not of the product.
+- `test_screen.cjs` 11/11, one test with the bounds recorded in t3b-e2.
+
 ## Evidence classification
 
 | Claim | Class |
@@ -421,6 +441,9 @@ B was right in all cases, but the whole run t4-d1 used the same tap and failed. 
 | Nano inference while the phone sleeps on battery | Executed, stalled in 3/3 runs; worked once while charging (E1); cause not isolated |
 | Generic tools on an unseen Settings task | Executed, 1/1 PASS (n=1, not a reliability estimate) |
 | Generic tools on file, browser and multi-app tasks | Executed, 0/3 PASS; the browser task could not be passed (§12) |
+| Browser task on a page with a heading (t3b) | Executed, 1/3 PASS: 0/2 while the reading tool cut the sentence, 1/1 after its correction (§12) |
+| t4 with v20e | Executed, 0/2; first tap right in 2/2, then wrong value, wrong order, invented result (§12) |
+| t0 with v20e | Executed, 1/2 oracle pass, 0/2 grounded; the calculator does not evaluate injected text (§12) |
 | Repetition and drift as the dominant failure | Observed in 3/3 failures; untested remedies need the owner's decision |
 | Device-wide offline task success, on battery, locked, held awake | Executed, 2/2 PASS (one run each of two tasks, §11) |
 | Cross-process checkpoint/resume (`--respawn`) | Feasible but untested in v20 |
@@ -446,4 +469,5 @@ B was right in all cases, but the whole run t4-d1 used the same tap and failed. 
    - The three runs with screen-off time were repeated by 08:38 ICT (§8, §9). The queue is finished.
 2. Done: E1 offline after PR #23 (§11).
 3. Reporting repeated calls ended the loops in the research runner (§11). Whether the product's loop should do it is the owner's decision.
-4. Done: one-step probe (§12). Next: t4, the corrected browser task and t0 with the text-only tap, three runs each.
+4. Done: both one-step probes and the nine whole runs (§12). The browser task passes; t4 fails on long goals.
+5. Proposed, not started, needs the owner's yes because it runs on the phone: **give Nano one short step at a time.** Nano splits the task into steps once; each step then runs with its own short goal and the facts found so far; a value is read with one short question and copied from the screen by the runner, not retyped by the model. Reason: with a short goal the first tap was right in 8 of 8 rounds and 2 of 2 cases even by line number, against 0 of 8 and 0 of 6 with the long goal, and short questions were right in 26 of 30.

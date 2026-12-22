@@ -1,0 +1,5 @@
+// node grd/pack_runs.cjs <prefix>... : compact copy of whole runs for the repository. No screen text: only the calls, the calculator's input line and the oracle.
+const fs=require('fs');const out=[];for(const d of fs.readdirSync('grd/runs').sort()){if(!process.argv.slice(2).some(p=>d.startsWith(p))||!fs.existsSync('grd/runs/'+d+'/summary.json'))continue;
+ const s=JSON.parse(fs.readFileSync('grd/runs/'+d+'/summary.json')),r=JSON.parse(fs.readFileSync('grd/runs/'+d+'/receipts.json'));const o={...s.oracle};if(o.truth){delete o.truth.marketname;delete o.truth.model}
+ out.push({run:d,done:s.modelDone,failure:s.failure,elapsed_s:Math.round(s.elapsed_s),infer_ms:s.inference_ms_sum,oracle:o,calls:r.map(x=>{const c=/calc/.test(d)||/multiapp/.test(d)?(String(x.result.screen||'').split('\n').find(l=>/editable/.test(l))||'').replace(/^#\d+ | \[.*$/g,''):'';return [x.request.op,x.request.args,x.result.error?'error: '+String(x.result.error).slice(0,70):x.result.tapped||x.result.output||x.result.text||(x.result.screen?'screen':'ok'),c].filter((v,i)=>i<3||v)})})}
+console.log(JSON.stringify(out,null,0).replace(/\},\{"run"/g,'},\n{"run"').replace(/\/data\/[^' "]*/g,'[path]'));
