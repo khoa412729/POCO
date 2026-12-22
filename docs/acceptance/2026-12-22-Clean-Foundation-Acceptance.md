@@ -9,7 +9,7 @@
 | Source | `dcf73a6` on `main` and `rebirth` |
 | Release | [run 51089991516](https://github.com/khoa412729/POCO/actions/runs/51089991516), 156 Android tests on the phone |
 | Installed | AI Connector 5.2.11-poco (130), SHA-256 `a7aee4c6…c7c`, signed with the existing key, `POCO_INSTALL=replaced`; authenticated and the Terminal window handed back |
-| Debian | All 77 runtime files equal `dcf73a6`. Five test files were then replaced by the corrected ones below; backup `companion-dcf73a6-*.tar.gz` |
+| Debian | All 77 runtime files equal `dcf73a6`. The corrections below were then copied from `a94faf6`; backups `companion-dcf73a6-20261222T151616.tar.gz` and `companion-01b0e56-20261222T152001.tar.gz` in the guest's `Checkpoints` |
 
 ## Results
 
@@ -22,14 +22,14 @@
 | Lost connection | `device_transport.py`, fixed and automatic route: private ADB server cut, display recreated, no tap repeated | Pass, 8 s and 15 s |
 | Lost display process | `device_recovery.py adb` and `embedded` | Pass |
 | Accessibility off and on again | `device_recovery.py rebind` and `cancel`, `device_routing.py`: a running job waits, resumes or cancels with its receipts; settings restored | Pass |
-| One plan over five apps | Calculator, Gallery, Settings and File Manager, two text files opened and read, one checksum | 15 of 16 steps in 51 s |
-| Typing | `device_native_input.py` | TYPING |
+| One plan over four apps | Calculator, Gallery, Settings and a file manager; two text files opened, one read and its checksum compared | 15 of 16 steps, 51 s and, after the correction, 63 s |
+| Typing | `device_native_input.py` | **Open.** Setting and selecting Vietnamese text passes; typing through the keyboard connection stops with `INPUT_UNAVAILABLE` and sends nothing while the phone is locked. To repeat unlocked |
 
-The sixteenth step looked for "Wi-Fi" in a picture of the Settings page, where at most 9 pixels of that row are visible. It stopped with `PARTIAL` and `OBSERVATION_UNVERIFIED`, which is the right answer. OCRLINE
+The sixteenth step looked for "Wi-Fi" in a picture of the Settings page, where at most 9 pixels of that row are visible. It stopped with `PARTIAL` and `OBSERVATION_UNVERIFIED`, which is the right answer.
 
 ## Speed against 16 December
 
-Single runs, so small differences mean nothing. In December the runtime ran in Termux on the phone; now it runs in the Debian guest and reaches the app over SSH.
+Single runs, so small differences mean nothing. The likely reason for the slower numbers is the route: the runtime moved from Termux on the phone to the Debian guest and now reaches the app over SSH.
 
 | Measure | [16 December](2026-12-16-Production-Stabilization.md) | Now |
 | --- | ---: | ---: |
@@ -40,13 +40,14 @@ Single runs, so small differences mean nothing. In December the runtime ran in T
 
 ## Corrected here
 
-Only tests needed a change; the product code did not.
+- **A plan could not start from an unreadable page.** With the phone locked, the last page of the file manager on the background display gave no readable window. Every following plan then stopped with `NO_ACCESSIBLE_WINDOW` before its first step, even when that step opens another app. The runtime now lets steps that open their own app start. Steps that work on the open page still report the reason. From the same stuck page the plan then ran; its first step took 18 s instead of 5 s because the app first waits for the unreadable window.
+- **Phone tests on a locked phone.** Four tests took the main app from the window on top, which is System UI on a locked phone, and stopped before testing anything. They now ask Android which app is on the main display.
+- **Downloads in Debian.** `device_computing.py` looked for `/sdcard/Download`, which Debian does not have. It now uses the runtime's own Downloads folder.
 
-- Five phone tests took the main app from the window on top. On a locked phone that is System UI, so they stopped before testing anything. They now ask Android which app is on the main display.
-- `device_computing.py` looked for `/sdcard/Download`, which Debian does not have. It now uses the runtime's own Downloads folder.
+The first two are Debian files, so the installed app did not change. Python: 109 tests pass.
 
 ## Not covered
 
 - AI Connector's own screens (`device_ui.py`, `device_console.py`, `device_geometry.py`): they open the app's main screen, which the working rules exclude.
-- A restart of the phone. The last one is recorded for 20 December.
+- A restart of the phone; it last started on 21 December, about 09:05.
 - Downloads and installs of other apps, messages to people, and long runs over hours.
