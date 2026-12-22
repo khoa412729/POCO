@@ -11,6 +11,7 @@
 #include <time.h>
 #include <sys/stat.h>
 #include <sys/mman.h>
+#include "release_copy.h"
 typedef struct{int type;union{bool b;int64_t i;double r;const char*s;const void*p;};}Any;typedef struct{int tag;Any value;}Opt;typedef void*P;
 typedef struct{int et;struct{unsigned rank:7,st:1;int32_t d[8];uint32_t s[8];}l;}RT;
 int LiteRtCreateEnvironment(int,const Opt*,P*);int LiteRtCreateModelFromFd(P,int,size_t,size_t,P*);int LiteRtCreateOptions(P*);int LiteRtSetOptionsHardwareAccelerators(P,int);int LiteRtCreateCompiledModel(P,P,P,P*);
@@ -27,9 +28,9 @@ static int cmp(const void*a,const void*b){double x=*(double*)a-*(double*)b;retur
 int main(int n,char**a){
  if(n<4)return 1;setvbuf(stdout,0,_IOLBF,0);int fd=open(a[1],O_RDONLY),N=atoi(a[3]);struct stat st;if(fd<0||fstat(fd,&st)||N<1||N>200){puts("ERROR input");return 1;}
  Opt o[]={{1,{8,{.s=a[2]}}}};P env=0,m=0,op=0,cm=0,sg=0,in[32],out[32];size_t ni=0,no=0;long m0=avail();C(LiteRtCreateEnvironment(1,o,&env));C(LiteRtCreateModelFromFd(env,fd,0,st.st_size,&m));C(LiteRtCreateOptions(&op));C(LiteRtSetOptionsHardwareAccelerators(op,1|4));
- stage("start");double t=ms();C(LiteRtCreateCompiledModel(env,m,op,&cm));double ld=ms()-t;stage("loaded");bool f=0;LiteRtCompiledModelIsFullyAccelerated(cm,&f);
+ stage("start");double t=ms();C(LiteRtCreateCompiledModel(env,m,op,&cm));double ld=ms()-t;stage("loaded");release_copies();stage("released");bool f=0;LiteRtCompiledModelIsFullyAccelerated(cm,&f);
  C(LiteRtGetModelSignature(m,0,&sg));C(LiteRtGetNumSignatureInputs(sg,&ni));C(LiteRtGetNumSignatureOutputs(sg,&no));if(ni>32||no>32)return 1;
  for(size_t i=0;i<ni;i++){P x,r;RT y;C(LiteRtGetSignatureInputTensorByIndex(sg,i,&x));C(LiteRtGetRankedTensorType(x,&y));C(LiteRtGetCompiledModelInputBufferRequirements(cm,0,i,&r));C(LiteRtCreateManagedTensorBufferFromRequirements(env,&y,r,&in[i]));size_t z=0;void*h=0;C(LiteRtGetTensorBufferSize(in[i],&z));C(LiteRtLockTensorBuffer(in[i],&h,1));{uint8_t*q=h;uint32_t r=2463534242u+(uint32_t)i;for(size_t k=0;k<z;k++){r^=r<<13;r^=r>>17;r^=r<<5;q[k]=(uint8_t)r;}}C(LiteRtUnlockTensorBuffer(in[i]));}
  for(size_t i=0;i<no;i++){P x,r;RT y;C(LiteRtGetSignatureOutputTensorByIndex(sg,i,&x));C(LiteRtGetRankedTensorType(x,&y));C(LiteRtGetCompiledModelOutputBufferRequirements(cm,0,i,&r));C(LiteRtCreateManagedTensorBufferFromRequirements(env,&y,r,&out[i]));}
  stage("buffers");double v[200];for(int k=0;k<N;k++){t=ms();C(LiteRtRunCompiledModel(cm,0,ni,in,no,out));v[k]=ms()-t;}double first=v[0];stage("ran");if(n>4){uint64_t h0=sum(out,no);C(LiteRtRunCompiledModel(cm,0,ni,in,no,out));uint64_t h1=sum(out,no);drop(st.st_size);stage("dropped");for(int k=0;k<N;k++)C(LiteRtRunCompiledModel(cm,0,ni,in,no,out));uint64_t h2=sum(out,no);printf("SAME repeat=%d after_drop=%d %016llx\n",h0==h1,h1==h2,(unsigned long long)h2);}posix_fadvise(fd,0,0,POSIX_FADV_DONTNEED);stage("file_cache_dropped");long m1=avail();qsort(v,N,sizeof*v,cmp);
- printf("TIME %s load_ms %.0f npu=%d in %zu out %zu runs %d first_ms %.1f min_ms %.1f median_ms %.1f max_ms %.1f avail_MB %ld->%ld\n",strrchr(a[1],'/')?strrchr(a[1],'/')+1:a[1],ld,f,ni,no,N,first,v[0],v[N/2],v[N-1],m0,m1);fflush(stdout);_Exit(0);}
+ printf("SUM %016llx\n",(unsigned long long)sum(out,no));printf("TIME %s load_ms %.0f npu=%d in %zu out %zu runs %d first_ms %.1f min_ms %.1f median_ms %.1f max_ms %.1f avail_MB %ld->%ld\n",strrchr(a[1],'/')?strrchr(a[1],'/')+1:a[1],ld,f,ni,no,N,first,v[0],v[N/2],v[N-1],m0,m1);fflush(stdout);_Exit(0);}
