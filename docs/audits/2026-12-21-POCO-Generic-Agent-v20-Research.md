@@ -217,8 +217,8 @@ Three runs of the long queue stalled. Each stall coincides with the phone sleepi
 
 ### Changes to the queue while it ran
 
-- **C cut from three rounds to two (07:33:59 ICT).** The owner asked for an earlier finish. Round 3 of all 12 cells was deferred, not cancelled: marker directories `*-r3-deferred` make `queue_c.sh` skip them, and deleting the markers brings the runs back. Four C runs had ended by then, two of them spoiled by sleep; the verdicts of the other two were not yet known to me when I chose to cut the round.
-- **Counting rules fixed at 07:40 ICT** in `aggregate_c.cjs`, when 8 of the C runs had ended and I had seen one verdict in full (c1 generic-r1) and that c0 textual-r1 passed.
+- **C cut from three rounds to two (07:33:59 ICT).** The owner asked for an earlier finish. Round 3 of all 12 cells was deferred, not cancelled: marker directories `*-r3-deferred` make `queue_c.sh` skip them, and deleting the markers brings the runs back. Four C runs had ended by then, two of them spoiled by sleep. I had already seen the other two verdicts (c0 textual-r1 and structured-r1, both pass). The cut removes the same round from every condition, and time was the only reason for it.
+- **Counting rules fixed at about 07:40 ICT** in `aggregate_c.cjs` (its header says 07:45; the commit time is the correct one). 8 C runs had ended. I had seen three verdicts: c0 textual-r1 and structured-r1 (pass) and c1 generic-r1 (fail, wrong OS version). The separate counting of the c1 fields was therefore decided after seeing that failure.
 - **Known weakness of c1.** "OS version" can be read as Android or HyperOS. The oracle wants HyperOS (3.0.309…); c1 generic-r1 wrote the Android build. The task stays unchanged for all conditions, and the date and version fields are counted separately.
 
 ### v20b (tap by visible text), before the repeat of b1
