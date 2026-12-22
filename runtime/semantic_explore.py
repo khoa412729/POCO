@@ -18,6 +18,10 @@ def settings_home(f):
     # The collapsing title changes resource ID, but is still an exact title.
     titles=[q for q in f["nodes"] if q.get("text")=="Cài đặt" and q.get("view_id") in {SETTINGS+":id/action_bar_title",SETTINGS+":id/action_bar_title_expand"}]
     return len(titles)==1 and not any(q.get("editable") for q in f["nodes"])
+def settings_about(f):
+    # A wide display shows only the version card, without the labels of the page.
+    if f.get("package")!=SETTINGS or not rt.geometry_valid(f):return False
+    return sum(q.get("view_id")==SETTINGS+":id/version_card_click_view" for q in f["nodes"])==1
 def scroll_action(f,n,direction):
     # HyperOS home uses a collapsing header; a backward accessibility
     # action can report accepted without movement. Choose a distinct,

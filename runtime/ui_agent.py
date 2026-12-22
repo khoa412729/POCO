@@ -57,6 +57,11 @@ def observation_budget(explicit=None):
         if type(v) is not int or not 1<=v<=(9223372036854775807 if k=="max_millis" else 2147483647):raise ValueError("Invalid observation budget")
     return dict(explicit)
 
+# The app sends these before it calls Android, so nothing was dispatched and one fresh attempt is safe.
+STALE_TARGET=frozenset({"Target observation changed","Window geometry changed","Node no longer exists","Node changed"})
+# Android itself declined the action.
+ACTION_REJECTED="Android rejected action"
+
 def valid_display(geometry, expected=None):
     display=geometry.get("display_id")
     return (geometry.get("window_bounds_verified") is True and type(display) is int and display>=0
@@ -116,7 +121,7 @@ class Agent:
         except RuntimeError as exc:
             # These responses originate before dispatch in UniversalExecutionCore.
             # Reacquire a semantic target, not coordinates or a previous input.
-            if str(exc) not in ("Target observation changed","Window geometry changed","Node no longer exists","Node changed") or node is None:
+            if str(exc) not in STALE_TARGET or node is None:
                 raise
             prior=next((n for n in original.get("nodes",[]) if n.get("id")==node),None)
             if prior is None:raise
