@@ -3,11 +3,11 @@
 # Ordinary connected builds and arbitrary Debian commands remain unchanged.
 set -eu
 cd "$(dirname "$0")/.."
-E="${POCO_ENVIRONMENT_DIR:-${NOVA_ENVIRONMENT_DIR:-$HOME/AI-Workspace/Environments}}"
+E="${POCO_ENVIRONMENT_DIR:-$HOME/AI-Workspace/Environments}"
 export GRADLE_USER_HOME="${GRADLE_USER_HOME:-$E/gradle-home}"
 # A clean checkout intentionally excludes the ADB jars/AARs. Restore the
 # already verified local artifacts, then use the existing upstream fetch/check.
-adb_cache="${POCO_ADB_DEPENDENCY_CACHE:-${NOVA_ADB_DEPENDENCY_CACHE:-$E/adb-dependencies}}"
+adb_cache="${POCO_ADB_DEPENDENCY_CACHE:-$E/adb-dependencies}"
 mkdir -p app/libs/adb
 while read -r digest artifact; do
   cached="$adb_cache/${artifact##*/}"
@@ -18,8 +18,8 @@ while read -r digest artifact; do
 done < adb.sha256
 bash tools/prepare-adb.sh
 export PATH="$E/node24/node_modules/.bin:$PATH"
-export POCO_NATIVE_PAYLOAD="${POCO_NATIVE_PAYLOAD:-${NOVA_NATIVE_PAYLOAD:-$E/poco-native-463d499}}"
-stage="${POCO_BUILD_PAYLOAD:-${NOVA_BUILD_PAYLOAD:-$E/poco-payload}}"
+export POCO_NATIVE_PAYLOAD="${POCO_NATIVE_PAYLOAD:-$E/poco-native-463d499}"
+stage="${POCO_BUILD_PAYLOAD:-$E/poco-payload}"
 npm_config_offline=true python3 embedded/prepare.py "$stage"
 version=$(sed -n 's/.*gradle-\([0-9.]*\)-bin.zip.*/\1/p' gradle/wrapper/gradle-wrapper.properties)
 launcher=$(find "$GRADLE_USER_HOME/wrapper/dists" -name "gradle-launcher-$version.jar" -print -quit)

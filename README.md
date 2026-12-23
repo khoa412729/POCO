@@ -6,7 +6,7 @@ POCO (formerly NOVA) brings Android device interaction, application management, 
 
 Start with [AGENTS.md](AGENTS.md) and [release recovery](docs/poco-continuous-release.md). The installed release and open items are in the [current handoff](docs/rebirth.md#current-handoff), and status and next step in the Master Plan's [Current state](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md#current-state). Check device state afresh.
 
-The package ID, signing identity, existing enrollment and private data paths are preserved for in-place upgrades. The canonical embedded CLI is `poco.cjs` / `$POCO`; older NOVA command and environment names remain compatible during migration. Historical receipts and native library identifiers are not rewritten. Identifiers deliberately kept for continuity: the device-admin receiver component, notification channel `nova_rdc_pairing`, private state and key files (`.nova-debian/`, `.nova-rdc-*`, `.nova-checkpoint.key`), the guest's legacy `nova-debian-bridge.service`, the signing reference APK and `NOVA_*` environment and `novaEmbeddedDir` fallbacks behind their `POCO_*` names. Renaming persisted state needs a reader that migrates existing files on the device; do not rename them by string replacement. The current Debian workspace is `~/AI-Workspace/Runtime/POCO-Agent`.
+The package ID, signing identity, existing enrollment and private data paths are preserved for in-place upgrades. The canonical embedded CLI is `poco.cjs` / `$POCO`; the older `$NOVA`, `$NOVA_TERMINAL` and `$NOVA_ANDROID` still work in its shell. Historical receipts and native library identifiers are not rewritten. Identifiers deliberately kept for continuity: the device-admin receiver component, notification channel `nova_rdc_pairing`, private state and key files (`.nova-debian/`, `.nova-rdc-*`, `.nova-checkpoint.key`), the guest's legacy `nova-debian-bridge.service`, the signing reference APK `NOVA-5.2.7-arm64.apk`, the test package `local.nova.splitfixture`, the readers for an old payload (`nova-runtime.zip`, `libnova_*.so`), the `nova-release` configuration folder and the runtime's `NOVA_*` variables behind their `POCO_*` names. The build and release scripts read only `POCO_*` names since 24 December 2026; nothing on the build machine set the old ones. Renaming persisted state needs a reader that migrates existing files on the device; do not rename them by string replacement. The current Debian workspace is `~/AI-Workspace/Runtime/POCO-Agent`.
 
 Sharp PNG creation, resize and JPEG readback passed on 129. On 130 the Android ADB endpoint sync flag reads true; controlled port rotation and cold-boot recovery remain to be exercised. See [runtime knowledge](runtime/RUNTIME-LEARNED.md), [historical acceptance](docs/acceptance/) and [audit history](docs/audits/README.md).
 
@@ -27,7 +27,7 @@ Enable **Resume paired server after reconnect or update** to resume an already p
 
 ## Choose a runtime
 
-Select **POCO** (formerly NOVA) in Remote Desktop Commander for the app's persistent private workspace. The default shell is Android's app shell. Run these commands there. The Debian commands use the previously enrolled guest account through the private AVF link and pinned SSH host key.
+Select **POCO** in Remote Desktop Commander for the app's persistent private workspace. The default shell is Android's app shell. Run these commands there. The Debian commands use the previously enrolled guest account through the private AVF link and pinned SSH host key.
 
 ```sh
 node "$POCO" android core

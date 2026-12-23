@@ -33,11 +33,13 @@ The packager includes the Node executable, shared libraries and optional rg as A
 
 ## Historical dual enrollment
 
-1. Start the paired NOVA listener. For automatic startup enable its existing resume preference. Open **Device & tools → NOVA RDC → Bật RDC**.
-2. Follow the **NOVA · Desktop Commander** notification to enroll a separate device with Desktop Commander. The in-app link is also available by refreshing the panel during enrollment. Leave the original Termux enrollment in place. Verify by running a command on the newly listed **NOVA** device.
+These steps were first run on 16 December 2026, when the app was still called NOVA. The names below are the current ones.
+
+1. Start the paired listener in AI Connector. For automatic startup enable its existing resume preference. Open **Device & tools → Remote Desktop Commander → Bật RDC**.
+2. Follow the **AI Connector · Desktop Commander** notification to enroll a separate device with Desktop Commander. The in-app link is also available by refreshing the panel during enrollment. Leave the original Termux enrollment in place. Verify by running a command on the newly listed **POCO** device.
 3. **Dừng RDC** stops only the in-app remote client. The paired service's **Stop** stops its listener and owned client. Termux's `nova-connect pause` controls the other client. These controls preserve the stored enrollments. Stopping RDC does not shut down Debian.
 
-The remote account can run processes as the Android application, including use of the paired local client, its authorized Android capabilities and the configured guest account. The guest on this POCO has sudo available. Treat access to both RDC devices accordingly. To retire guest access remove only the corresponding NOVA public key from the guest's authorized keys. Unlink the device in Desktop Commander to retire its enrollment. Private credentials are never needed in chat.
+The remote account can run processes as the Android application, including use of the paired local client, its authorized Android capabilities and the configured guest account. The guest on this POCO has sudo available. Treat access to both RDC devices accordingly. To retire guest access remove only the app's public key (comment `nova-android` or `poco-android`) from the guest's authorized keys. Unlink the device in Desktop Commander to retire its enrollment. Private credentials are never needed in chat.
 
 ## Historical forwarded SSH setup
 
@@ -48,7 +50,7 @@ python provision_debian.py --user "$GUEST_USER" --port "$FORWARDED_PORT" \
   --known-hosts "$VERIFIED_HOSTS" --identity "$EXISTING_GUEST_KEY"
 ```
 
-NOVA generates its own Ed25519 key in its private home. The helper verifies the existing SSH account, appends just the public key if missing, stores the host pin and connection profile in NOVA and executes a real guest probe. The helper uses the original account key only in the original client. On a new guest, establish the equivalent service and verified host entry first. The packaged client can also supply its public key with the `identity` action and accept a verified `username`, `port` and OpenSSH SHA256 `fingerprint` with `configure`.
+The app generates its own Ed25519 key in its private home. The helper verifies the existing SSH account, appends just the public key if missing, stores the host pin and connection profile in the app and executes a real guest probe. The helper uses the original account key only in the original client. On a new guest, establish the equivalent service and verified host entry first. The packaged client can also supply its public key with the `identity` action and accept a verified `username`, `port` and OpenSSH SHA256 `fingerprint` with `configure`.
 
 ## Use the POCO device
 

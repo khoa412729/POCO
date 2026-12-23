@@ -5,7 +5,7 @@ action=${1:?Usage: poco-release.sh build|sign|install|verify|setup}
 cfgroot="${XDG_CONFIG_HOME:-$HOME/.config}"
 config="$cfgroot/poco-release"
 if [[ ! -d "$config" && -d "$cfgroot/nova-release" ]]; then config="$cfgroot/nova-release"; fi
-envdir="${POCO_ENVIRONMENT_DIR:-${NOVA_ENVIRONMENT_DIR:-$HOME/AI-Workspace/Environments}}"
+envdir="${POCO_ENVIRONMENT_DIR:-$HOME/AI-Workspace/Environments}"
 releases="$HOME/AI-Workspace/Releases"
 sdk="$envdir/android-sdk"
 signer="$sdk/build-tools/34.0.0/apksigner"
@@ -60,15 +60,15 @@ cert() {
 case "$action" in
   build)
     export ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk"
-    export POCO_NATIVE_PAYLOAD="${POCO_NATIVE_PAYLOAD:-${NOVA_NATIVE_PAYLOAD:-$envdir/poco-native-463d499}}"
+    export POCO_NATIVE_PAYLOAD="${POCO_NATIVE_PAYLOAD:-$envdir/poco-native-463d499}"
     if [[ ! -d "$POCO_NATIVE_PAYLOAD" ]]; then
       python3 tools/prepare-native-upstream.py \
         "$envdir/native-upstream-463d499/candidate.zip" \
-        "${POCO_SCRCPY_SERVER:-${NOVA_SCRCPY_SERVER:-$HOME/AI-Workspace/Runtime/POCO-Agent/scrcpy-focus-server}}" \
+        "${POCO_SCRCPY_SERVER:-$HOME/AI-Workspace/Runtime/POCO-Agent/scrcpy-focus-server}" \
         "$POCO_NATIVE_PAYLOAD" \
         --sha256 18644a76af0efb7781ed65aa18da7073f6871539cf34b81e3ab356db85f49e16
     fi
-    export POCO_OMIT_SOURCE_MAPS="${POCO_OMIT_SOURCE_MAPS:-${NOVA_OMIT_SOURCE_MAPS:-1}}"
+    export POCO_OMIT_SOURCE_MAPS="${POCO_OMIT_SOURCE_MAPS:-1}"
     printf 'sdk.dir=%s\n' "$sdk" > local.properties
     bash tools/build-local-offline.sh :app:testReleaseLocal :app:assembleRelease 2>&1 | tee "$out/build.log"
     cp app/build/outputs/apk/release/app-release-unsigned.apk "$unsigned"
@@ -79,8 +79,8 @@ case "$action" in
   sign)
     test -s "$config/keystore.pass" || { echo 'One-time signing setup required (tools/poco-release.sh setup).'; exit 1; }
     test -f "$unsigned"
-    keystore="${POCO_RELEASE_KEYSTORE:-${NOVA_RELEASE_KEYSTORE:-$HOME/AI-Workspace/PrivateMigration/.android/debug.keystore}}"
-    alias="${POCO_RELEASE_KEY_ALIAS:-${NOVA_RELEASE_KEY_ALIAS:-androiddebugkey}}"
+    keystore="${POCO_RELEASE_KEYSTORE:-$HOME/AI-Workspace/PrivateMigration/.android/debug.keystore}"
+    alias="${POCO_RELEASE_KEY_ALIAS:-androiddebugkey}"
     expected="$(cert "$reference")"
     test -n "$expected"
     "$signer" sign --ks "$keystore" --ks-key-alias "$alias" \

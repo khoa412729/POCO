@@ -1,6 +1,6 @@
-# Project Nova — Audit archive
+# POCO audit archive (project formerly named NOVA)
 
-Canonical audit documentation location: ~/AI-Workspace/Knowledge/Project-Nova/Audits/
+This folder is the canonical location. The older copy under `~/AI-Workspace/Knowledge/Project-Nova/Audits/` no longer exists in the Debian workspace.
 This archive is independent of versioned Sandbox directories.
 
 | Record | Scope | Status |

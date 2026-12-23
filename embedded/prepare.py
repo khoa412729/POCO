@@ -18,7 +18,7 @@ SYSTEM_LIBS = {"libc.so", "libm.so", "libdl.so", "liblog.so", "libandroid.so"}
 
 
 def setting(name, default=None):
-    return os.environ.get("POCO_" + name) or os.environ.get("NOVA_" + name) or default
+    return os.environ.get("POCO_" + name) or default
 
 
 def sha(path):

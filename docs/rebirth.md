@@ -89,14 +89,14 @@ The independent transfer regression also checked a missing job, duplicate chunk,
 
 Run the offline tests in [README](../README.md) from the repository root. The clean POCO checkout passed 9 Python and 8 Node tests in addition to the Android suite. These include synthetic states, local WebSocket fixtures, encrypted checkpoint tests and a static comparison with the Kotlin router. They do not establish live app behavior on their own.
 
-On the configured device, use a private temporary folder for the lab images. The commands below create a temporary file in Downloads, temporary private bridge files and real job receipts. Keep Python assertions enabled. The UI tests create and close their own secondary display. The current physical app must be different from the NOVA console for the background checks.
+On the configured device, use a private temporary folder for the lab images. The commands below create a temporary file in Downloads, temporary private bridge files and real job receipts. Keep Python assertions enabled. The UI tests create and close their own secondary display. The current physical app must be different from the POCO console for the background checks.
 
 ```sh
 cd "$HOME/AI-Workspace/Runtime/POCO-Agent"
 python tests/device_receipts.py
 serial=$(adb get-serialno)
 screens=$(mktemp -d)
-NOVA_SCREEN_DIR="$screens" python -u tests/device_ui.py "$serial" | tee "$screens/ui.log"
+POCO_SCREEN_DIR="$screens" python -u tests/device_ui.py "$serial" | tee "$screens/ui.log"
 python tests/device_console.py "$serial" "$screens/lab.jpg" "$(awk '/job verified/{print $3}' "$screens/ui.log")"
 python tests/device_ui.py "$serial" --embedded
 ```
