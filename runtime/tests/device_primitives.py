@@ -18,7 +18,7 @@ from adaptive_runtime import OrderedPageSearch, wait_transition
 from autonomous_runtime import run_independent_pipeline
 from execution_engine import stage_verified_files
 from local_vision import png_to_jpeg
-from native_vision import region_labels
+from native_vision import label_key, region_labels
 from surface_display import ManagedSurfaceSession, SurfaceDisplay, shell
 from universal_runtime import Session
 from workflows.document_picker import heading_matches, locate_entry
@@ -81,18 +81,24 @@ def open_entry(display, name):
     assert opened, name + " did not open"
 
 
-def find(display, target, seen):
-    """Scroll an alphabetical list by what is on screen, not by a remembered position."""
-    search = OrderedPageSearch(target.casefold())
-    known = {name.casefold(): name for name in NAMES}
+def find(display, session, target, seen):
+    """Scroll by the names the picture shows, then take the exact row from the accessibility tree."""
+    search = OrderedPageSearch(target)
     for step in range(20):
         image = display.jpeg()
-        labels = [text.strip().casefold() for text, _, _ in region_labels(image, LIST)]
-        page = [text for text in labels if text in known]
-        seen.update(known[text] for text in page)
-        plan = search.next(page, hashlib.sha256(image).hexdigest())
+        rows = {}
+        for text, _, y in region_labels(image, LIST):
+            # OCR may lose the dot or bend the extension ("Zulutxt"); the word still names one file.
+            for name in NAMES:
+                if label_key(text).startswith(label_key(Path(name).stem)):
+                    rows[name] = y
+        seen.update(rows)
+        plan = search.next(rows, hashlib.sha256(image).hexdigest())
         if plan["target_visible"]:
-            return locate_entry(image, target, roi=LIST), step
+            frame = session.call("observe", dict(package=FILES, display_id=display.did, include_text=True))
+            point = locate_entry(image, target, frame=frame)
+            assert point and abs(point[1] - rows[target]) < .03, (target, point, rows[target])
+            return step
         distance = 420 if plan["small_step"] else 1000
         middle = int(HEIGHT * .6)
         display.swipe(WIDTH // 2, middle + plan["direction"] * distance // 2,
@@ -118,15 +124,10 @@ def main():
                 open_entry(display, "Download")
                 open_entry(display, destination.name)
                 seen = set()
-                for target in ("Uniform.txt", "Bravo.txt", "Zulu.txt"):
-                    point, steps = find(display, target, seen)
-                    assert point, target + " is ambiguous"
-                    print("found", target, "after", steps, "scrolls", flush=True)
-                # The accessibility tree and the picture must name the same row.
                 with Session() as session:
-                    frame = session.call("observe", dict(package=FILES, display_id=display.did, include_text=True))
-                node = locate_entry(display.jpeg(), "Zulu.txt", frame=frame)
-                assert node and abs(node[1] - point[1]) < .03, (node, point)
+                    for target in ("Uniform.txt", "Bravo.txt", "Zulu.txt"):
+                        steps = find(display, session, target, seen)
+                        print("found", target, "after", steps, "scrolls; picture and tree agree", flush=True)
                 assert seen == set(NAMES), sorted(set(NAMES) - seen)
                 print("read back", len(seen), "names on display", display.did,
                       "| physical screen", display.activities.get(0), flush=True)
