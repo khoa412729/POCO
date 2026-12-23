@@ -50,9 +50,13 @@ New in the guide: OCR can lose the dot in a file name (`Zulu.txt` was read as `Z
 | Debian stop at 01:25 on 24 December | **Explained, not a POCO fault.** A tap on Terminal's own icon moved its window to the main screen 5 s after the start. Android rebuilt the window and stopped the machine. A second tap crashed Terminal; the third worked. Open Terminal from AI Connector instead |
 | Dropped connections to Debian (ttyd, SSH) | **Explained.** They come with a change of the phone's network; see [the guest guide](../../embedded/README.md#guest-system-settings). Debian keeps running |
 | Debian I/O stall | Did not recur: no hung task or I/O error in the last five boots |
-| Session recovery | `device_transport.py` passed two runs on each route after the fix. Of ten earlier runs, two stopped on a check of the main screen or the display list: the app on the main screen changed during one, and another test of ours opened a display during the other |
+| Session recovery | Passes on both routes with the installed runtime. Runs that stopped did so on the check that the main screen or the display list is unchanged: someone used the phone, or another test of ours opened a display. The check now says so |
 | Sharp | Version 0.35.6 wrote, resized and read back a picture in 1.1 s with every pixel right |
 | Latency | Median 9.2 ms for a ping from Debian to the app, 90% under 15.5 ms (30 calls). It was 11.25 ms after release 129 (8 calls) |
-| Source and runtime | Compared by hash before and after this change; see below |
+| Source and runtime | Debian had no local edits. After the copy at 02:17:47 all 79 tracked files equal this change |
 | Input | Accepted in [item H](../acceptance/2026-12-22-Clean-Foundation-Acceptance.md): typing through the keyboard works only on the display in use, an Android limit. Not measured again |
 | Duplicate job logic | Cancelled jobs and repeated requests go through one journal since [29a00a2](https://github.com/khoa412729/POCO/commit/29a00a2). Not measured again |
+
+## Tests
+
+129 Python and 26 Node tests pass offline. The changed build scripts were run in full on the phone in a separate folder: 160 Android tests pass, the release APK builds, and the packaged runtime has the same hash as the installed one (`9d35d679…`). That APK was not installed and was deleted with the folder.
