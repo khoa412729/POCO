@@ -54,6 +54,19 @@ def adb_output(*args, timeout=8):
         return ""
 
 
+def connect(target, attempts=5):
+    """Connect one endpoint. Debian's adb sometimes loses a new TLS connection during its
+    handshake and says only "failed to connect to X"; the next try normally succeeds.
+    A refused or unreachable port names its reason and is not tried again."""
+    for attempt in range(attempts):
+        if attempt:
+            time.sleep(.2)
+        reply = adb_output("connect", target)
+        if reply != "failed to connect to " + target:
+            break
+    return reply
+
+
 def connected_devices():
     for line in adb_output("devices").splitlines():
         fields = line.split()
@@ -94,7 +107,7 @@ def paired_target(config=None, native=None):
     live = local_target(native or {})
     if live:
         if not matched(live, serial):
-            adb_output("connect", live)
+            connect(live)
         if matched(live, serial):
             return remember(live)
         known.add(live)
@@ -114,7 +127,7 @@ def paired_target(config=None, native=None):
         if not target or target in known:
             continue
         known.add(target)
-        adb_output("connect", target)
+        connect(target)
         if matched(target, serial):
             return remember(target)
     raise RuntimeError("Paired device unavailable. Refresh the address from POCO with exec-android and poco_connect.py --connect.")
@@ -174,7 +187,7 @@ def request_restore(config=None, token=None, timeout=90, clock=time.time, sleep=
         cached = config / "device.endpoint"
         saved = endpoint(cached.read_text().strip()) if cached.is_file() else None
         if saved:
-            adb_output("connect", saved)
+            connect(saved)
         sleep(2)
     return {"state": "ACKNOWLEDGED_NOT_CONNECTED", "id": rid, "result": ack["result"]}
 

@@ -45,6 +45,35 @@ class ConnectivityTest(unittest.TestCase):
         self.assertEqual(self.cache.read_text(), live + "\n")
         self.assertEqual(self.cache.stat().st_mode & 0o777, 0o600)
 
+    def test_dropped_new_connection_is_tried_again(self):
+        # adb accepted the socket, lost it before the phone answered and gave no reason.
+        replies = ["failed to connect to 192.0.2.1:1234", "connected to 192.0.2.1:1234"]
+        attached = []
+        def adb(*args):
+            if args[0] == "connect":
+                reply = replies.pop(0)
+                if reply.startswith("connected"):
+                    attached.append(args[1])
+                return reply
+            if args[0] == "-s" and args[1] in attached:
+                return "device" if args[2] == "get-state" else "enrolled"
+            return ""
+        with patch.object(link, "adb_output", side_effect=adb), patch.object(link.time, "sleep"):
+            self.assertEqual(link.paired_target(self.config), "192.0.2.1:1234")
+        self.assertEqual(replies, [])
+
+    def test_refused_port_is_not_tried_again(self):
+        refused = "failed to connect to '192.0.2.1:1234': Connection refused"
+        with patch.object(link, "adb_output", return_value=refused) as run:
+            self.assertEqual(link.connect("192.0.2.1:1234"), refused)
+        run.assert_called_once()
+
+    def test_connect_stops_after_its_attempts(self):
+        dropped = "failed to connect to 192.0.2.1:1234"
+        with patch.object(link, "adb_output", return_value=dropped) as run, patch.object(link.time, "sleep"):
+            self.assertEqual(link.connect("192.0.2.1:1234", attempts=3), dropped)
+        self.assertEqual(run.call_count, 3)
+
     def test_never_overwrites_cache_on_unverified_device(self):
         def adb(*args):
             if args[0] == "devices":

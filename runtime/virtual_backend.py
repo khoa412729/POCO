@@ -423,7 +423,7 @@ def ensure_paired_transport(serial):
         pass
     if not link.endpoint(serial):
         raise RuntimeError("Selected transport unavailable")
-    link.adb_output("connect", serial)
+    link.connect(serial)
     if adb(serial, "get-state", timeout=4).strip() != "device":
         raise RuntimeError("Paired transport not restored")
     return True

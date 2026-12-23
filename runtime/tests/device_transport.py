@@ -13,6 +13,10 @@ from types import SimpleNamespace
 from device_production import CLOCK, TAB, Session, assert_geometry, matches, vb
 
 
+# Someone using the phone during the run changes this too; look at the event log before blaming the runtime.
+MAIN_SCREEN = "Another app came to the main screen during the run"
+
+
 def exercise(serial, env, daemon, host, auto):
     def run(*args):
         return subprocess.run(["adb", *args], env=env, capture_output=True, timeout=10)
@@ -58,13 +62,14 @@ def exercise(serial, env, daemon, host, auto):
         assert ready["route"]["transport"] == "paired_adb"
         first = ready["display"]
         l, t, r, b = clock(first)
-        assert vb.activities(serial).get(0) == host
+        assert vb.activities(serial).get(0) == host, MAIN_SCREEN
         assert daemon.poll() is None
         assert run("disconnect", serial).returncode == 0
         assert run("-s", serial, "get-state").returncode != 0
         assert vb.adb(serial, "get-state").strip() == "device"
         response = request("tap", x=(l+r)//2, y=(t+b)//2)
-        assert response["state"] == "REOBSERVE_REQUIRED" and response["action_dispatched"] is False
+        # A recovery that fails has an error and no state; keep that answer in the failure.
+        assert response.get("state") == "REOBSERVE_REQUIRED" and response["action_dispatched"] is False, response
         receipt = response["recovery"]
         assert receipt["transport_reconnected"] and receipt["replayed_actions"] == 0
         assert receipt["old_display"] == first and receipt["new_display"] != first
@@ -77,7 +82,7 @@ def exercise(serial, env, daemon, host, auto):
             assert again["state"] == "REOBSERVE_REQUIRED" and again["action_dispatched"] is False
         clock(receipt["new_display"])
         assert not request("status").get("reobserve_required")
-        assert vb.activities(serial).get(0) == host
+        assert vb.activities(serial).get(0) == host, MAIN_SCREEN
         closed = request("close")
         assert closed["state"] == "CLOSED"
         assert first not in closed["remaining_displays"] and receipt["new_display"] not in closed["remaining_displays"]
@@ -113,8 +118,8 @@ def run(serial, auto=False):
             if daemon.poll() is None:
                 daemon.terminate()
                 daemon.wait(timeout=8)
-        assert vb.activities(serial).get(0) == host
-        assert vb.displays(serial) == baseline
+        assert vb.activities(serial).get(0) == host, MAIN_SCREEN
+        assert vb.displays(serial) == baseline, "Displays differ from the start; another session may have opened one"
         print("PASS")
 
 

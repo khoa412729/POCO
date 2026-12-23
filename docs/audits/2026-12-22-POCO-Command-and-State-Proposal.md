@@ -23,7 +23,7 @@ Date: 22 December 2026, Vietnam time (ICT, UTC+7). Source read: `61e25ac` (`main
 Further hand-kept lists depend on these: five name lists in `WebSocketCommandServer` choose which queue runs a command, `unified_runtime.catalog` repeats the 12 background-display operations, and `embedded/poco.cjs` lists its own actions.
 
 - All 72 names match the code that runs them. The names are not the problem; the missing description is.
-- The only text that names nearly all of them (69) is the old [UX proposal](../NOVA-UX-OVERHAUL.md) of 15 December. The current README names 7.
+- The only text that names nearly all of them (69) is the old [UX proposal](../archive/NOVA-UX-OVERHAUL.md) of 15 December. The current README names 7.
 - 33 of the 72 have no caller in the repository. An AI client can still send them, so this is not evidence that they are unused.
 
 ## Where the reported state is not true

@@ -23,7 +23,7 @@ android {
         versionName = "5.2.11-poco"
     }
 
-    providers.gradleProperty("pocoEmbeddedDir").orElse(providers.gradleProperty("novaEmbeddedDir")).orNull?.let { payload ->
+    providers.gradleProperty("pocoEmbeddedDir").orNull?.let { payload ->
         val root = File(payload)
         require(File(root, "assets/poco-runtime.zip").isFile) { "Run embedded/prepare.py first" }
         sourceSets["main"].jniLibs.srcDir(File(root, "libs"))

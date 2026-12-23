@@ -2,15 +2,15 @@
 
 ## Current handoff
 
-The phone runs AI Connector 5.2.11-poco/130 from [0e07350](https://github.com/khoa412729/POCO/commit/0e073501fa2c), installed by [50949670879](https://github.com/khoa412729/POCO/actions/runs/50949670879) at 09:06:42 on 22 December 2026. The Debian companion got the consolidated 27-module runtime of that commit at 09:08:53 and the runtime of [8326d21](https://github.com/khoa412729/POCO/commit/8326d2132d6f) at 10:16:52, with the file search fixes, one shared settle loop and working retries for refused clicks; see [phone acceptance](audits/2026-12-22-POCO-Runtime-Map.md#release-and-phone-acceptance) and [the settle loop](audits/2026-12-22-POCO-Runtime-Map.md#one-settle-loop). AI Connector is the app's displayed name; POCO names the phone, the repository and the system. Status, checklist and next step are in the Master Plan's [Current state](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md#current-state); release, guest and companion detail is in the [handoff archive](archive/rebirth-handoffs.md). At each handoff replace this section, keep only the installed release and open items, and move the old detail to the archive. Write times in Vietnam time (ICT, UTC+7).
+The phone runs AI Connector 5.2.11-poco/130 from [c64da7b](https://github.com/khoa412729/POCO/commit/c64da7b), installed by [51098824447](https://github.com/khoa412729/POCO/actions/runs/51098824447) at 22:48 on 22 December 2026. The Debian companion got the runtime of 24 December at 02:14:57, plus one test file at 02:17:47 ([items C to F](audits/2026-12-24-POCO-Phase-1-C-to-F.md)). All 79 tracked files match; the backup is `companion-b164eab-20261223T191457.tar.gz` in the guest's Checkpoints. AI Connector is the app's displayed name; POCO names the phone, the repository and the system. Status, checklist and next step are in the Master Plan's [Current state](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md#current-state); release, guest and companion detail is in the [handoff archive](archive/rebirth-handoffs.md). At each handoff replace this section, keep only the installed release and open items, and move the old detail to the archive. Write times in Vietnam time (ICT, UTC+7).
 
 **Open**
 
-None. Smaller findings are in [the audit](audits/2026-12-22-POCO-Runtime-Map.md#found-on-the-way-not-changed-here). The owner directed on 21 December that an issue that has not recurred for a while moves to monitoring instead of further fixing.
+The runner is still called `NOVA-POCO`; renaming it needs a registration token from the owner. The owner also decides on a retention rule for old APKs and on 8.4 GB of research models ([items C to F](audits/2026-12-24-POCO-Phase-1-C-to-F.md)). The owner directed on 21 December that an issue that has not recurred for a while moves to monitoring instead of further fixing.
 
 **Monitor** (reopen if it recurs)
-1. ttyd's WebSocket drops. Since 08d3a24 a drop no longer stops Debian, and the cause is unknown. A recurrence shows as a closed connection in ttyd's journal or Terminal finishing while Debian ran.
-2. VM stops without the guest's shutdown sequence: on 20 December after a dropped WebSocket, and at the phone restart on 21 December. ext4 mounted without recovery after the restart. Watch for e2fsck or ext4 recovery at a guest boot.
+1. Connections between Android and Debian drop when the phone changes its network ([guest guide](../embedded/README.md#guest-system-settings)). Since 08d3a24 this no longer stops Debian. The drops of 20 December left no trace of a network change in the guest's journal.
+2. VM stops without the guest's shutdown sequence: on 20 December after a dropped WebSocket, and at the phone restart on 21 December. ext4 mounted without recovery after the restart. Watch for e2fsck or ext4 recovery at a guest boot. The stop at 01:25 on 24 December came from Terminal's own icon, 5 s after a start.
 3. On 20 December the guest froze and lost its network after an app update, and the runner was lost after the install. Neither recurred with the 08d3a24, a7b5e7c and 0e07350 installs.
 4. Terminal's 30 s wait for ttyd is covered by offline tests only. After the phone restart Terminal found ttyd in 15.8 s with a load average of 43. A timeout shows as `terminal_service_timeout` in `computing status`.
 
@@ -89,14 +89,14 @@ The independent transfer regression also checked a missing job, duplicate chunk,
 
 Run the offline tests in [README](../README.md) from the repository root. The clean POCO checkout passed 9 Python and 8 Node tests in addition to the Android suite. These include synthetic states, local WebSocket fixtures, encrypted checkpoint tests and a static comparison with the Kotlin router. They do not establish live app behavior on their own.
 
-On the configured device, use a private temporary folder for the lab images. The commands below create a temporary file in Downloads, temporary private bridge files and real job receipts. Keep Python assertions enabled. The UI tests create and close their own secondary display. The current physical app must be different from the NOVA console for the background checks.
+On the configured device, use a private temporary folder for the lab images. The commands below create a temporary file in Downloads, temporary private bridge files and real job receipts. Keep Python assertions enabled. The UI tests create and close their own secondary display. The current physical app must be different from the POCO console for the background checks.
 
 ```sh
 cd "$HOME/AI-Workspace/Runtime/POCO-Agent"
 python tests/device_receipts.py
 serial=$(adb get-serialno)
 screens=$(mktemp -d)
-NOVA_SCREEN_DIR="$screens" python -u tests/device_ui.py "$serial" | tee "$screens/ui.log"
+POCO_SCREEN_DIR="$screens" python -u tests/device_ui.py "$serial" | tee "$screens/ui.log"
 python tests/device_console.py "$serial" "$screens/lab.jpg" "$(awk '/job verified/{print $3}' "$screens/ui.log")"
 python tests/device_ui.py "$serial" --embedded
 ```
