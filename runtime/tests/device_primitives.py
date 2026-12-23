@@ -29,9 +29,9 @@ VOLUME = "content://com.android.externalstorage.documents/root/primary"
 NAMES = [word + ".txt" for word in (
     "Alfa Bravo Charlie Delta Echo Foxtrot Golf Hotel India Juliett Kilo Lima Mike November "
     "Oscar Papa Quebec Romeo Sierra Tango Uniform Victor Whiskey Xray Yankee Zulu").split()]
-# Geometry chosen for this display only: the bar with the folder name, and the list under it.
+# Geometry chosen for this display only. The list starts under the title, path and filters.
 WIDTH, HEIGHT, DPI = 1080, 1920, 320
-BAR, LIST = (.08, .05, .8, .1), (0, .21, 1, 1)
+LIST = (0, .21, 1, 1)
 
 
 def catalog():
@@ -76,7 +76,7 @@ def open_entry(display, name):
     listed = wait_transition(display.jpeg, lambda image: locate_entry(image, name, roi=LIST), timeout=20)
     assert listed, name + " not listed"
     tap(listed)
-    opened = wait_transition(display.jpeg, lambda image: heading_matches(image, name, roi=BAR), timeout=20,
+    opened = wait_transition(display.jpeg, lambda image: heading_matches(image, name), timeout=20,
                              source=lambda image: locate_entry(image, name, roi=LIST), retry=tap)
     assert opened, name + " did not open"
 
@@ -105,9 +105,8 @@ def main():
     started = time.monotonic()
     print("catalog", catalog(), "entries resolve", flush=True)
     with tempfile.TemporaryDirectory(prefix="poco-primitives-") as folder:
-        destination = Path(tempfile.mkdtemp(prefix="AA primitives ", dir=SHARED))
-        # Letters that OCR cannot confuse with digits.
-        destination = destination.rename(SHARED / "AA primitives check")
+        destination = SHARED / "AA primitives check"  # nothing OCR could confuse with a digit
+        destination.mkdir()  # never reuse a folder this run did not create
         try:
             print("staged", len(prepare(Path(folder), destination)), "files, second pass reused them", flush=True)
             with ManagedSurfaceSession("com.android.settings", WIDTH, HEIGHT, DPI) as host:
