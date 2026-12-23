@@ -16,7 +16,8 @@
 - About 774 MB in total. Free space in Debian went from 27,962 to 28,650 MB.
 - `Migration/termux-private` looks like leftover data but holds the live runtime: `Runtime/POCO-Agent` resolves into it. Do not delete it.
 - Copies in the runner's work folder and Gradle's cache come back with every build and were left.
-- **Owner decides:** a retention rule for old release APKs (23 folders, 3.7 GB, no two alike) and 8.4 GB of research models in `/data/local/tmp/poco-npu`.
+- **Removed later that day, with the owner's agreement:** the APKs of the 20 oldest releases (57 files, 3.2 GB). The three newest (`c64da7b`, `dcf73a6`, `48bef4c`) and the signing reference stay, and so do all logs and receipts.
+- **Also removed:** the 15 compiled pieces of the 1.7B model (`p17`, 2.9 GB). Each was first rebuilt from the joined model with an identical SHA-256; offsets, headers and logs are in `p17-small` (1 MB). The models themselves (5.7 GB) stay for phase 5.
 
 ## D. Shared primitives
 
@@ -40,7 +41,7 @@ New in the guide: OCR can lose the dot in a file name (`Zulu.txt` was read as `Z
 - The build and release scripts read only `POCO_*` names. Nothing on the build machine set the old ones.
 - The enrollment guide uses today's labels. Two UX briefs from 15 December moved to the [archive](../archive/).
 - [README](../../README.md) lists the old identifiers that stay, because stored state, signing or enrollment on the phone depends on them.
-- **Open:** the runner is still called `NOVA-POCO`. Renaming it needs a registration token from the owner.
+- **Kept:** the runner stays `NOVA-POCO`. The owner agreed on 24 December that renaming it brings nothing.
 
 ## F. Defects
 
