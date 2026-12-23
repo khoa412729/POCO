@@ -1,0 +1,58 @@
+# Clean Foundation, items C to F
+
+24 December 2026. The owner chose to finish items C, D, E and F of phase 1 before phase 2. Times are ICT (UTC+7). Nothing here needed a new app version.
+
+## C. Storage and dependencies
+
+87,515 files in the Debian workspace were hashed. A file was removed only when its SHA-256 matched a copy that stays, or when it is a Gradle intermediate whose sources and built APK stay. Each place has a `dedup.receipt`.
+
+| Removed | Size | Kept |
+| --- | --- | --- |
+| `prefix`, `termux-packages` and `smoke` in `Environments/native-upstream-463d499` | 325 MB | All 1,918 files are in `candidate.zip` or `poco-native-463d499`. The release script reads only those two |
+| Signed and unsigned APK of `a56c6ad` | 169 MB | Identical APKs of `f8f78f5`; checksum file, receipts and log of `a56c6ad` |
+| `app/build/intermediates` of two finished research apps | 184 MB | Sources and debug APKs |
+| `/data/local/tmp/nova-upstream-463d499` on Android | 96 MB | 12 files in `poco-native-463d499`, one in the guest, `host.cjs` in Git at `071f98d` |
+
+- About 774 MB in total. Free space in Debian went from 27,962 to 28,650 MB.
+- `Migration/termux-private` looks like leftover data but holds the live runtime: `Runtime/POCO-Agent` resolves into it. Do not delete it.
+- Copies in the runner's work folder and Gradle's cache come back with every build and were left.
+- **Owner decides:** a retention rule for old release APKs (23 folders, 3.7 GB, no two alike) and 8.4 GB of research models in `/data/local/tmp/poco-npu`.
+
+## D. Shared primitives
+
+The catalog advertises eight. Only two had a caller inside the runtime; the others came from one earlier upload job and had only unit tests with made-up input. [device_primitives.py](../../runtime/tests/device_primitives.py) now runs all eight on ordinary files: it writes 26 text files, opens their folder in Android's file browser on a background display and finds four of them. It passed on the phone at 02:05 in 88 s and removed its files.
+
+| Primitive | Caller in the runtime | Shown live on 24 December |
+| --- | --- | --- |
+| `isolated_surface` | Background sessions | Host for the file browser; the main screen was not used |
+| `region_ocr` | Picture reading | Folder titles and file rows |
+| `ordered_navigation` | None | Four files; the search turned back for a row that a long swipe had passed |
+| `transition_recovery` | None | Waits for three screens. The repeat tap was not needed, so only unit tests cover it |
+| `document_picker` | None | Two folders opened by picture, four files confirmed in the accessibility tree |
+| `artifact_integrity` | None | 26 files copied and checked; a second pass rewrote none |
+| `parallel_pipeline` | None | 26 files produced by four workers |
+| `knowledge` | Served by the catalog | Names every advertised function |
+
+New in the guide: OCR can lose the dot in a file name (`Zulu.txt` was read as `Zulutxt`), so scroll by the word and take the exact row from the accessibility tree.
+
+## E. Names
+
+- The build and release scripts read only `POCO_*` names. Nothing on the build machine set the old ones.
+- The enrollment guide uses today's labels. Two UX briefs from 15 December moved to the [archive](../archive/).
+- [README](../../README.md) lists the old identifiers that stay, because stored state, signing or enrollment on the phone depends on them.
+- **Open:** the runner is still called `NOVA-POCO`. Renaming it needs a registration token from the owner.
+
+## F. Defects
+
+| Item | Result |
+| --- | --- |
+| Phone reported lost after a reconnect | **Fixed.** Debian's adb 34.0.5 sometimes loses a new TLS connection during its handshake. The runtime tried once and gave up. It now tries up to five times for this one answer; a closed port still fails at once (18 ms). With 40 fresh servers, 9 first connections were lost and all 9 recovered |
+| Debian stop at 01:25 on 24 December | **Explained, not a POCO fault.** A tap on Terminal's own icon moved its window to the main screen 5 s after the start. Android rebuilt the window and stopped the machine. A second tap crashed Terminal; the third worked. Open Terminal from AI Connector instead |
+| Dropped connections to Debian (ttyd, SSH) | **Explained.** They come with a change of the phone's network; see [the guest guide](../../embedded/README.md#guest-system-settings). Debian keeps running |
+| Debian I/O stall | Did not recur: no hung task or I/O error in the last five boots |
+| Session recovery | `device_transport.py` passed two runs on each route after the fix. Of ten earlier runs, two stopped on a check of the main screen or the display list: the app on the main screen changed during one, and another test of ours opened a display during the other |
+| Sharp | Version 0.35.6 wrote, resized and read back a picture in 1.1 s with every pixel right |
+| Latency | Median 9.2 ms for a ping from Debian to the app, 90% under 15.5 ms (30 calls). It was 11.25 ms after release 129 (8 calls) |
+| Source and runtime | Compared by hash before and after this change; see below |
+| Input | Accepted in [item H](../acceptance/2026-12-22-Clean-Foundation-Acceptance.md): typing through the keyboard works only on the display in use, an Android limit. Not measured again |
+| Duplicate job logic | Cancelled jobs and repeated requests go through one journal since [29a00a2](https://github.com/khoa412729/POCO/commit/29a00a2). Not measured again |

@@ -54,6 +54,7 @@ Research-only checkpoint; continued experiments do not imply adopting any backen
 
 ## Clean Foundation
 
+- [Items C to F (2026-12-24)](2026-12-24-POCO-Phase-1-C-to-F.md): storage removed with proof, the eight shared primitives on ordinary files, the last old names, and the cause of each open defect.
 - [Restrictions removed from the runtime (2026-12-22)](2026-12-22-POCO-Removed-Restrictions.md): what earlier agent work had added without asking, what was removed in Debian and in the app, and what was kept and why.
 - [Commands and states: map, proposal and result (2026-12-22)](2026-12-22-POCO-Command-and-State-Proposal.md): item G. Four command lists, six places where the reported state is not true, and three steps to one description, one result vocabulary and one readiness report. Implemented and installed the same day, with the phone checks.
 - [Runtime map and consolidation proposal (2026-12-22)](2026-12-22-POCO-Runtime-Map.md): callers, planners, import cycle and a three-step consolidation for items A and B, with the implementation record of steps 1 and 2.
