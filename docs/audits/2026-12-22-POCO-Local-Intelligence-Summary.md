@@ -90,7 +90,7 @@ Finished runs since 21 December, on several versions of the tools. These are cou
 | Agent runs, both one-step probes, short steps | [v20 record][v20], `evidence/2026-12-21-local-agent-v20/`, `evidence/2026-12-22-agent-grounding/`, `evidence/2026-12-22-agent-steps/` |
 | NPU build, compile and run | [NPU record][npu], `evidence/2026-12-22-npu-aot/` |
 | Earlier research by ChatGPT | [evidence map][map] and the records it lists |
-| On the phone | Research app `local.poco.research` v20, raw runs in `research-local-intelligence-20261221/claude-s2`, compiled models in `/data/local/tmp/poco-npu`; about 14 GB in all |
+| On the phone | Research app `local.poco.research` v20, raw runs in `research-local-intelligence-20261221/claude-s2`, compiled models in `/data/local/tmp/poco-npu`; about 11 GB in all since the 1.7B model's separate pieces were removed on 24 December |
 
 Tests that need no phone: `node test_steps.cjs` (26), `test_screen.cjs` (11), `test_grounding.cjs` (13), `test_specs.cjs` (7), `test_tap.cjs` (12), `test_tools_e.cjs` (8).
 

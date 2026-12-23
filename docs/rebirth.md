@@ -6,7 +6,7 @@ The phone runs AI Connector 5.2.11-poco/130 from [c64da7b](https://github.com/kh
 
 **Open**
 
-The runner is still called `NOVA-POCO`; renaming it needs a registration token from the owner. The owner also decides on a retention rule for old APKs and on 8.4 GB of research models ([items C to F](audits/2026-12-24-POCO-Phase-1-C-to-F.md)). The owner directed on 21 December that an issue that has not recurred for a while moves to monitoring instead of further fixing.
+Nothing waits for the owner here: on 24 December the owner settled the runner's name (it stays), the old APKs and the research models ([items C to F](audits/2026-12-24-POCO-Phase-1-C-to-F.md)). The owner directed on 21 December that an issue that has not recurred for a while moves to monitoring instead of further fixing.
 
 **Monitor** (reopen if it recurs)
 1. Connections between Android and Debian drop when the phone changes its network ([guest guide](../embedded/README.md#guest-system-settings)). Since 08d3a24 this no longer stops Debian. The drops of 20 December left no trace of a network change in the guest's journal.
