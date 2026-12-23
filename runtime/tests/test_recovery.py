@@ -94,6 +94,19 @@ class RecoveryTests(unittest.TestCase):
         self.assertTrue(receipt["transport_reconnected"])
         self.assertEqual(receipt["replayed_actions"], 0)
 
+    def test_explicit_transport_survives_a_dropped_first_connection(self):
+        states = iter([RuntimeError("device not found"), "device\n"])
+        def adb(*args, **kwargs):
+            state = next(states)
+            if isinstance(state, Exception):
+                raise state
+            return state
+        replies = ["failed to connect to 10.0.0.2:41234", "connected to 10.0.0.2:41234"]
+        with patch.object(vb, "adb", side_effect=adb), patch.object(vb.link.time, "sleep"), \
+             patch.object(vb.link, "adb_output", side_effect=lambda *a: replies.pop(0)):
+            self.assertTrue(vb.ensure_paired_transport("10.0.0.2:41234"))
+        self.assertEqual(replies, [])
+
     def test_explicit_session_keeps_its_transport(self):
         session = self.adb_session(auto=False, selected="10.0.0.2:41234")
         with patch.object(vb, "ensure_paired_transport", side_effect=RuntimeError("Selected transport unavailable")), \

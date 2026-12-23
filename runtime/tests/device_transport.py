@@ -64,7 +64,8 @@ def exercise(serial, env, daemon, host, auto):
         assert run("-s", serial, "get-state").returncode != 0
         assert vb.adb(serial, "get-state").strip() == "device"
         response = request("tap", x=(l+r)//2, y=(t+b)//2)
-        assert response["state"] == "REOBSERVE_REQUIRED" and response["action_dispatched"] is False
+        # A recovery that fails has an error and no state; keep that answer in the failure.
+        assert response.get("state") == "REOBSERVE_REQUIRED" and response["action_dispatched"] is False, response
         receipt = response["recovery"]
         assert receipt["transport_reconnected"] and receipt["replayed_actions"] == 0
         assert receipt["old_display"] == first and receipt["new_display"] != first
