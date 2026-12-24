@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""Run Claude Remote Control so that a long network loss does not cost its sessions.
+
+After 10 minutes without a connection the server gives up and forgets the
+sessions it served: the next start opens a second, empty POCO in the owner's
+app. A clean stop keeps them for about four hours. So stop it cleanly before
+that, and start it only once there is a network again.
+
+The server writes to the journal itself: into a pipe it redraws a screen every second.
+"""
+import signal
+import socket
+import subprocess
+import sys
+import threading
+import time
+
+HOST = "api.anthropic.com"
+CHECK_EVERY = 60  # seconds
+STOP_AFTER = 7 * 60
+
+
+def reachable():
+    try:
+        socket.create_connection((HOST, 443), timeout=10).close()
+        return True
+    except OSError:
+        return False
+
+
+def watch(stop):
+    seen = time.monotonic()
+    while True:
+        time.sleep(CHECK_EVERY)
+        if reachable():
+            seen = time.monotonic()
+        elif time.monotonic() - seen >= STOP_AFTER:
+            return stop()
+
+
+def main(command):
+    while not reachable():
+        time.sleep(30)
+    server = subprocess.Popen(command, stdin=subprocess.DEVNULL)
+    stopped = False
+
+    def stop(*_):
+        # Once only: a second signal could cut the clean stop short.
+        nonlocal stopped
+        if not stopped:
+            stopped = True
+            server.terminate()
+
+    signal.signal(signal.SIGTERM, stop)
+    threading.Thread(target=watch, args=(stop,), daemon=True).start()
+    return server.wait()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

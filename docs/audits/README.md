@@ -54,7 +54,7 @@ Research-only checkpoint; continued experiments do not imply adopting any backen
 
 ## Remote access
 
-- [Reaching the phone without Desktop Commander (2026-12-24)](2026-12-24-POCO-Phase-3-Remote-Access-Survey.md): phase 3 survey. What depends on it, what already works without it, four choices and a proposal.
+- [Reaching the phone without Desktop Commander (2026-12-24)](2026-12-24-POCO-Phase-3-Remote-Access-Survey.md): phase 3 survey and result. What depends on it, four choices, and what was set up and checked after the owner chose.
 
 ## Clean Foundation
 
