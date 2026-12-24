@@ -89,6 +89,16 @@ node "$POCO" exec-android 'cd "$HOME/AI-Workspace/Runtime/POCO-Agent" && python3
 
 The guest client receives `POCO_ANDROID_SOCKET` (a private per-invocation Unix-domain socket) and does not open a guest TCP listening port. The current guest uses direct AVF SSH on port 22; the legacy 18765 bridge is disabled. Existing external clients that explicitly require TCP 8765 can use `exec-android-tcp`. No Android permission is granted by this transport. Update the migrated first-party runtime client from `runtime/poco-android.cjs`; its TCP default remains compatible when the socket environment variable is absent.
 
+A session that already runs inside Debian, such as [Claude Remote Control](#claude-remote-control), has no forwarded socket. Prefix one command with `poco_connect.py --run`: it opens a private socket over the paired ADB link, runs the command and removes the socket. Desktop Commander takes no part.
+
+```sh
+cd "$HOME/AI-Workspace/Runtime/POCO-Agent"
+python3 poco_connect.py --run python3 unified_runtime.py --discover
+python3 poco_connect.py --run node poco-terminal.cjs -c 'id -u' </dev/null
+```
+
+With `Paired device unavailable`, run `python3 poco_connect.py --request-restore` first.
+
 ### Cached self-hosted build without daemon-port prompts
 
 For the migrated Debian build environment, use the existing cached distribution and payload:
@@ -126,5 +136,15 @@ PeerBridge reaches the guest's restricted `peerbridge-sshd.service` through a sm
 - **Terminal's connection to ttyd.** Terminal injects `terminal_disconnect.js` into each tab. When the page logs `[ttyd] websocket connection closed with code: `, with any code, Terminal closes the tab. Closing its last tab finishes the window, and the window's `onDestroy` stops the VM. ttyd's page logs that line before it reconnects by itself after any close except a normal one (1000, the shell exited). So a dropped connection stopped Debian: on 20 December at 15:50:38, 15:58:39 and 16:00:16 UTC Android logged `wm_finish_activity … app-request` for Terminal on POCO's display, the VM was killed right after, and the guest's `last` shows both ttyd shells ended by `crash`, not by logout. `install.sh` writes a copy of the page embedded in the installed ttyd (`embedded/ttyd_index.py`) that logs that line only for 1000 and `connection lost` otherwise, so ttyd reconnects and Debian keeps running. A drop-in starts ttyd through `/usr/local/lib/poco/poco-ttyd`, which serves the copy only while it was made from the same ttyd binary and otherwise starts ttyd unchanged. Typing `exit` in the last tab still closes Terminal and stops Debian. The copy takes effect when ttyd next starts. `install.sh` never restarts ttyd, because a restart drops Terminal's connection.
 - **Network change on the phone.** When Android moves its default network, for example from weak Wi-Fi to mobile data, open TCP connections to the guest can end: SSH commands, ttyd and Terminal's guest agents. On 24 December 2026 ConnectivityService switched to mobile data at 01:58:52 ICT, and all of them were reset 1 s later. The guest logged the same again at 01:59:44. After the return to Wi-Fi at 02:01:02 a command started on mobile data ran on for 30 s and was then cut, which fits Android's 30 s wait before it drops the old network. All seven mid-run resets of the agents from 21 to 24 December, these two included, came within a second of a new IPv6 address on the guest's link, while five other address changes reset nothing. Debian keeps running and new connections work at once. A command run through `exec` then reports `COMMAND_OUTCOME_UNKNOWN`: check its effect before repeating it, and run long work under the guest's own job manager.
 - **Runner stop.** At guest poweroff the runner listener's session deletion hung until RunnerService.js killed it after 30 s; a plain service restart deleted the session in 1.4 s. The drop-in bounds the stop at 15 s and then stops the whole unit. The next boot's runner can report `A session for this runner already exists` and then connects.
+
+## Claude Remote Control
+
+`poco-claude-remote.service` runs `claude remote-control` in `~/AI-Workspace/Repositories/POCO-main`. POCO then appears in the owner's Claude app and at claude.ai/code, and the sessions run in Debian as `droid`. It makes outgoing HTTPS requests only and opens no port.
+
+- It starts with Debian and restarts 30 s after it exits. The server gives up after about 10 minutes without a network. A plain restart brings back the sessions of the last four hours.
+- Look at it with `systemctl status poco-claude-remote`. Its journal holds session links, so keep it out of public records.
+- It works without Desktop Commander, and stops with Debian. Desktop Commander runs in the Android app and answers when Debian is down.
+- The [POCO rescue](https://github.com/khoa412729/POCO/actions/workflows/poco-rescue.yml) workflow shows the state of both, or restarts one. In Debian the same is `python3 tools/rescue.py status`, `claude` or `desktop-commander`. The workflow uses the runner in Debian, prints states only and takes no free text.
+- Turn it off with `sudo systemctl disable --now poco-claude-remote`.
 
 Opening Terminal from its system icon, or swiping its window away, still stops the VM within Terminal's 3 seconds. Prefer **Mở Terminal hiện tại** or SSH.

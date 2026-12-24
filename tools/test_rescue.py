@@ -1,0 +1,85 @@
+"""The rescue actions, with stand-ins for systemd and the phone."""
+import io
+import sys
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rescue
+
+
+class Phone:
+    """Answers `computing` like the app: stop, then start, then connected after a few looks."""
+    def __init__(self, phase="connected", looks=2):
+        self.phase, self.looks, self.actions = phase, looks, []
+
+    def __call__(self, command, **params):
+        action = params.get("action", "status")
+        self.actions.append(action)
+        if action == "stop":
+            self.phase = "stopped"
+        elif action == "start":
+            self.phase = "starting"
+        elif self.phase == "starting":
+            self.looks -= 1
+            if self.looks <= 0:
+                self.phase = "connected"
+        return {"rdc_phase": self.phase, "enabled": True}
+
+
+class RescueTest(unittest.TestCase):
+    def run_action(self, action, phone=None, unit=None, link="CONNECTED"):
+        self.commands = []
+        def systemctl(*args):
+            self.commands.append(args)
+            return unit or {"ActiveState": "active", "SubState": "running", "NRestarts": "0"}
+        out = io.StringIO()
+        with patch.object(rescue, "systemctl", systemctl), patch.object(rescue.time, "sleep"), \
+                patch.object(rescue, "phone", lambda repair: (phone, link if phone else "UNAVAILABLE")), \
+                redirect_stdout(out):
+            code = rescue.main([action])
+        return code, out.getvalue()
+
+    def test_status_reports_both_ways_in_and_changes_nothing(self):
+        phone = Phone()
+        code, text = self.run_action("status", phone)
+        self.assertEqual(code, 0)
+        self.assertIn("Claude Remote Control: active", text)
+        self.assertIn("Desktop Commander: connected", text)
+        self.assertEqual(phone.actions, ["status"])
+        self.assertTrue(all(c[0] == "show" for c in self.commands))
+
+    def test_status_still_answers_without_the_phone(self):
+        code, text = self.run_action("status")
+        self.assertEqual(code, 0)
+        self.assertIn("Android: not reachable from Debian (UNAVAILABLE)", text)
+
+    def test_desktop_commander_is_switched_off_then_on_until_connected(self):
+        phone = Phone(phase="offline")
+        code, text = self.run_action("desktop-commander", phone)
+        self.assertEqual((code, phone.actions[:2], phone.phase), (0, ["stop", "start"], "connected"))
+        self.assertIn("Desktop Commander: connected", text)
+
+    def test_desktop_commander_that_never_connects_fails(self):
+        code, text = self.run_action("desktop-commander", Phone(looks=10**9))
+        self.assertEqual(code, 1)
+        self.assertIn("Desktop Commander: starting", text)
+
+    def test_desktop_commander_needs_the_phone(self):
+        self.assertEqual(self.run_action("desktop-commander")[0], 1)
+
+    def test_claude_is_restarted_and_must_stay_up(self):
+        self.assertEqual(self.run_action("claude", Phone())[0], 0)
+        self.assertEqual(self.commands[0], ("restart", rescue.UNIT))
+        down = {"ActiveState": "activating", "SubState": "auto-restart", "NRestarts": "1"}
+        self.assertEqual(self.run_action("claude", Phone(), down)[0], 1)
+
+    def test_only_the_listed_actions_run(self):
+        with self.assertRaises(SystemExit), patch("sys.stderr", io.StringIO()):
+            rescue.main(["rm -rf /"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -7,7 +7,9 @@ import ipaddress
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
+import sys
 import tempfile
 import time
 import uuid
@@ -130,7 +132,8 @@ def paired_target(config=None, native=None):
         connect(target)
         if matched(target, serial):
             return remember(target)
-    raise RuntimeError("Paired device unavailable. Refresh the address from POCO with exec-android and poco_connect.py --connect.")
+    raise RuntimeError("Paired device unavailable. Ask POCO to restore it with poco_connect.py --request-restore, "
+                       "or refresh the address with exec-android and poco_connect.py --connect.")
 
 
 def restore_mac(token, rid, created):
@@ -193,8 +196,8 @@ def request_restore(config=None, token=None, timeout=90, clock=time.time, sleep=
 
 
 @contextlib.contextmanager
-def android_client(target, runtime=BASE, timeout=20):
-    # Reuse the authenticated companion without a new TCP listener or copying its token.
+def android_socket(target):
+    """A private socket to POCO's own listener over the paired ADB link. Opens no TCP listener."""
     with tempfile.TemporaryDirectory() as temp:
         socket = temp + "/android.sock"
         local = "localfilesystem:" + socket
@@ -203,19 +206,34 @@ def android_client(target, runtime=BASE, timeout=20):
         if p.returncode:
             raise RuntimeError("Paired ADB socket forwarding failed")
         try:
-            def call(command, **params):
-                cmd = ["node", str(runtime / "poco-android.cjs"), command, json.dumps(params)]
-                try:
-                    p = subprocess.run(cmd, env=dict(os.environ, POCO_ANDROID_SOCKET=socket),
-                                       stdin=subprocess.DEVNULL, capture_output=True,
-                                       text=True, timeout=timeout)
-                    reply = json.loads(p.stdout) if not p.returncode else {}
-                except (subprocess.TimeoutExpired, json.JSONDecodeError):
-                    return None
-                return reply.get("data") if reply.get("ok") else None
-            yield call
+            yield socket
         finally:
             adb_output("-s", target, "forward", "--remove", local)
+
+
+@contextlib.contextmanager
+def android_client(target, runtime=BASE, timeout=20):
+    # Reuse the authenticated companion without copying its token.
+    with android_socket(target) as socket:
+        def call(command, **params):
+            cmd = ["node", str(runtime / "poco-android.cjs"), command, json.dumps(params)]
+            try:
+                p = subprocess.run(cmd, env=dict(os.environ, POCO_ANDROID_SOCKET=socket),
+                                   stdin=subprocess.DEVNULL, capture_output=True,
+                                   text=True, timeout=timeout)
+                reply = json.loads(p.stdout) if not p.returncode else {}
+            except (subprocess.TimeoutExpired, json.JSONDecodeError):
+                return None
+            return reply.get("data") if reply.get("ok") else None
+        yield call
+
+
+def run(command):
+    """Run one command with the Android socket that exec-android gives; return its exit code."""
+    with android_socket(paired_target()) as socket:
+        code = subprocess.run(command, env=dict(os.environ, POCO_ANDROID_SOCKET=socket)).returncode
+    return code if code >= 0 else 128 - code
+
 
 def snapshot(core, catalog):
     """Keep the independent signals, including disconnected and unknown values."""
@@ -273,7 +291,13 @@ if __name__ == "__main__":
     parser.add_argument("--restore", action="store_true", help="Request the Android device's configured Wireless ADB recovery")
     parser.add_argument("--request-restore", action="store_true",
                         help="Without ADB: ask POCO via the guest to re-enable Wireless debugging (owner-delegated)")
+    parser.add_argument("--run", nargs=argparse.REMAINDER, metavar="COMMAND",
+                        help="From a session inside Debian: run a command that needs Android, over the paired ADB link")
     args = parser.parse_args()
+    if args.run:
+        # A stopped caller must not leave its socket behind.
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+        raise SystemExit(run(args.run))
     if args.request_restore:
         result = request_restore()
         print(json.dumps(result))
