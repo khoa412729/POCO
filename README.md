@@ -6,9 +6,9 @@ POCO (formerly NOVA) brings Android device interaction, application management, 
 
 Start with [AGENTS.md](AGENTS.md) and [release recovery](docs/poco-continuous-release.md). The installed release and open items are in the [current handoff](docs/rebirth.md#current-handoff), and status and next step in the Master Plan's [Current state](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md#current-state). Check device state afresh.
 
-The package ID, signing identity, existing enrollment and private data paths are preserved for in-place upgrades. The canonical embedded CLI is `poco.cjs` / `$POCO`; the older `$NOVA`, `$NOVA_TERMINAL` and `$NOVA_ANDROID` still work in its shell. Historical receipts and native library identifiers are not rewritten. Identifiers deliberately kept for continuity: the device-admin receiver component, notification channel `nova_rdc_pairing`, private state and key files (`.nova-debian/`, `.nova-rdc-*`, `.nova-checkpoint.key`), the guest's legacy `nova-debian-bridge.service`, the signing reference APK `NOVA-5.2.7-arm64.apk`, the test package `local.nova.splitfixture`, the readers for an old payload (`nova-runtime.zip`, `libnova_*.so`), the `nova-release` configuration folder and the runtime's `NOVA_*` variables behind their `POCO_*` names. The build and release scripts read only `POCO_*` names since 24 December 2026; nothing on the build machine set the old ones. Renaming persisted state needs a reader that migrates existing files on the device; do not rename them by string replacement. The current Debian workspace is `~/AI-Workspace/Runtime/POCO-Agent`.
+The package ID, signing identity, existing enrollment and private data paths are preserved for in-place upgrades. The canonical embedded CLI is `poco.cjs` / `$POCO`; the older `$NOVA`, `$NOVA_TERMINAL` and `$NOVA_ANDROID` still work in its shell. Historical receipts and native library identifiers are not rewritten. Identifiers deliberately kept for continuity: the device-admin receiver component, notification channel `nova_rdc_pairing`, private state and key files (`.nova-debian/`, `.nova-rdc-*`, `.nova-checkpoint.key`), the guest's legacy `nova-debian-bridge.service`, the test package `local.nova.splitfixture`, the readers for an old payload (`nova-runtime.zip`, `libnova_*.so`), the `nova-release` configuration folder and the runtime's `NOVA_*` variables behind their `POCO_*` names. The build and release scripts read only `POCO_*` names since 24 December 2026; nothing on the build machine set the old ones. Renaming persisted state needs a reader that migrates existing files on the device; do not rename them by string replacement. The current Debian workspace is `~/AI-Workspace/Runtime/POCO-Agent`.
 
-Sharp PNG creation, resize and JPEG readback passed on 129. On 130 the Android ADB endpoint sync flag reads true; controlled port rotation and cold-boot recovery remain to be exercised. See [runtime knowledge](runtime/RUNTIME-LEARNED.md), [historical acceptance](docs/acceptance/) and [audit history](docs/audits/README.md).
+ADB comes back by itself after a phone restart and after a Wi-Fi return ([checked on 20 December 2026](https://github.com/khoa412729/POCO/issues/3#issuecomment-7880703184)); without Wi-Fi it is off, because Android's wireless debugging needs it. See [runtime knowledge](runtime/RUNTIME-LEARNED.md), [historical acceptance](docs/acceptance/) and [audit history](docs/audits/README.md).
 
 ## Use the Android app
 
@@ -34,7 +34,9 @@ Opening the app connects it and lets it resume after unlock on boot, an app upda
 
 ## Choose a runtime
 
-Select **POCO** in Remote Desktop Commander for the app's persistent private workspace. The default shell is Android's app shell. Run these commands there. The Debian commands use the previously enrolled guest account through the private AVF link and pinned SSH host key.
+Two ways lead in from outside. **POCO** in Remote Desktop Commander runs in the Android app and also answers when Debian is stopped. **Claude Remote Control** runs in Debian and needs no Desktop Commander; its sessions reach Android as [described here](embedded/README.md#guest-to-android-transport). The [POCO rescue](https://github.com/khoa412729/POCO/actions/workflows/poco-rescue.yml) button shows the state of both and restarts one.
+
+In Remote Desktop Commander the default shell is Android's app shell, in the app's persistent private workspace. Run these commands there. The Debian commands use the previously enrolled guest account through the private AVF link and pinned SSH host key.
 
 ```sh
 node "$POCO" android core
@@ -90,6 +92,9 @@ bash tools/prepare-adb.sh
 bash gradlew :app:testDebugUnitTest :app:assembleRelease
 (cd runtime && npm ci --ignore-scripts && npm test)
 python -m unittest discover -s runtime/tests
+python -m unittest embedded/test_*.py
+python -m unittest discover -s tools
+node --test embedded/*.test.js embedded/peerbridge-relay/relay.test.js
 node client/retry-test.cjs
 ```
 

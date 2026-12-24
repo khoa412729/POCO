@@ -8,7 +8,7 @@ Every command of 5.3.3 that can run without touching the owner's screen, message
 
 Not run, on purpose: sending a message or a reply (stopped by the owner), copying to the clipboard, and what needs the owner's screen. Typing through the keyboard on a hidden display fails while the owner uses another app, which is [Android's limit](../rebirth.md#current-handoff).
 
-## What was wrong, and what 5.3.4 does
+## What was wrong, and what 5.4.0 does
 
 What can be tested without a phone had a failing test before its fix. What only Android can show (the shared folder, `display_id`, song titles, the two controls on the app page, the picture itself) is checked on a running system. In an Android 14 emulator the turned photo, the unknown transfer, the network errors, the daily switch and **Bỏ theo dõi** worked. The rest is under [On the phone](#on-the-phone).
 

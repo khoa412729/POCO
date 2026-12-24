@@ -8,7 +8,7 @@ Start here before continuing the research, whether you are Codex, ChatGPT or Cla
 
 The owner's words on 22 December: like ChatGPT or Claude without a network, and able to use the phone as an assistant does through Remote Desktop Commander.
 
-That is phase 5 of the [roadmap](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md#execution-grouping-and-roadmap) (Native Intelligence & Adoption). Phase 1, Clean Foundation, is active and unfinished. This research only scouts ahead.
+That is phase 5 of the [roadmap](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md#execution-grouping-and-roadmap) (Native Intelligence & Adoption). Phases 1 to 4 are done since 24 December; phase 5 starts when the owner says so.
 
 ## The answer so far
 
@@ -96,7 +96,7 @@ Tests that need no phone: `node test_steps.cjs` (26), `test_screen.cjs` (11), `t
 
 ## Next
 
-- **Now:** the roadmap goes on with phase 1. The next item in A–H is the owner's choice. Claude Code proposed G, one shared list of commands and states, because both the new interface and a later local assistant would use it.
+- **Now:** wait for the owner's word on phase 5. What it can build on stands since 24 December: one shared list of commands and states (`native.catalog`), chains of steps that the phone runs by itself (`job_run`), and jobs in Debian that outlive a dropped connection.
 - **When phase 5 starts:** give the same tasks to Gemma 4 E4B through LiteRT-LM. The file is 3.5 GB and needs no sign-in. Ask the owner first, because the load may push POCO and the VM out of memory.
 - **Paused, not cancelled:** three more runs of the multi-app task on one fixed version of the tools, and round 3 of the memory study.
 
