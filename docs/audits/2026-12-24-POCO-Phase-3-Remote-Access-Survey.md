@@ -1,6 +1,6 @@
 # Phase 3 survey: reaching the phone without Desktop Commander
 
-24 December 2026, times in ICT (UTC+7). Survey only: nothing was installed, started or changed on the phone. It updates the [research of 17 December](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/RDC-INDEPENDENCE-RESEARCH.md) for the Claude side and for what is on the phone now. The goal stays the same: stop depending on Desktop Commander alone, not remove it.
+24 December 2026, times in ICT (UTC+7). The survey itself changed nothing on the phone; what followed the owner's choice is under [Result](#result). It updates the [research of 17 December](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/RDC-INDEPENDENCE-RESEARCH.md) for the Claude side and for what is on the phone now. The goal stays the same: stop depending on Desktop Commander alone, not remove it.
 
 ## What depends on Desktop Commander
 
@@ -44,3 +44,16 @@ Not known yet: whether a cloud session can also attach to the folder that A serv
 Phase 3 is done when, with Desktop Commander switched off, the owner can use the Claude app to have an agent read the phone's screen, open an app on a background display, run a command in Debian and switch Desktop Commander on again; and when A returns by itself after a Wi-Fi change and after a Debian restart.
 
 Nothing here adds a guard. Claude's account setting "Require trusted devices" is off by default and is the owner's choice.
+
+## Result
+
+The owner chose A and B at about 14:00 on 24 December. No new app version was needed.
+
+- **A runs.** `poco-claude-remote.service` started at 14:03 and connected in 3 s, and the owner's account lists a session named POCO. The server and its first session use about 290 MB of memory. No consent was answered on the owner's behalf: Remote Control had been accepted and the checkout trusted before. See [Claude Remote Control](../../embedded/README.md#claude-remote-control).
+- **Android without Desktop Commander.** `poco_connect.py --run` gives one command a private socket. Through it the runtime reported `connected` and an Android shell answered as UID 2000. A Claude session started in Debian found this in `AGENTS.md` by itself and named the app on screen and the lock state correctly, reading only.
+- **B works.** [POCO rescue](https://github.com/khoa412729/POCO/actions/workflows/poco-rescue.yml) answered 27 s after the press. Its restart of Desktop Commander took 15 s on the phone, and the cloud session that depended on it could work again.
+- **Network loss.** With only this service cut off, the first version lost its connection for 10 minutes, exited and came back with a new, empty session next to the old one. A wrapper now stops the server cleanly after 7 minutes and waits for a network. In a second cut of 12 minutes, from 14:23:36, it stopped at 14:30:25 and was connected again at 14:36:01, 25 s after the network returned, with the same session. A normal restart and a hard kill keep the session too.
+- **A fault found by the cut.** `systemctl` still said `active` while the connection was down, and the first version of the button repeated it. The button now reports the server's own connection state.
+- **Not seen:** a cloud session's list of the owner's computers stays empty with A running, so cloud sessions still need Desktop Commander.
+
+Still open before phase 3 is done: the owner's own use from the Claude app with Desktop Commander switched off, a real Wi-Fi change, and a Debian restart.
