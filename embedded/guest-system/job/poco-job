@@ -59,6 +59,15 @@ def boot():
         return f.read().strip()
 
 
+def stopping():
+    """Whether Debian is on its way down."""
+    try:
+        return subprocess.run(["systemctl", "is-system-running"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL, timeout=5).stdout.strip() == b"stopping"
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
 def read(path):
     try:
         with open(path) as f:
@@ -106,7 +115,7 @@ def state(job):
     record = read(place(job, "job.json"))
     if not record:
         return {"state": "unknown"}
-    return {"state": "cut", "reason": "killed" if record["boot"] == boot() else "debian_stopped"}
+    return {"state": "cut", "reason": "debian_stopped" if record["boot"] != boot() or stopping() else "killed"}
 
 
 def jobs():

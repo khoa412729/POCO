@@ -320,6 +320,16 @@ class JobTest(unittest.TestCase):
         self.assertEqual(0, second.finish()["exit_code"])
         self.assertEqual(b"67890done\n", second.got["stdout"])
 
+    def test_a_job_cut_while_debian_stops_says_so_at_once(self):
+        job = self.run_job("sleep 30")
+        os.kill(self.runner(job), signal.SIGKILL)
+        self.wait_for(lambda: self.status(job)["state"] == "cut")
+        for system, reason in ("running", "killed"), ("stopping", "debian_stopped"):
+            systemctl = self.home / "bin/systemctl"
+            systemctl.write_text(f"#!/bin/sh\necho {system}\nexit 1\n")
+            systemctl.chmod(0o755)
+            self.assertEqual(reason, self.status(job)["reason"])
+
     def test_input_ends_when_the_caller_does_not_come_back(self):
         self.env["POCO_JOB_CALLER_SECONDS"] = "1"
         c = Connection(self, id="one", command="cat; echo end")
