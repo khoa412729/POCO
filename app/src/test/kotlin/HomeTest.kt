@@ -44,6 +44,12 @@ class HomeTest {
         assertEquals("Đã dừng ở bước 2 trong 3.", job("""{"job_id":"a","state":"CANCELLED","next_step":1,"total":3,"title":"T"}""").result)
         assertEquals("2 phút 5 giây", JobLine.span(125_000)); assertEquals("chưa tới 1 giây", JobLine.span(200))
     }
+    @Test fun everyMetalHasEverySoundAtEveryLength() {
+        val root = listOf(java.io.File("src/main/assets"), java.io.File("app/src/main/assets")).first { it.isDirectory }; val want = HashSet<String>()
+        for (tone in Tone.values()) for (ringing in Ringing.values()) for ((name, n) in HomeFeel.SOUNDS) for (k in 0 until n) want += "${HomeFeel.folder(tone, ringing)}/${name}_$k.ogg"
+        assertEquals(want, java.io.File(root, "feel").walk().filter { it.isFile }.map { it.relativeTo(root).invariantSeparatorsPath }.toSet())
+        assertEquals(252, want.size)
+    }
     @Test fun aFrameNeverOutgrowsItsBuffer() {
         val scene = PearlScene(); scene.glyphs = Array(4) { FloatArray(400) { (it % 40).toFloat() } }
         for (shape in listOf(Shape(Kind.SPHERE), Shape(Kind.DUST), Shape(Kind.GLYPH, Way.ADB), Shape(Kind.EMBLEM, petals = 24, done = 3, current = 3), Shape(Kind.EMBLEM, petals = 6, done = 2, broken = true, small = true)))

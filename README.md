@@ -12,7 +12,7 @@ Sharp PNG creation, resize and JPEG readback passed on 129. On 130 the Android A
 
 ## Use the Android app
 
-The home screen shows, in Vietnamese, whether the AI can reach the phone and which of the four ways in (remote, screen, ADB, Debian) is closed, the job that is running with its steps, and the latest jobs. **Ngắt** disconnects and **Kết nối lại** connects again. **Việc** opens the job history, **Công cụ** the device tools and **Cài đặt** the permissions, shared folder, log and diagnostics together with the **Workspace** links below. The speaker button silences the sounds; vibration follows the phone's own touch setting. Touching the app's name shows the frames drawn each second. A client can pass `title` and `sender` with `job_run` so that the owner sees a name instead of a step count.
+The home screen shows, in Vietnamese, whether the AI can reach the phone and which of the four ways in (remote, screen, ADB, Debian) is closed, the job that is running with its steps, and the latest jobs. **Ngắt** disconnects and **Kết nối lại** connects again. **Việc** opens the job history, **Công cụ** the device tools and **Cài đặt** the permissions, shared folder, log and diagnostics together with the **Workspace** links below. The speaker button chooses among four metals and three lengths of ringing, plays them, or silences the sounds; vibration follows the phone's own touch setting. Touching the app's name shows the frames drawn each second. A client can pass `title` and `sender` with `job_run` so that the owner sees a name instead of a step count.
 
 The existing package and update identity are preserved.
 

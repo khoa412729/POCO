@@ -41,7 +41,9 @@ import com.mobilemcp.pro.home.PEARL
 import com.mobilemcp.pro.home.PearlScene
 import com.mobilemcp.pro.home.Seeded
 import com.mobilemcp.pro.home.Shape
+import com.mobilemcp.pro.home.Ringing
 import com.mobilemcp.pro.home.TAU
+import com.mobilemcp.pro.home.Tone
 import com.mobilemcp.pro.home.Way
 import com.mobilemcp.pro.home.petal
 import com.mobilemcp.pro.model.CommandRequest
@@ -132,7 +134,7 @@ class MainActivity : AppCompatActivity() {
     private fun touches() {
         ui.cut.setCompoundDrawablesRelativeWithIntrinsicBounds(getDrawable(R.drawable.home_power)?.apply { setTint(0xFFCFE6DA.toInt()) }, null, null, null)
         ui.cut.setOnClickListener { feel.play("off"); ui.pearl.change { pulse(3f) }; ConnectionForegroundService.manualStop(this); clear(); look(200) }
-        ui.sound.setOnClickListener { feel.sound = !feel.sound; soundIcon(); main.postDelayed({ feel.play("ring", 1) }, if (feel.sound) 500 else 0) }
+        ui.sound.setOnClickListener { sounds() }
         soundIcon()
         // Touching the name shows the frames a second, to check the screen really runs at its full rate.
         ui.name.setOnClickListener {
@@ -157,7 +159,7 @@ class MainActivity : AppCompatActivity() {
     }
     private fun soundIcon() {
         ui.sound.setImageResource(if (feel.sound) R.drawable.home_sound else R.drawable.home_mute)
-        ui.sound.contentDescription = if (feel.sound) "Tắt tiếng" else "Bật tiếng"
+        ui.sound.contentDescription = "Chọn âm thanh. " + if (feel.sound) "Đang dùng ${feel.tone.label}, ${feel.ringing.label.lowercase()}" else "Đang tắt tiếng"
     }
     private fun clear() { focus = null; picked = null; note = null }
     private fun section(name: String) = startActivity(Intent(this, OperationsActivity::class.java).putExtra("section", name))
@@ -337,8 +339,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
     private fun drawer(job: JobLine, did: Map<Int, Pair<String, Long>>) {
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundResource(R.drawable.home_sheet); setPadding(dp(24).toInt(), dp(24).toInt(), dp(24).toInt(), dp(32).toInt()) }
-        fun word(value: String, size: Float, font: Int, colour: Int) = TextView(this).apply { text = value; textSize = size; typeface = ResourcesCompat.getFont(context, font); setTextColor(colour) }
+        val list = panel()
         list.addView(word(job.title, 20f, R.font.be_vietnam_semibold, 0xFFFFF6E9.toInt()), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12).toInt() })
         for (i in 0 until job.total) {
             val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(48).toInt() }; val done = did[i]; val passed = done != null || i < job.done; val now = !passed && job.running && i == job.done
@@ -349,12 +350,49 @@ class MainActivity : AppCompatActivity() {
             row.addView(word(if (done != null) JobLine.span(done.second) else if (passed) "Xong" else if (now) "Đang làm" else if (job.running) "Sắp tới" else if (i == job.done) "Dừng ở đây" else "Chưa làm", 14f, R.font.be_vietnam_regular, 0xFFCFE6DA.toInt()))
             list.addView(row)
         }
+        slide(list)
+    }
+
+    private fun panel() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundResource(R.drawable.home_sheet); setPadding(dp(24).toInt(), dp(24).toInt(), dp(24).toInt(), dp(32).toInt()) }
+    private fun word(value: String, size: Float, font: Int, colour: Int) = TextView(this).apply { text = value; textSize = size; typeface = ResourcesCompat.getFont(context, font); setTextColor(colour) }
+    private fun slide(list: View, closed: () -> Unit = {}) {
         sheet?.dismiss()
         sheet = BottomSheetDialog(this).apply {
             setContentView(androidx.core.widget.NestedScrollView(this@MainActivity).apply { addView(list) })
             findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.setBackgroundColor(Color.TRANSPARENT)
-            setOnDismissListener { feel.play("drawer", 0) }; show()
+            behavior.skipCollapsed = true; behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+            setOnDismissListener { closed(); feel.play("drawer", 0) }; show()
         }
+    }
+
+    /** The owner picks the metal and how long it rings; every touch here is heard at once. */
+    private fun sounds() {
+        feel.play("drawer", 1)
+        val light = 0xFFFFF6E9.toInt(); val soft = 0xFFCFE6DA.toInt(); val dark = 0xFF0A2A20.toInt(); val list = panel(); val paint = ArrayList<() -> Unit>(); var tour = 0
+        fun plate(on: Boolean) = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, if (on) intArrayOf(0xFFFFC9D8.toInt(), 0xFFC9C8FF.toInt(), 0xFF96ECDC.toInt()) else intArrayOf(0xFF15543F.toInt(), 0xFF15543F.toInt())).apply { cornerRadius = dp(16) }
+        fun choice(view: View, words: List<Pair<TextView, Int>>, on: (() -> Boolean)?, pick: () -> Unit) {
+            view.setOnClickListener { tour++; pick(); soundIcon(); paint.forEach { it() } }
+            paint += { val now = on?.invoke() ?: false; view.background = plate(now); view.isSelected = now; if (on != null) view.stateDescription = if (now) "Đang chọn" else "Chưa chọn"; words.forEach { (w, plain) -> w.setTextColor(if (now) dark else plain) } }
+        }
+        list.addView(word("Âm thanh", 20f, R.font.be_vietnam_semibold, light).apply { ViewCompat.setAccessibilityHeading(this, true) })
+        list.addView(word("Chạm để nghe. Tiếng to nhỏ theo âm lượng nhạc của máy.", 14f, R.font.be_vietnam_regular, soft), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4).toInt(); bottomMargin = dp(16).toInt() })
+        for (tone in Tone.values()) {
+            val name = word(tone.label, 16f, R.font.be_vietnam_semibold, light); val about = word(tone.about, 14f, R.font.be_vietnam_regular, soft)
+            val row = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(64).toInt(); setPadding(dp(16).toInt(), dp(10).toInt(), dp(16).toInt(), dp(10).toInt()); addView(name); addView(about) }
+            choice(row, listOf(name to light, about to soft), { feel.sound && feel.tone == tone }) { feel.choose(tone = tone) }
+            list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8).toInt() })
+        }
+        fun trio(items: List<Triple<String, (() -> Boolean)?, () -> Unit>>, top: Float) = list.addView(LinearLayout(this).apply {
+            isBaselineAligned = false
+            for ((i, item) in items.withIndex()) {
+                val w = word(item.first, 15f, R.font.be_vietnam_semibold, light).apply { gravity = Gravity.CENTER; minimumHeight = dp(48).toInt(); setPadding(dp(8).toInt(), dp(8).toInt(), dp(8).toInt(), dp(8).toInt()) }
+                choice(w, listOf(w to light), item.second, item.third); addView(w, LinearLayout.LayoutParams(0, -1, 1f).apply { if (i > 0) marginStart = dp(8).toInt() })
+            }
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = top.toInt() })
+        trio(Ringing.values().map { r -> Triple(r.label, { feel.sound && feel.ringing == r }, { feel.choose(ringing = r) }) }, dp(8))
+        trio(listOf(Triple("Nghe một lượt việc", null, { if (!feel.sound) feel.choose(); val mine = tour; for ((at, name, k) in TOUR) main.postDelayed({ if (tour == mine) feel.play(name, k) }, at) }),
+            Triple("Tắt tiếng", { !feel.sound }, { feel.sound = false })), dp(16))
+        paint.forEach { it() }; slide(list) { tour++ }
     }
 
     /** Only for a first opening: the local connection needs its token once. */
@@ -370,5 +408,9 @@ class MainActivity : AppCompatActivity() {
             }.create().apply { window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE); show() }
     }
 
-    private companion object { val ACTIONS = mapOf("open" to "Mở ứng dụng", "click" to "Chạm", "set_text" to "Gõ chữ", "assert" to "Kiểm tra màn hình") }
+    private companion object {
+        /** One whole job by ear: a touch, a press, four steps and the end. */
+        val TOUR = listOf(Triple(0L, "ring", 1), Triple(1300L, "press", 0), Triple(2000L, "step", 0), Triple(2800L, "step", 1), Triple(3600L, "step", 2), Triple(4400L, "step", 3), Triple(5200L, "done", 0))
+        val ACTIONS = mapOf("open" to "Mở ứng dụng", "click" to "Chạm", "set_text" to "Gõ chữ", "assert" to "Kiểm tra màn hình")
+    }
 }

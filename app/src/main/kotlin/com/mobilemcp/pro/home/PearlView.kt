@@ -199,7 +199,7 @@ internal class PearlView(context: Context, attrs: AttributeSet? = null) : GLSurf
     /** The dots of one sign, in scene units around the middle, in a random order that never changes. */
     private fun sign(way: Way): FloatArray {
         val image = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888); val g = Canvas(image); g.scale(4f, 4f)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = if (way == Way.ADB) 3f else 2.3f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = if (way == Way.DEBIAN) 3f else 2.3f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
         g.drawPath(PathParser.createPathFromPathData(SIGNS.getValue(way)), paint)
         val dots = ArrayList<Int>(); for (i in 0 until 96 * 96) if (Color.alpha(image.getPixel(i % 96, i / 96)) > 128) dots += i
         image.recycle(); dots.shuffle(kotlin.random.Random(3))
@@ -223,7 +223,7 @@ internal class PearlView(context: Context, attrs: AttributeSet? = null) : GLSurf
         val SIGNS = mapOf(
             Way.REMOTE to "M7,18a4.5,4.5 0,0 1,-0.6,-8.96 6,6 0,0 1,11.5,1.2A3.9,3.9 0,0 1,17.5,18z",
             Way.SCREEN to "M8.5,3h7A1.5,1.5 0,0 1,17,4.5v15a1.5,1.5 0,0 1,-1.5,1.5h-7A1.5,1.5 0,0 1,7,19.5v-15A1.5,1.5 0,0 1,8.5,3zM10.8,18.2h2.4",
-            Way.ADB to "M4,6l6,6 -6,6M12.5,18.5H20",
-            Way.DEBIAN to "M5,4h14v6.5H5zM5,13.5h14V20H5zM8.5,7.25h0.01M8.5,16.75h0.01")
+            Way.ADB to "M5,4h14v6.5H5zM5,13.5h14V20H5zM8.5,7.25h0.01M8.5,16.75h0.01",
+            Way.DEBIAN to "M4,6l6,6 -6,6M12.5,18.5H20")
     }
 }
