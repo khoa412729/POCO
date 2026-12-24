@@ -14,6 +14,7 @@ CONNECTED = """[2026-12-24T07:03:07.697Z] Serving /home/x · Spawn mode: same-di
 [2026-12-24T07:03:10.486Z] Connected · https://example.invalid/private
 """
 CUT = CONNECTED + "[2026-12-24T07:04:08.730Z] Reconnecting · retrying in 47.4s · disconnected 0s\n"
+BACK = CUT + "[2026-12-24T07:04:56.120Z] Reconnected after 47s\n"
 
 
 class Phone:
@@ -63,6 +64,9 @@ class RescueTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("Claude Remote Control: reconnecting", text)
         self.assertEqual(self.run_action("claude", Phone(), journal=CUT)[0], 1)
+
+    def test_a_server_that_found_its_way_back_is_connected(self):
+        self.assertIn("Claude Remote Control: connected", self.run_action("status", Phone(), journal=BACK)[1])
 
     def test_a_stopped_server_reports_the_service_not_the_old_line(self):
         down = {"ActiveState": "inactive", "NRestarts": "0"}

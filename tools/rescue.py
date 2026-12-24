@@ -55,8 +55,8 @@ def claude_remote():
     unit = systemctl("show", UNIT)
     state = unit.get("ActiveState", "unknown")
     if state == "active":
-        said = re.findall(r"^\[[^]]+\] (Connected|Reconnecting|Disconnected)\b", journal(), re.M)
-        state = said[-1].lower() if said else "starting"
+        said = re.findall(r"^\[[^]]+\] (Connected|Reconnected|Reconnecting|Disconnected)\b", journal(), re.M)
+        state = said[-1].lower().replace("reconnected", "connected") if said else "starting"
     return state, unit.get("NRestarts", "?")
 
 
