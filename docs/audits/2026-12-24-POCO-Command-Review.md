@@ -102,4 +102,4 @@ Typing through the keyboard on a hidden display still fails while the owner uses
 
 The pages were looked at in the emulator only, because tests do not open the app in front of the owner. The picture of the hidden screen could not be seen there: Android leaves an emulator's extra display out of what accessibility reads. On the phone the screenshot command for such a window works, so the picture waits for the owner's first look.
 
-**Found after the install.** A command that the AI sends to Debian without a name stood in **Tiến trình** as its raw text, starting with a line of the app's own. 5.4.1 says what it does ("Đẩy mã lên GitHub", "Xem tệp") and leaves the text to the sheet. It is not installed yet.
+**Found after the install.** A command that the AI sends to Debian without a name stood in **Tiến trình** as its raw text, starting with a line of the app's own. 5.4.1 says what it does ("Đẩy mã lên GitHub", "Xem tệp") and leaves the text to the sheet. It was installed at 22:19 the same evening. The new names have not been looked at on a screen.
