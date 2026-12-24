@@ -10,6 +10,11 @@ releases="$HOME/AI-Workspace/Releases"
 sdk="$envdir/android-sdk"
 signer="$sdk/build-tools/34.0.0/apksigner"
 pkg=com.mobilemcp.pro
+# The certificate every update must carry, as one digest from the app on the phone.
+identity="$config/signer.sha256"
+cert() {
+  "$signer" verify --print-certs "$1" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p'
+}
 # The Android SDK's zipalign is x86-64; use the same guest emulation
 # already used for aapt2, independently of Debian's ADB library ABI.
 zipalign_check() {
@@ -38,7 +43,13 @@ setup() {
   test "$(adb -s "$target" get-state)" = device
   serial="$(adb -s "$target" shell getprop ro.serialno | tr -d '\r\n')"
   test -n "$serial"
-  adb -s "$target" shell pm path "$pkg" | grep -q '^package:'
+  installed="$(adb -s "$target" shell pm path "$pkg" | sed -n 's/^package:\(.*base\.apk\).*/\1/p')"
+  test -n "$installed"
+  copy="$(mktemp -d)"
+  adb -s "$target" pull "$installed" "$copy/base.apk" >/dev/null
+  cert "$copy/base.apk" > "$identity"
+  rm -r -- "$copy"
+  test -s "$identity"
   printf '%s\n' "$serial" > "$config/device.serial"
   printf '%s\n' "$target" > "$config/device.endpoint"
   printf 'Signing configuration and ADB pairing ready.\n'
@@ -53,10 +64,6 @@ out="$releases/ci/$sha"
 mkdir -p "$out"
 unsigned="$out/POCO-$sha-unsigned.apk"
 signed="$out/POCO-$sha-arm64.apk"
-reference="$releases/NOVA-5.2.7-arm64.apk"
-cert() {
-  "$signer" verify --print-certs "$1" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p'
-}
 case "$action" in
   build)
     export ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk"
@@ -81,7 +88,7 @@ case "$action" in
     test -f "$unsigned"
     keystore="${POCO_RELEASE_KEYSTORE:-$HOME/AI-Workspace/PrivateMigration/.android/debug.keystore}"
     alias="${POCO_RELEASE_KEY_ALIAS:-androiddebugkey}"
-    expected="$(cert "$reference")"
+    expected="$(cat "$identity")"
     test -n "$expected"
     "$signer" sign --ks "$keystore" --ks-key-alias "$alias" \
       --ks-pass "file:$config/keystore.pass" \
@@ -96,7 +103,7 @@ case "$action" in
     ;;
   install|verify)
     test -s "$signed"
-    expected="$(cert "$reference")"
+    expected="$(cat "$identity")"
     test -n "$expected" && test "$(cert "$signed")" = "$expected" || {
       echo 'Signing identity mismatch'; exit 1; }
     if [[ "$action" == verify && ! -s "$out/signed.sha256" ]]; then
