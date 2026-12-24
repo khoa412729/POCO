@@ -2,6 +2,10 @@
 
 Handoffs moved verbatim from [rebirth.md](../rebirth.md) on 21 December 2026, newest first. Relative links were adjusted for this folder, and each section keeps the time zone it was written in. "The current handoff" means the Current handoff in rebirth.md, which also keeps the 21 December open items. This is evidence, not current instructions: start from the Master Plan's [Current state](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md#current-state).
 
+## Handoff — 24 December 2026, new home screen
+
+The phone runs AI Connector 5.3.0-poco/131 from [4781ec6](https://github.com/khoa412729/POCO/commit/4781ec6), installed by [51483525745](https://github.com/khoa412729/POCO/actions/runs/51483525745) at 08:42:34 on 24 December 2026. It brings the new home screen (emerald and mother-of-pearl, [PR #43](https://github.com/khoa412729/POCO/pull/43)); the former home is behind "Cài đặt", unchanged. The build ran 166 Android tests, and the installed SHA-256 `80739fb0…dfe4c6d3` equals the signed artifact. Remote access, screen, ADB and Debian read ready afterwards. The home screen's 120 frames per second and its sounds have not been checked on the phone yet: tap the name "AI Connector" to see the frame rate. The Debian companion got the three changed device tests at 08:43:24 and all 79 tracked files match; the backup is `companion-4866291-20261224T014324.tar.gz` in the guest's Checkpoints.
+
 ## Handoff — 24 December 2026, before the new home screen
 
 The phone runs AI Connector 5.2.11-poco/130 from [c64da7b](https://github.com/khoa412729/POCO/commit/c64da7b), installed by [51098824447](https://github.com/khoa412729/POCO/actions/runs/51098824447) at 22:48 on 22 December 2026. The Debian companion got the runtime of 24 December at 02:14:57, plus one test file at 02:17:47 ([items C to F](../audits/2026-12-24-POCO-Phase-1-C-to-F.md)). All 79 tracked files match; the backup is `companion-b164eab-20261223T191457.tar.gz` in the guest's Checkpoints.
