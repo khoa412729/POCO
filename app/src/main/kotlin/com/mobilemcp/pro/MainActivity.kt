@@ -341,12 +341,12 @@ class MainActivity : AppCompatActivity() {
         fun word(value: String, size: Float, font: Int, colour: Int) = TextView(this).apply { text = value; textSize = size; typeface = ResourcesCompat.getFont(context, font); setTextColor(colour) }
         list.addView(word(job.title, 20f, R.font.be_vietnam_semibold, 0xFFFFF6E9.toInt()), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12).toInt() })
         for (i in 0 until job.total) {
-            val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(48).toInt() }; val done = did[i]; val now = done == null && job.running && i == job.done
-            row.addView(word("${i + 1}", 14f, R.font.be_vietnam_semibold, if (done != null || now) 0xFF0A2A20.toInt() else 0xFFA8C9BA.toInt()).apply { gravity = Gravity.CENTER
-                background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, if (done != null) intArrayOf(0xFFFFC9D8.toInt(), 0xFFC9C8FF.toInt(), 0xFF96ECDC.toInt()) else if (now) intArrayOf(0xFFF2BE5C.toInt(), 0xFFF2BE5C.toInt()) else intArrayOf(0xFF15543F.toInt(), 0xFF15543F.toInt())).apply { cornerRadius = dp(9) } },
+            val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(48).toInt() }; val done = did[i]; val passed = done != null || i < job.done; val now = !passed && job.running && i == job.done
+            row.addView(word("${i + 1}", 14f, R.font.be_vietnam_semibold, if (passed || now) 0xFF0A2A20.toInt() else 0xFFA8C9BA.toInt()).apply { gravity = Gravity.CENTER
+                background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, if (passed) intArrayOf(0xFFFFC9D8.toInt(), 0xFFC9C8FF.toInt(), 0xFF96ECDC.toInt()) else if (now) intArrayOf(0xFFF2BE5C.toInt(), 0xFFF2BE5C.toInt()) else intArrayOf(0xFF15543F.toInt(), 0xFF15543F.toInt())).apply { cornerRadius = dp(9) } },
                 LinearLayout.LayoutParams(dp(30).toInt(), dp(30).toInt()))
             row.addView(word(done?.first?.let { ACTIONS[it] ?: it } ?: "Bước ${i + 1}", 16f, R.font.be_vietnam_regular, 0xFFFFF6E9.toInt()), LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(16).toInt() })
-            row.addView(word(if (done != null) JobLine.span(done.second) else if (now) "Đang làm" else if (job.running) "Sắp tới" else if (i == job.done) "Dừng ở đây" else "Chưa làm", 14f, R.font.be_vietnam_regular, 0xFFCFE6DA.toInt()))
+            row.addView(word(if (done != null) JobLine.span(done.second) else if (passed) "Xong" else if (now) "Đang làm" else if (job.running) "Sắp tới" else if (i == job.done) "Dừng ở đây" else "Chưa làm", 14f, R.font.be_vietnam_regular, 0xFFCFE6DA.toInt()))
             list.addView(row)
         }
         sheet?.dismiss()
