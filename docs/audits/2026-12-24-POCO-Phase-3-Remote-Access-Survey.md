@@ -14,7 +14,7 @@
 
 In the app the dependency sits in `EmbeddedRdc.kt`, `NodePayload.kt` and `embedded/host.cjs`; the screens only read its state. Desktop Commander has one advantage to keep: it runs in the Android app, so it still answers when Debian is down. Its free plan allows 10,000 tool calls a month and the paid one is 20 dollars a month ([pricing](https://desktopcommander.app/pricing/)).
 
-## Checked on the phone at 13:55
+## Checked on the phone at 13:51
 
 - From Debian, through the paired ADB socket and `poco_connect.android_client`, the native service answered in about 0.5 s a call, `ui-current` returned the app on screen, and the full runtime reported `connected`. Desktop Commander only carried the command that started the check. Calling the runtime in Debian without that socket does not reach Android, so a session there needs the forward set up.
 - Claude Code 2.1.357 and Codex CLI 0.179.0 are installed in Debian and signed in. Both have a `remote-control` command. Neither is running.
