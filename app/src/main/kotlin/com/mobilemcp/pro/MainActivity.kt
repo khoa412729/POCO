@@ -77,7 +77,6 @@ class MainActivity : AppCompatActivity() {
     private var note: String? = null
     /** The job that just ended, shown whole for a moment before it joins the row below. */
     private var ending: Pair<JobLine, Boolean>? = null
-    private var shown: Shape? = null
     private var railKey = ""
     private val widths = HashMap<String, Pair<Float, Int>>()
     private var sheet: BottomSheetDialog? = null
@@ -219,7 +218,7 @@ class MainActivity : AppCompatActivity() {
             s.stopped -> Shape(Kind.DUST); done != null -> emblem(done.first, done.second); way != null -> Shape(Kind.GLYPH, way)
             job != null -> emblem(job); running != null -> emblem(running!!); else -> Shape(Kind.SPHERE)
         }
-        val closed = BooleanArray(Way.values().size) { s.off(Way.values()[it]) && !s.stopped }; val busy = s.overall == com.mobilemcp.pro.service.Overall.WORKING; shown = shape
+        val closed = BooleanArray(Way.values().size) { s.off(Way.values()[it]) && !s.stopped }; val busy = s.overall == com.mobilemcp.pro.service.Overall.WORKING
         ui.pearl.change { this.shape = shape; closed.copyInto(off); this.busy = busy }
         rail()
     }
