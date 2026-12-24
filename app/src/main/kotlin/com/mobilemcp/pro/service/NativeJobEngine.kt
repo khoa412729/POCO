@@ -179,6 +179,8 @@ internal class NativeJobEngine private constructor(
             }
             val fresh=obj("job_id" to id,"plan_sha256" to digest,"canonical_plan" to true,"state" to "RUNNING","phase" to "PREPARED",
                 "total" to steps.size,"next_step" to 0,"created_ms" to System.currentTimeMillis())
+            // Said by the client, for the owner's eyes only: a short name for the job and who sent it.
+            for(key in listOf("title","sender"))jobStr(p,key)?.trim()?.takeIf { it.isNotEmpty() }?.let { fresh.addProperty(key,it.take(80)) }
             fresh.add("receipts",JsonArray())
             write(id,fresh); active.add(id); fresh
         }
@@ -281,7 +283,7 @@ internal class NativeJobEngine private constructor(
             runCatching {
                 val receipt = status(id)
                 JsonObject().apply {
-                    for (key in listOf("job_id","state","phase","next_step","total","reason","cancel_requested","updated_ms","elapsed_ms"))
+                    for (key in listOf("job_id","state","phase","next_step","total","reason","cancel_requested","updated_ms","elapsed_ms","title","sender"))
                         receipt.get(key)?.let { add(key,it) }
                 }
             }.getOrElse { obj("job_id" to id, "state" to "UNREADABLE") }
