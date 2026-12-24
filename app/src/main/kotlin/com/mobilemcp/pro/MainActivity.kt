@@ -102,10 +102,23 @@ class MainActivity : AppCompatActivity() {
         ui.root.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob -> if (r - l != or - ol || b - t != ob - ot) ui.root.post { ViewCompat.requestApplyInsets(ui.root); widths.clear(); render() } }
         ui.name.fontVariationSettings = "'wght' 700, 'wdth' 125"
         // Opening the app connects. A screen rebuilt after a turn or a theme change leaves things as the owner left them.
-        if (savedInstanceState == null && ConnectionForegroundService.state != "SHUTTING_DOWN") connect()
+        if (savedInstanceState == null && true) connect()
     }
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); if (ConnectionForegroundService.state == "STOPPED") connect() }
-    private fun connect() { ConnectionForegroundService.open(this); if (prefs.getString("token", null).isNullOrEmpty()) askToken() }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); intent.getStringExtra("mode")?.let { mode = it; if (it == "job") began = 0L }
+        if (intent.hasExtra("touch")) ways.getValue(Way.valueOf(intent.getStringExtra("touch")!!)).performClick()
+        if (intent.hasExtra("meter")) { ui.name.performClick(); ui.pearl.meter?.let { m -> ui.pearl.meter = { f, w -> m(f, w); android.util.Log.i("POCOHome", "meter $f fps $w ms " + ui.pearl.width + "x" + ui.pearl.height + " rate " + display?.refreshRate) } } } }
+    private fun connect() { mode = "ready" }
+    private var mode = "ready"; private var began = 0L
+    private fun fake(): com.mobilemcp.pro.service.Signals {
+        val w = com.mobilemcp.pro.service.Signals(service = "RUNNING", remotePhase = "connected", accessibilityEnabled = true, accessibilityBound = true, adb = true, debianConfigured = true, debian = "ready")
+        return when (mode) { "need" -> w.copy(accessibilityEnabled = false, accessibilityBound = false); "off" -> w.copy(service = "STOPPED"); "job" -> w.copy(jobs = 1); "noadb" -> w.copy(adb = false, wifi = false); else -> w }
+    }
+    private fun fakeJobs(): List<JsonObject> {
+        fun o(id: String, st: String, n: Int, t: Int, title: String?, at: Long) = JsonObject().apply { addProperty("job_id", id); addProperty("state", st); addProperty("next_step", n); addProperty("total", t); title?.let { addProperty("title", it); addProperty("sender", "Claude") }; addProperty("updated_ms", at); addProperty("elapsed_ms", 14000) }
+        val now = System.currentTimeMillis(); val past = listOf(o("p1", "DONE", 6, 6, "Gửi báo cáo tuần", now - 3600000), o("p2", "CANCELLED", 2, 3, null, now - 7200000), o("p3", "DONE", 2, 2, null, now - 90000000), o("p4", "DONE", 4, 4, null, now - 180000000))
+        if (mode == "job" && began == 0L) began = now
+        val k = ((now - began) / 4000).toInt(); return if (began == 0L) past else listOf(if (k < 6) o("j1", "RUNNING", k, 6, "Gửi báo cáo", now) else { if (mode == "job") mode = "ready"; o("j1", "DONE", 6, 6, "Gửi báo cáo", began + 24000) }) + past
+    }
 
     /** Scene units are dp on a phone 390 dp wide; a smaller window shrinks the stone, never the words. */
     private fun arrange(bars: androidx.core.graphics.Insets) {
@@ -130,7 +143,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun touches() {
         ui.cut.setCompoundDrawablesRelativeWithIntrinsicBounds(getDrawable(R.drawable.home_power)?.apply { setTint(0xFFCFE6DA.toInt()) }, null, null, null)
-        ui.cut.setOnClickListener { feel.play("off"); ui.pearl.change { pulse(3f) }; ConnectionForegroundService.manualStop(this); clear(); look(200) }
+        ui.cut.setOnClickListener { feel.play("off"); ui.pearl.change { pulse(3f) }; mode = "off"; clear(); look(200) }
         ui.sound.setOnClickListener { feel.sound = !feel.sound; soundIcon(); main.postDelayed({ feel.play("ring", 1) }, if (feel.sound) 500 else 0) }
         soundIcon()
         // Touching the name shows the frames a second, to check the screen really runs at its full rate.
@@ -174,8 +187,8 @@ class MainActivity : AppCompatActivity() {
     /** Runs beside the screen: nothing here may hold up a frame, and a slow request does not hold up the next look. */
     private fun aside(what: () -> Unit) { kotlin.concurrent.thread(name = "home-request") { runCatching(what).onFailure { android.util.Log.w("POCOHome", "Request: " + it.javaClass.simpleName) } } }
     private fun read() {
-        val now = runCatching { HomeState(Readiness.now(applicationContext)) }.onFailure { android.util.Log.w("POCOHome", "State: " + it.javaClass.simpleName) }.getOrNull() ?: return
-        val list = runCatching { NativeJobEngine.get(applicationContext).list(NativeCapabilities.objectOf("limit" to 12))["items"].asJsonArray.map { JobLine(it.asJsonObject) }.filter { it.state != "UNREADABLE" } }.getOrDefault(emptyList())
+        val now = runCatching { HomeState(Readiness(fake())) }.onFailure { android.util.Log.w("POCOHome", "State: " + it.javaClass.simpleName) }.getOrNull() ?: return
+        val list = runCatching { fakeJobs().map { JobLine(it) }.filter { it.state != "UNREADABLE" } }.getOrDefault(emptyList())
         main.post { if (!isFinishing && !isDestroyed) took(now, list) }
     }
     private fun took(now: HomeState, list: List<JobLine>) {

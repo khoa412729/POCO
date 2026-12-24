@@ -15,7 +15,7 @@ android {
     compileSdkExtension = 12
 
     defaultConfig {
-        applicationId = "com.mobilemcp.pro"
+        applicationId = "com.mobilemcp.pro.homepreview"
         minSdk = 30
         targetSdk = 34
         versionCode = 131
