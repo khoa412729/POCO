@@ -17,6 +17,7 @@
 - `Migration/termux-private` looks like leftover data but holds the live runtime: `Runtime/POCO-Agent` resolves into it. Do not delete it.
 - Copies in the runner's work folder and Gradle's cache come back with every build and were left.
 - **Removed later that day, with the owner's agreement:** the APKs of the 20 oldest releases (57 files, 3.2 GB). The three newest (`c64da7b`, `dcf73a6`, `48bef4c`) and the signing reference stay, and so do all logs and receipts.
+- **Removed after 13:00 the same day, with the owner's agreement (3.2 GB):** 10 app builds from 5.2.0 to 5.2.5 in `Checkpoints/android-staging-20261219`, the two 5.2.7 terminal test builds, the APKs of `c64da7b`, `dcf73a6` and `48bef4c`, npm's cache, the rebuildable LiteRT caches in Debian and in `poco-npu/cache`, 71 sandboxes of agent test runs and the old `nova-*` test logs and screen dumps on Android. The APKs of `4781ec6`, `57055d1` and `eb3c83e` and the signing reference `NOVA-5.2.7-arm64.apk` stay. The list is in `Checkpoints/cleanup-20261224.receipt`; Android's install logs moved to `Checkpoints/android-staging-20261219/nova-update-logs`.
 - **Also removed:** the 15 compiled pieces of the 1.7B model (`p17`, 2.9 GB). Each was first rebuilt from the joined model with an identical SHA-256; offsets, headers and logs are in `p17-small` (1 MB). The models themselves (5.7 GB) stay for phase 5.
 
 ## D. Shared primitives
