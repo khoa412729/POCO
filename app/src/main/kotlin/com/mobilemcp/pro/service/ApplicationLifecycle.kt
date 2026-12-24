@@ -4,8 +4,8 @@ import android.content.Context
 import android.content.pm.PackageManager
 import com.google.gson.*
 import java.io.File
-import com.mobilemcp.pro.service.ReleaseHttp.request
-import com.mobilemcp.pro.service.ReleaseHttp.json
+import com.mobilemcp.pro.model.FailureCode
+import com.mobilemcp.pro.service.ReleaseHttp.table
 import java.net.URL
 import java.security.MessageDigest
 
@@ -27,7 +27,20 @@ internal class ApplicationLifecycle(private val context: Context) {
     }
     private fun asset(name: String, url: String, size: Long? = null, digest: String? = null) =
         obj("name" to name, "url" to url, "size" to size, "digest" to digest)
-    private fun supported(name: String) = name.substringAfterLast('.').lowercase() in setOf("apk","apks","xapk")
+    private fun supported(name: String) = isPackageFile(name)
+    private fun noRelease(tag: String?, why: String = "This source has no release") =
+        Refusal(FailureCode.NO_RELEASE,if(tag==null)"source" else "tag",if(tag==null)why else "This source has no release named $tag")
+    /** A site answers "not found" both for a missing project and for one without releases. */
+    private fun releaseOf(project: String, path: String, tag: String?, none: String = "This source has no release"): JsonElement {
+        val type=if(project.startsWith("https://api.github.com/"))"application/vnd.github+json" else null
+        try { return ReleaseHttp.json(project+path,type) }
+        catch(e:Refusal) {
+            if(e.code!=FailureCode.SOURCE_NOT_FOUND)throw e
+            table(project,type)
+            throw noRelease(tag,none)
+        }
+    }
+    private fun failure(pkg: String, e: Exception) = obj("package" to pkg,"error" to (e.message?:e.javaClass.simpleName),"code" to (e as? Refusal)?.code?.name)
     private fun abiRank(name: String): Int {
         val n = name.lowercase().replace('_','-')
         val known = listOf("arm64-v8a","armeabi-v7a","x86-64","x86","aarch64","arm64","armv7")
@@ -58,19 +71,27 @@ internal class ApplicationLifecycle(private val context: Context) {
         val selected = try{select(args)}catch(e:Exception){health.record(pkg,null,e);throw e}
         selected.getAsJsonObject("release")?.let{health.record(pkg,it,null)}
         val a = selected.get("selected")?.takeUnless{it.isJsonNull}?.asJsonObject ?: return selected
-        val identity = a.get("digest")?.takeUnless{it.isJsonNull}?.asString?.removePrefix("sha256:")
-            ?: java.util.UUID.randomUUID().toString()
-        val name = p.get("name")?.asString ?: identity.take(24)+"-"+a.get("name").asString
+        val r = selected.getAsJsonObject("release")
+        val digest = str(a,"digest")?.removePrefix("sha256:")?.lowercase()
+        val code = r.get("version_code")?.takeUnless{it.isJsonNull}?.asLong
+        // A tag alone can be moved to a new build; its date and size then differ.
+        val version = (code?.toString() ?: str(r,"tag"))?.let{listOfNotNull(it,str(r,"published_at"),str(a,"size")).joinToString("|")}
+        val given = p.get("name")?.asString
+        val name = given ?: preparedName(a.get("name").asString,a.get("url").asString,digest,version)
         require(capValidFilename(name))
         val dest = File(root,name)
-        val digest = a.get("digest")?.takeUnless{it.isJsonNull}?.asString?.removePrefix("sha256:")?.lowercase()
         val d = obj("url" to a.get("url").asString,"sha256" to digest,"package" to pkg)
         if(dest.isFile && digest != null && sha256(dest) == digest.removePrefix("sha256:")) {
             val meta = if(name.endsWith(".apk",true)) inspect(dest) else obj("format" to name.substringAfterLast('.'))
             require(!meta.has("package") || meta.get("package").asString == pkg) { "APK package mismatch" }
             return obj("release" to selected.get("release"),"name" to name,"sha256" to digest,"size" to dest.length(),"apk" to meta,"reused" to true)
         }
-        val result = download(d,dest)
+        if(dest.isFile && digest == null && given == null && version != null) {
+            val meta = runCatching{inspect(dest)}.getOrNull()
+            if(meta != null && samePackage(meta,pkg,code))
+                return obj("release" to r,"name" to name,"sha256" to sha256(dest),"size" to dest.length(),"apk" to meta,"reused" to true)
+        }
+        val result = download(d,dest,replace = given == null)
         result.add("release",selected.get("release"))
         return result
     }
@@ -159,16 +180,15 @@ internal class ApplicationLifecycle(private val context: Context) {
                 val repo=u.pathSegments.take(2).joinToString("/")
                 require(repo.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")))
                 val tag=p.get("tag")?.takeUnless{it.isJsonNull}?.asString
-                val endpoint="${u.scheme}://${u.authority}/api/v1/repos/$repo/releases"
-                val r=json(endpoint+if(tag==null) "/latest" else "/tags/"+android.net.Uri.encode(tag)).asJsonObject
+                val r=releaseOf("${u.scheme}://${u.authority}/api/v1/repos/$repo",
+                    "/releases"+if(tag==null) "/latest" else "/tags/"+android.net.Uri.encode(tag),tag).asJsonObject
                 val assets=r.getAsJsonArray("assets").map{it.asJsonObject}.map{a ->
                     asset(a.get("name").asString,a.get("browser_download_url").asString,a.get("size")?.asLong)
                 }
                 obj("source" to source,"source_type" to kind,"tag" to r.get("tag_name").asString,"assets" to filtered(p,assets))
             }
             "html" -> {
-                val conn=request(source)
-                val pair=try { conn.inputStream.bufferedReader().use{it.readText()} to conn.url } finally{conn.disconnect()}
+                val pair=ReleaseHttp.read(source) { conn -> conn.inputStream.bufferedReader().use{it.readText()} to conn.url }
                 val links=android.text.Html.fromHtml(pair.first,android.text.Html.FROM_HTML_MODE_LEGACY)
                 val assets=links.getSpans(0,links.length,android.text.style.URLSpan::class.java).mapNotNull{span ->
                     try {
@@ -182,13 +202,19 @@ internal class ApplicationLifecycle(private val context: Context) {
                 val project = u.pathSegments.takeWhile { it != "-" }.joinToString("/")
                 require(project.isNotBlank())
                 val tag = p.get("tag")?.takeUnless{it.isJsonNull}?.asString
-                val endpoint = "${u.scheme}://${u.host}/api/v4/projects/${android.net.Uri.encode(project)}/releases"
-                val result = json(endpoint + if(tag == null) "/permalink/latest" else "/"+android.net.Uri.encode(tag)).asJsonObject
+                val site = "${u.scheme}://${u.authority}"
+                val endpoint = "$site/api/v4/projects/${android.net.Uri.encode(project)}"
+                val result = releaseOf(endpoint,"/releases" + if(tag == null) "/permalink/latest" else "/"+android.net.Uri.encode(tag),tag).asJsonObject
                 val links = result.getAsJsonObject("assets").getAsJsonArray("links")
                 val assets = links.map { x -> x.asJsonObject }.map { x ->
                     val url = x.get("direct_asset_url")?.asString ?: x.get("url").asString
                     val name = x.get("name").asString.let { if(supported(it)) it else android.net.Uri.parse(url).lastPathSegment ?: it }
                     asset(name,url)
+                }.filter { supported(str(it,"name").orEmpty()) }.ifEmpty {
+                    // Some projects attach the app to the release's text instead.
+                    val text = str(result,"description").orEmpty()
+                    if(linkedPackages(text,site,"0").isEmpty()) emptyList()
+                    else linkedPackages(text,site,table(endpoint).get("id").asString).map { (name,url) -> asset(name,url) }
                 }
                 obj("source" to source,"source_type" to kind,"tag" to result.get("tag_name").asString,
                     "published_at" to result.get("released_at"),"assets" to filtered(p,assets))
@@ -196,7 +222,7 @@ internal class ApplicationLifecycle(private val context: Context) {
             "jenkins" -> {
                 val job=source.trimEnd('/').substringBefore("/lastSuccessfulBuild")
                 val build=job+"/lastSuccessfulBuild"
-                val data=json(build+"/api/json").asJsonObject
+                val data=table(build+"/api/json")
                 val rows=data.getAsJsonArray("artifacts")?.map{it.asJsonObject}.orEmpty()
                 val assets=rows.mapNotNull{row->
                     val path=str(row,"relativePath")?:return@mapNotNull null
@@ -210,13 +236,12 @@ internal class ApplicationLifecycle(private val context: Context) {
             "sourcehut" -> {
                 val repo=u.pathSegments.take(2).joinToString("/")
                 val base="https://git.sr.ht/"+repo
-                val conn=request(base+"/refs/rss.xml")
                 val parser=android.util.Xml.newPullParser()
                 parser.setFeature(org.xmlpull.v1.XmlPullParser.FEATURE_PROCESS_DOCDECL,false)
                 var title:String?=null
                 var page:String?=null
                 var date:String?=null
-                try{
+                ReleaseHttp.read(base+"/refs/rss.xml") { conn ->
                     conn.inputStream.use{input->
                         parser.setInput(input,null)
                         var inItem=false
@@ -234,8 +259,8 @@ internal class ApplicationLifecycle(private val context: Context) {
                             parser.next()
                         }
                     }
-                }finally{conn.disconnect()}
-                val releaseUrl=page?.trim()?:error("No SourceHut release")
+                }
+                val releaseUrl=page?.trim()?:throw noRelease(null)
                 require(releaseUrl.startsWith(base+"/refs/")){"Unexpected release URL"}
                 val html=release(p.deepCopy().apply{addProperty("source",releaseUrl);addProperty("source_type","html")})
                 html.addProperty("source",base);html.addProperty("source_type",kind);html.addProperty("tag",title?.trim())
@@ -247,8 +272,8 @@ internal class ApplicationLifecycle(private val context: Context) {
                 val pkg=capString(p,"package")
                 val index=if(source.endsWith("/index-v2.json"))source else source.trimEnd('/')+"/index-v2.json"
                 val base=index.substringBeforeLast('/')
-                val data=json(index).asJsonObject
-                val versions=data.getAsJsonObject("packages")?.getAsJsonObject(pkg)?.getAsJsonObject("versions")?:error("Package not found in index")
+                val data=table(index)
+                val versions=data.getAsJsonObject("packages")?.getAsJsonObject(pkg)?.getAsJsonObject("versions")?:throw Refusal(FailureCode.SOURCE_NOT_FOUND,"package","$pkg is not in this repository's index")
                 val candidates=versions.entrySet().mapNotNull{(hash,value)->
                     val v=value.asJsonObject
                     val m=v.getAsJsonObject("manifest")?:return@mapNotNull null
@@ -260,17 +285,17 @@ internal class ApplicationLifecycle(private val context: Context) {
                     if((abis.isNotEmpty() && abis.none{it in android.os.Build.SUPPORTED_ABIS}) || min>android.os.Build.VERSION.SDK_INT)return@mapNotNull null
                     obj("version_code" to code,"version" to str(m,"versionName"),"asset" to asset(name.substringAfterLast('/'),base+"/"+name,f.get("size")?.asLong,str(f,"sha256")?:hash))
                 }.sortedByDescending{it.get("version_code").asLong}
-                val chosen=candidates.firstOrNull{filtered(p,listOf(it.getAsJsonObject("asset"))).isNotEmpty()}?:error("No compatible APK in index")
+                val chosen=candidates.firstOrNull{filtered(p,listOf(it.getAsJsonObject("asset"))).isNotEmpty()}?:throw noRelease(null,"This repository has no APK of $pkg for this phone")
                 obj("source" to source,"source_type" to kind,"tag" to str(chosen,"version"),"version_code" to chosen.get("version_code"),
                     "assets" to listOf(chosen.getAsJsonObject("asset")))
             }
             "fdroid","izzyondroid" -> {
                 val pkg = p.get("package")?.takeUnless{it.isJsonNull}?.asString ?: u.lastPathSegment ?: throw InvalidArgument("package")
                 val api=if(kind=="izzyondroid")"https://apt.izzysoft.de/fdroid/api/v1/packages/" else "https://f-droid.org/api/v1/packages/"
-                val data = json(api+android.net.Uri.encode(pkg)).asJsonObject
+                val data = table(api+android.net.Uri.encode(pkg))
                 val versions = data.getAsJsonArray("packages").map { it.asJsonObject }
                 val v = versions.firstOrNull { it.get("versionCode").asLong == data.get("suggestedVersionCode")?.asLong }
-                    ?: versions.maxByOrNull { it.get("versionCode").asLong } ?: throw IllegalArgumentException("No APK")
+                    ?: versions.maxByOrNull { it.get("versionCode").asLong } ?: throw noRelease(null)
                 val code = v.get("versionCode").asLong
                 val name = "${pkg}_${code}.apk"
                 obj("source" to source,"source_type" to kind,"tag" to v.get("versionName").asString,
@@ -320,7 +345,7 @@ internal class ApplicationLifecycle(private val context: Context) {
         return try{
             val end=RequestDeadline.value()
             val tasks=packages.map{pkg->pool.submit<JsonObject>{
-                try{RequestDeadline.run(end){check(obj("package" to pkg))}}catch(e:Exception){obj("package" to pkg,"error" to (e.message?:e.javaClass.simpleName))}
+                try{RequestDeadline.run(end){check(obj("package" to pkg))}}catch(e:InterruptedException){throw e}catch(e:Exception){failure(pkg,e)}
             }}
             obj("results" to tasks.map{it.get()})
         }finally{pool.shutdownNow()}
@@ -360,7 +385,7 @@ internal class ApplicationLifecycle(private val context: Context) {
         try {
             val entry = JsonParser.parseString(prefs.getString(pkg,"{}")).asJsonObject
             reconcile(entry,root,install && entry.get("auto_update")?.asBoolean == true)
-        } catch(e:Exception) { obj("package" to pkg,"error" to (e.message ?: e.javaClass.simpleName)) }
+        } catch(e:InterruptedException) { throw e } catch(e:Exception) { failure(pkg,e) }
     })
     private fun github(p: JsonObject): JsonObject {
         val source = capString(p,"source").trim().trimEnd('/')
@@ -375,11 +400,8 @@ internal class ApplicationLifecycle(private val context: Context) {
         val notesFilter=str(p,"release_notes_regex")?.takeIf{it.isNotBlank()}?.let(::Regex)
         val listNeeded=prerelease || titleFilter!=null || notesFilter!=null
         val suffix = if(tag != null) "/tags/" + android.net.Uri.encode(tag) else if(listNeeded) "?per_page=30" else "/latest"
-        val conn = request("https://api.github.com/repos/$repo/releases$suffix")
-        val raw = try {
-            conn.setRequestProperty("Accept","application/vnd.github+json")
-            conn.inputStream.bufferedReader().use { JsonParser.parseReader(it) }
-        } finally { conn.disconnect() }
+        val api = "https://api.github.com/repos/$repo"
+        val raw = releaseOf(api,"/releases$suffix",tag,"This source has no release; prereleases are left out unless asked for")
         val rows=if(raw.isJsonArray)raw.asJsonArray.map{it.asJsonObject} else listOf(raw.asJsonObject)
         val eligible=rows.filter{row->
             row.get("draft")?.asBoolean!=true &&
@@ -387,13 +409,13 @@ internal class ApplicationLifecycle(private val context: Context) {
             (titleFilter==null || titleFilter.containsMatchIn(str(row,"name")?:str(row,"tag_name")?:"")) &&
             (notesFilter==null || notesFilter.containsMatchIn(str(row,"body")?:""))
         }
-        val r=eligible.firstOrNull()?:throw IllegalArgumentException("No matching release")
+        val r=eligible.firstOrNull()?:throw noRelease(null,if(rows.isEmpty())"This source has no release" else "No release of this source matches the filters")
         val assets = r.getAsJsonArray("assets").map { it.asJsonObject }.filter { supported(it.get("name").asString) }
         val pattern = p.get("asset_regex")?.takeUnless{it.isJsonNull}?.asString?.let(::Regex)
         val candidates = assets.filter { pattern == null || pattern.containsMatchIn(it.get("name").asString) }
         val canonical=str(r,"html_url")?.substringBefore("/releases/")?: "https://github.com/$repo"
-        val repoMetadata=if(p.get("repo_metadata")?.asBoolean==true)json("https://api.github.com/repos/$repo").asJsonObject else null
-        return obj("source" to canonical,"requested_source" to "https://github.com/$repo",
+        val repoMetadata=if(p.get("repo_metadata")?.asBoolean==true)table(api) else null
+        return obj("source" to canonical,"source_type" to "github","requested_source" to "https://github.com/$repo",
             "repository_renamed" to !canonical.equals("https://github.com/$repo",true),
             "archived" to repoMetadata?.get("archived"), "tag" to r.get("tag_name").asString,
             "published_at" to r.get("published_at"), "prerelease" to r.get("prerelease"),
@@ -418,20 +440,19 @@ internal class ApplicationLifecycle(private val context: Context) {
             "state" to when { old == null -> "NOT_VISIBLE_OR_NOT_INSTALLED"; a.longVersionCode > old.longVersionCode -> "UPDATE_AVAILABLE";
                 a.longVersionCode == old.longVersionCode -> "SAME_VERSION"; else -> "OLDER_VERSION" })
     }
-    fun download(p: JsonObject, destination: File): JsonObject {
+    fun download(p: JsonObject, destination: File, replace: Boolean = false): JsonObject {
         val url = capString(p,"url")
         val expected = p.get("sha256")?.takeUnless{it.isJsonNull}?.asString?.removePrefix("sha256:")?.lowercase()
         val pkg = p.get("package")?.takeUnless{it.isJsonNull}?.asString
         val tmp = File.createTempFile("release-", ".part", destination.parentFile!!)
         try {
-            val conn = request(url)
             val digest = MessageDigest.getInstance("SHA-256")
-            try {
+            ReleaseHttp.read(url) { conn ->
                 conn.inputStream.use { input -> tmp.outputStream().use { out ->
                     val buffer = ByteArray(65536)
                     while (true) { RequestDeadline.checkTime(); val n = input.read(buffer); if(n < 0) break; digest.update(buffer,0,n); out.write(buffer,0,n) }
                 } }
-            } finally { conn.disconnect() }
+            }
             val sha = digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
             require(expected == null || expected == sha) { "APK checksum mismatch" }
             val metadata = if(destination.name.endsWith(".apk",true)) inspect(tmp) else {
@@ -440,7 +461,7 @@ internal class ApplicationLifecycle(private val context: Context) {
                 obj("format" to destination.name.substringAfterLast('.'),"package_validation" to "REQUIRES_UNPACK")
             }
             require(!metadata.has("package") || pkg == null || pkg == metadata.get("package").asString) { "APK package mismatch" }
-            needState(!destination.exists(),"name","A file already has this name")
+            needState(replace || !destination.exists(),"name","A file already has this name")
             RequestDeadline.checkTime()
             check(tmp.renameTo(destination))
             return obj("name" to destination.name, "sha256" to sha, "size" to destination.length(),
@@ -482,7 +503,7 @@ internal class ApplicationLifecycle(private val context: Context) {
     fun searchSources(p:JsonObject):JsonObject{
         val q=capString(p,"query").trim()
         needArgument(q.isNotEmpty(),"query")
-        val data=json("https://api.github.com/search/repositories?q="+android.net.Uri.encode(q)+"&sort=stars&order=desc&per_page=20").asJsonObject
+        val data=table("https://api.github.com/search/repositories?q="+android.net.Uri.encode(q)+"&sort=stars&order=desc&per_page=20")
         return obj("query" to q,"results" to data.getAsJsonArray("items").map{it.asJsonObject}.map{
             obj("source" to str(it,"html_url"),"name" to str(it,"full_name"),"description" to str(it,"description"),
                 "stars" to it.get("stargazers_count"),"archived" to it.get("archived"),"pushed_at" to it.get("pushed_at"))
@@ -493,14 +514,9 @@ internal class ApplicationLifecycle(private val context: Context) {
         needArgument(pkg.matches(Regex("[A-Za-z0-9_.]+")),"package")
         val base="https://raw.githubusercontent.com/ImranR98/apps.obtainium.imranr.dev/main/public/data/apps/"
         for(kind in listOf("simple","complex")){
-            val conn=request(base+kind+"/"+pkg+".json")
-            try{
-                val status=conn.responseCode
-                if(status==404)continue
-                check(status in 200..299){"HTTP $status"}
-                val data=conn.inputStream.bufferedReader().use{JsonParser.parseReader(it)}
-                return obj("package" to pkg,"state" to "FOUND","kind" to kind,"community_config" to data)
-            }finally{conn.disconnect()}
+            val data=try{ReleaseHttp.json(base+kind+"/"+pkg+".json")}
+                catch(e:Refusal){if(e.code==FailureCode.SOURCE_NOT_FOUND)continue;throw e}
+            return obj("package" to pkg,"state" to "FOUND","kind" to kind,"community_config" to data)
         }
         return obj("package" to pkg,"state" to "NOT_FOUND")
     }

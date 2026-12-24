@@ -1,10 +1,20 @@
 "use strict";
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const result=data=>({status:"COMPLETED",data});
-const one=(nodes,what)=>{
- if(nodes.length!==1)throw Error(what+" absent or ambiguous");
+const refusal=(code,message)=>Object.assign(Error(message),{code,status:"FAILED"});
+const one=(nodes,what,code="NODE_NOT_OBSERVED")=>{
+ if(nodes.length!==1)throw refusal(code,what+(nodes.length?` ambiguous: ${nodes.length} matches`:" absent"));
  return nodes[0];
 };
+const holds=(a,b)=>a[0]<=b[0]&&a[1]<=b[1]&&a[2]>=b[2]&&a[3]>=b[3];
+// A label is often not pressable itself; the innermost box around it is.
+function pressable(nodes,found){
+ const takes=nodes.filter(n=>n.clickable&&n.enabled);
+ const direct=takes.filter(n=>found.includes(n));
+ if(direct.length||found.length!==1||!found[0].bounds)return direct;
+ const around=takes.filter(n=>n.bounds&&holds(n.bounds,found[0].bounds));
+ return around.filter(n=>around.every(o=>holds(o.bounds,n.bounds)));
+}
 function element(n){
  const [left,top,right,bottom]=n.bounds;
  return {...n,className:n.class,viewId:n.view_id,contentDescription:n.description,bounds:{left,top,right,bottom}};
@@ -32,12 +42,12 @@ async function legacy(action,p,send,deadline){
    f=(await send("ui_observe",{...target,include_text:true,observation_budget:p.observation_budget})).data;
   }
   if(target.display_id==null && f.geometry?.display_id!=null)target.display_id=f.geometry.display_id;
-  if(!f.snapshot||!f.package||(target.package&&target.package!==f.package))throw Error("Window changed");
+  if(!f.snapshot||!f.package||(target.package&&target.package!==f.package))throw refusal("WINDOW_CHANGED","Window changed");
   target.package=f.package;
   while(f.has_more){
    const offset=f.next_offset;
    const page=(await send("ui_observe",{...target,page_snapshot:f.snapshot,page_offset:offset})).data;
-   if(page.package!==f.package||page.snapshot!==f.snapshot||page.page_offset!==f.nodes.length||!page.nodes.length)throw Error("Observation page changed");
+   if(page.package!==f.package||page.snapshot!==f.snapshot||page.page_offset!==f.nodes.length||!page.nodes.length)throw refusal("OBSERVATION_CHANGED","Observation page changed");
    f.nodes.push(...page.nodes);
    f.has_more=page.has_more;f.next_offset=page.next_offset;
   }
@@ -62,7 +72,7 @@ async function legacy(action,p,send,deadline){
  const params={...p,x:p.x??p.startX??p.centerX,y:p.y??p.startY??p.centerY,end_x:p.end_x??p.endX,
   end_y:p.end_y??p.endY,start_radius:p.start_radius??p.startRadius,end_radius:p.end_radius??p.endRadius};
  const effect=p.effect??(action.endsWith("-text")?"edit":"navigate");
- if(action.endsWith("-text")&&typeof p.text!=="string")throw Error("Text required");
+ if(action.endsWith("-text")&&typeof p.text!=="string")throw refusal("INVALID_ARGUMENT","Text required");
  // A caller-supplied snapshot must never be replaced with a new target.
  if(kind&&p.snapshot)return send("ui_act",{...params,action:kind,effect});
  let f=await observe();
@@ -74,15 +84,15 @@ async function legacy(action,p,send,deadline){
  }
  if(action==="focus")return result({element:element(one(f.nodes.filter(n=>n.focused),"Focus"))});
  let node;
- if(action==="click")node=one(f.nodes.filter(n=>matches(n,p)&&n.clickable&&n.enabled),"Clickable target");
+ if(action==="click")node=one(pressable(f.nodes,f.nodes.filter(n=>matches(n,p))),"Clickable target");
  if(action==="scroll")node=one(f.nodes.filter(n=>n.scrollable&&(!p.node||n.id===p.node)),"Scroll target");
  if(action.endsWith("-text")){
-  const focused=frame=>one(frame.nodes.filter(n=>n.editable&&n.focused&&n.enabled&&(!p.node||n.id===p.node)),"Focused editor");
+  const focused=frame=>one(frame.nodes.filter(n=>n.editable&&n.focused&&n.enabled&&(!p.node||n.id===p.node)),"Focused editor","EDITOR_REQUIRED");
   node=focused(f);
   const window=f.window;
   const editor=frame=>{
    const n=focused(frame);
-   if(frame.window!==window||n.view_id!==node.view_id||n.class!==node.class||n.hint!==node.hint)throw Error("Editor changed");
+   if(frame.window!==window||n.view_id!==node.view_id||n.class!==node.class||n.hint!==node.hint)throw refusal("INPUT_CHANGED","Editor changed");
    return n;
   };
   const initial=node;
@@ -95,13 +105,13 @@ async function legacy(action,p,send,deadline){
   };
   if(!settled(f)){
    f=await until(settled);
-   if(!f||editor(f).text!==initial.text)throw Error("Editor changed during transition");
+   if(!f||editor(f).text!==initial.text)throw refusal("INPUT_CHANGED","Editor changed during transition");
    node=editor(f);
   }
   const old=node.showing_hint?"":node.text;
   let wanted=p.text;
   if(action==="type-text"){
-   if(node.text_complete!==true||node.selection_start<0||node.selection_end<node.selection_start)throw Error("Selection unavailable");
+   if(node.text_complete!==true||node.selection_start<0||node.selection_end<node.selection_start)throw refusal("SELECTION_UNAVAILABLE","Selection unavailable");
    wanted=old.slice(0,node.selection_start)+p.text+old.slice(node.selection_end);
   }
   const response=await act(f,node,action==="type-text"&&target.display_id?"set_text":kind,effect,
@@ -110,10 +120,10 @@ async function legacy(action,p,send,deadline){
    const n=editor(frame);
    return n.text_complete && (n.showing_hint?"":n.text)===wanted;
   },Math.min(deadline,Date.now()+Math.max(0,p.wait_ms??1500)));
-  if(!observed)throw Error("Edit dispatched; readback uncertain");
+  if(!observed)throw refusal("OUTCOME_UNCERTAIN","Edit dispatched; readback uncertain");
   return result({...response.data,outcome_verified:true});
  }
- if(!kind)throw Error("Unsupported command");
+ if(!kind)throw refusal("UNKNOWN_COMMAND","Unsupported command");
  try{return await act(f,node,kind,effect,params)}
  catch(error){
   // As in Agent.act, only reacquire a semantic target rejected before dispatch.

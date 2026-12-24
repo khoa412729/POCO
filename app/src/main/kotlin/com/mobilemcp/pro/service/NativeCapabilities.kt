@@ -42,6 +42,21 @@ internal object NativeNetworkClock {
     fun epoch()=generation.get()
 }
 
+/** What a transfer said about itself when it began. */
+internal fun transferNote(f:File):JsonObject {
+    needState(f.isFile,"transfer_id","Transfer not started")
+    return JsonParser.parseString(f.readText()).asJsonObject
+}
+/** How a stored picture has to be turned to stand upright: mirrored first, then turned clockwise. */
+internal data class Turn(val degrees:Int,val mirrored:Boolean) {
+    fun size(width:Int,height:Int)=if(degrees%180==0)width to height else height to width
+}
+/** From the orientation number a camera writes into a photo (EXIF 1 to 8). */
+internal fun turned(orientation:Int)=when(orientation) {
+    2->Turn(0,true);3->Turn(180,false);4->Turn(180,true);5->Turn(270,true)
+    6->Turn(90,false);7->Turn(90,true);8->Turn(270,false);else->Turn(0,false)
+}
+
 /** Explicit, authenticated operations; file bridge lives in app-private storage. */
 internal class NativeCapabilities(private val context:Context, private val jobs:()->JsonObject) {
     companion object {
@@ -86,7 +101,7 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
     /** A stored file that is still the one the caller described. */
     private fun verified(p:JsonObject):File=stored(p).also{needState(hash(it)==capDigest(p),"sha256","File content differs: "+it.name)}
     private fun info(f:File):JsonObject { needState(f.isFile,"name","File not found: "+f.name);return objectOf("name" to f.name,"size" to f.length(),"sha256" to hash(f)) }
-    private fun metaRead(id:String)=JsonParser.parseString(meta(id).readText()).asJsonObject
+    private fun metaRead(id:String)=transferNote(meta(id))
     private fun writeBegin(p:JsonObject):JsonObject {
         val id=capTransferId(p);val n=capName(p);val size=capLong(p,"size");val hash=capDigest(p)
         needArgument(size>=0,"size")
@@ -163,6 +178,19 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
         }?:throw IOException("Folder not accessible")
         return list
     }
+    /** The shared folder, when the owner also allowed changes in it. */
+    private fun treeForWriting():Uri=tree().also{u->
+        if(context.contentResolver.persistedUriPermissions.none{it.uri==u && it.isWritePermission})throw PermissionNeeded("shared_folder")
+    }
+    private fun nameOf(u:Uri):String?=context.contentResolver.query(u,arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),null,null,null)
+        ?.use{if(it.moveToFirst())it.getString(0) else null}
+    private fun removeTree(p:JsonObject):JsonObject {
+        val u=treeForWriting();val n=capString(p,"name")
+        val matches=children(u).filter{it.name==n && it.mime!=DocumentsContract.Document.MIME_TYPE_DIR};needState(matches.size==1,"name","File not found in the shared folder")
+        RequestDeadline.checkTime()
+        val removed=DocumentsContract.deleteDocument(context.contentResolver,DocumentsContract.buildDocumentUriUsingTree(u,matches[0].id))
+        return objectOf("removed" to removed,"verified" to children(u).none{it.id==matches[0].id})
+    }
     private fun importTree(p:JsonObject):JsonObject {
         val u=tree();val source=capString(p,"source");val dst=file(capName(p));needState(!dst.exists(),"name","A file already has this name")
         val matches=children(u).filter{it.name==source && it.mime!=DocumentsContract.Document.MIME_TYPE_DIR};needState(matches.size==1,"source","File not found in the shared folder")
@@ -174,11 +202,10 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
         }finally{temp.delete()}
     }
     private fun exportTree(p:JsonObject):JsonObject {
-        val u=tree();val f=stored(p)
+        val f=stored(p);val u=treeForWriting()
         val n=capString(p,"destination");needArgument(n.isNotBlank() && '/' !in n && n!="." && n!="..","destination")
         needState(children(u).none{it.name==n},"destination","A file already has this name")
         val cr=context.contentResolver
-        if(cr.persistedUriPermissions.none{it.uri==u && it.isWritePermission})throw PermissionNeeded("shared_folder")
         val parent=DocumentsContract.buildDocumentUriUsingTree(u,DocumentsContract.getTreeDocumentId(u))
         RequestDeadline.checkTime()
         val target=DocumentsContract.createDocument(cr,parent,capString(p,"mime"),n)?:throw IOException("Create rejected")
@@ -186,7 +213,8 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
             val sent=cr.openOutputStream(target,"w")?.use{out->f.inputStream().use{BridgeStreams.copy(it,out)}}?:throw IOException("Write unavailable")
             val actual=cr.openInputStream(target)?.use{BridgeStreams.copy(it)}?:throw IOException("Readback unavailable")
             check(actual==sent){"Export checksum mismatch"}
-            return objectOf("name" to n,"sha256" to actual,"verified" to true)
+            // Android adds an extension when the name has none that fits the type.
+            return objectOf("name" to (nameOf(target)?:n),"sha256" to actual,"verified" to true)
         }catch(e:Exception){
             val removed=runCatching{DocumentsContract.deleteDocument(cr,target)}.getOrDefault(false)
             if(removed)throw e
@@ -214,11 +242,11 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
         if(write){val n=capLong(p,"volume");needArgument(n in min.toLong()..max.toLong(),"volume");needState(capLong(p,"expected_before")==before.toLong(),"expected_before","The volume is now $before");a.setStreamVolume(s,n.toInt(),0)}
         val now=a.getStreamVolume(s);return objectOf("before" to before,"volume" to now,"min" to min,"max" to max,"verified" to (!write||now==capLong(p,"volume").toInt()))
     }
-    private fun launch(intent:Intent):JsonObject {
+    private fun launch(intent:Intent,display:Int?=null):JsonObject {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val resolved=intent.resolveActivity(context.packageManager)?:throw StateMismatch("activity","No app can open this")
-        context.startActivity(intent)
-        return objectOf("dispatch_ack" to true,"package" to resolved.packageName,"outcome_verified" to false)
+        if(display==null)context.startActivity(intent) else context.startActivity(intent,context.launchOptions(display,intent))
+        return objectOf("dispatch_ack" to true,"package" to resolved.packageName,"outcome_verified" to false,"display_id" to (display?:0))
     }
     private fun view(p:JsonObject):JsonObject {
         val u=Uri.parse(capString(p,"url"));val scheme=u.scheme?.lowercase().orEmpty()
@@ -229,7 +257,7 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
         if(scheme=="http"||scheme=="https")intent.addCategory(Intent.CATEGORY_BROWSABLE)
         p.get("package")?.takeIf{it.isJsonPrimitive&&it.asJsonPrimitive.isString}?.asString?.let{pkg->
             needArgument(pkg.matches(Regex("[A-Za-z0-9_.]{3,160}")),"package");intent.setPackage(pkg)}
-        return launch(intent)
+        return launch(intent,p.get("display_id")?.asInt)
     }
     private fun settings(p:JsonObject):JsonObject {
         val action=when(capString(p,"page")){"wifi"->Settings.ACTION_WIFI_SETTINGS;"network"->Settings.ACTION_WIRELESS_SETTINGS;"bluetooth"->Settings.ACTION_BLUETOOTH_SETTINGS;"sound"->Settings.ACTION_SOUND_SETTINGS;"display"->Settings.ACTION_DISPLAY_SETTINGS;"battery"->Settings.ACTION_BATTERY_SAVER_SETTINGS;"notifications"->Settings.ACTION_APP_NOTIFICATION_SETTINGS
@@ -240,11 +268,22 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
             val pkg=capString(p,"package");needArgument(pkg.matches(Regex("[A-Za-z0-9_.]{3,160}")),"package")
             intent.putExtra(Settings.EXTRA_APP_PACKAGE,pkg)
         }
-        return launch(intent)
+        return launch(intent,p.get("display_id")?.asInt)
     }
     private fun imageInfo(f:File):JsonObject {
         val o=BitmapFactory.Options().apply{inJustDecodeBounds=true};BitmapFactory.decodeFile(f.path,o);needState(o.outWidth>0&&o.outHeight>0,"name","Not an image: "+f.name)
-        return objectOf("name" to f.name,"width" to o.outWidth,"height" to o.outHeight,"mime" to o.outMimeType)
+        val (width,height)=turn(f,o.outMimeType).size(o.outWidth,o.outHeight)
+        return objectOf("name" to f.name,"width" to width,"height" to height,"mime" to o.outMimeType)
+    }
+    /** Android decodes a JPEG as the sensor saw it and leaves the camera's note on how it was held to the app. */
+    private fun turn(f:File,mime:String?)=turned(if(mime!="image/jpeg")0 else
+        runCatching{android.media.ExifInterface(f.path).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION,0)}.getOrDefault(0))
+    private fun upright(f:File,mime:String?,sample:Int):Bitmap {
+        val raw=BitmapFactory.decodeFile(f.path,BitmapFactory.Options().apply{inSampleSize=sample})?:throw IOException("Image decode failed")
+        val t=turn(f,mime)
+        if(t==Turn(0,false))return raw
+        val m=android.graphics.Matrix().apply{if(t.mirrored)postScale(-1f,1f);postRotate(t.degrees.toFloat())}
+        return try{Bitmap.createBitmap(raw,0,0,raw.width,raw.height,m,true)}finally{raw.recycle()}
     }
     private fun nativeOcr(p:JsonObject):JsonObject {
         val f=stored(p);val i=imageInfo(f)
@@ -253,7 +292,7 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
         needArgument(max in 256..8192,"max_edge")
         var sample=1
         while(maxOf(w,h)/sample>max && sample<Int.MAX_VALUE/2)sample*=2
-        val bitmap=BitmapFactory.decodeFile(f.path,BitmapFactory.Options().apply{inSampleSize=sample})?:throw IOException("Image decode failed")
+        val bitmap=upright(f,i.get("mime").asString,sample)
         val recognizer=com.google.mlkit.vision.text.TextRecognition.getClient(com.google.mlkit.vision.text.latin.TextRecognizerOptions.DEFAULT_OPTIONS)
         val started=SystemClock.elapsedRealtime()
         var pending:com.google.android.gms.tasks.Task<*>?=null
@@ -281,7 +320,7 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
         val i=imageInfo(f);val max=capLong(p,"max_edge");needArgument(max in 1..4096,"max_edge")
         val w=i.get("width").asInt;val h=i.get("height").asInt;var sample=1
         while(maxOf(w,h)/sample>max*2 && sample<Int.MAX_VALUE/2)sample*=2
-        val b=BitmapFactory.decodeFile(f.path,BitmapFactory.Options().apply{inSampleSize=sample})?:throw IOException("Decode failed")
+        val b=upright(f,i.get("mime").asString,sample)
         val temp=File.createTempFile("thumb-",".part",staged())
         try{
             val ratio=minOf(1.0,max.toDouble()/maxOf(b.width,b.height))
@@ -293,7 +332,10 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
     private fun media(p:JsonObject,control:Boolean):JsonObject {
         if(!accessGranted(context))throw PermissionNeeded("notification_access")
         val sessions=context.getSystemService(MediaSessionManager::class.java).getActiveSessions(ComponentName(context,PilotNotificationService::class.java))
-        if(!control)return objectOf("sessions" to sessions.map{objectOf("package" to it.packageName,"state" to it.playbackState?.state,"actions" to it.playbackState?.actions)})
+        fun said(c:android.media.session.MediaController,key:String)=c.metadata?.getText(key)?.toString()?.takeIf{it.isNotBlank()}
+        if(!control)return objectOf("sessions" to sessions.map{objectOf("package" to it.packageName,"state" to it.playbackState?.state,"actions" to it.playbackState?.actions,
+            "title" to (said(it,android.media.MediaMetadata.METADATA_KEY_TITLE)?:said(it,android.media.MediaMetadata.METADATA_KEY_DISPLAY_TITLE)),
+            "artist" to (said(it,android.media.MediaMetadata.METADATA_KEY_ARTIST)?:said(it,android.media.MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)))})
         val matches=sessions.filter{it.packageName==capString(p,"package")};needState(matches.size==1,"package","This app has no single media session")
         val c=matches[0];val state=c.playbackState?:throw StateMismatch("package","This app reports no playback state")
         needState(capLong(p,"expected_state")==state.state.toLong(),"expected_state","The playback state is now "+state.state)
@@ -306,9 +348,10 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
     fun handle(r:CommandRequest):CommandResponse =
         RequestDeadline.run(r.expiresAtMs){ execute(r) }
     private fun execute(r:CommandRequest):CommandResponse {
+        var op=""
         return try{
             val p=r.params?:throw InvalidArgument("params")
-            val op=capString(p,"op");if(op !in CommandCatalog.capabilities)throw Refusal(FailureCode.UNKNOWN_COMMAND,"op","Unknown operation: $op")
+            op=capString(p,"op");if(op !in CommandCatalog.capabilities)throw Refusal(FailureCode.UNKNOWN_COMMAND,"op","Unknown operation: $op")
             val result=when(op){
                 "catalog"->RuntimeHealth.catalog(context)
                 "computing"->EmbeddedRdc.handle(context,p)
@@ -405,6 +448,7 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
                         "tree_list"->objectOf("children" to children(tree()).map{objectOf("name" to it.name,"mime" to it.mime,"size" to it.size)})
                         "tree_import"->importTree(p)
                         "tree_export"->exportTree(p)
+                        "tree_remove"->removeTree(p)
                         "image_info"->imageInfo(stored(p))
                         "image_ocr"->nativeOcr(p)
                         "image_thumbnail"->thumbnail(p)
@@ -413,7 +457,7 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
                 }
             }
             capabilityResponse(r.id,op,p,result)
-        }catch(e:Exception){failed(r.id,e,FailureCode.OUTCOME_UNCERTAIN,"Capability failed or outcome uncertain; inspect state")}
+        }catch(e:Exception){capabilityFailure(r.id,op,e)}
     }
 }
 

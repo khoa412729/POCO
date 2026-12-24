@@ -82,7 +82,8 @@ internal object WorkWords {
         "focus_input" to "Chọn ô nhập", "swipe_xy" to "Vuốt", "pinch_xy" to "Phóng to", "rotate_xy" to "Xoay", "gesture_paths_xy" to "Vẽ cử chỉ")
     private val KEYS = mapOf("back" to "Quay lại", "home" to "Trang chủ", "recents" to "Ứng dụng gần đây", "notifications" to "Bảng thông báo", "quick_settings" to "Bảng điều khiển")
     /** The steps a job is made of. */
-    val STEPS = mapOf("open" to "Mở ứng dụng", "click" to "Chạm", "set_text" to "Gõ chữ", "assert" to "Kiểm tra màn hình")
+    val STEPS = mapOf("open" to "Mở ứng dụng", "click" to "Chạm", "long_click" to "Nhấn giữ", "set_text" to "Gõ chữ",
+        "scroll_forward" to "Cuộn", "scroll_backward" to "Cuộn ngược", "back" to "Quay lại", "assert" to "Kiểm tra màn hình")
     private val PROGRAMS = mapOf("claude" to "Claude Code", "codex" to "Codex", "Runner.Worker" to "GitHub dựng app")
 
     /** What a program is for. The owner reads this first and its name after it. */
@@ -147,6 +148,7 @@ internal object WorkWords {
             op == "file_share" -> "Chia sẻ tệp" to Where.PHONE
             op in setOf("file_begin", "file_chunk", "file_finish") -> "Chép tệp vào app" to Where.PHONE
             op.startsWith("file_") -> "Đọc tệp trong app" to Where.PHONE
+            op == "tree_remove" -> "Xoá tệp trong thư mục chung" to Where.PHONE
             op.startsWith("tree_") -> (if (op == "tree_list") "Xem thư mục chung" else "Chép tệp với thư mục chung") to Where.PHONE
             op == "image_ocr" -> "Đọc chữ trong ảnh" to Where.PHONE
             op.startsWith("image_") -> "Xem ảnh" to Where.PHONE

@@ -116,6 +116,11 @@ internal class PermissionNeeded(val permission: String) : SecurityException("The
 
 internal fun invalidArgument(id: String?, argument: String, message: String) = failed(id, InvalidArgument(argument, message))
 
+/** Only a command that changes something can leave a doubt; a question that broke has simply failed. */
+internal fun capabilityFailure(id: String?, op: String, e: Exception): CommandResponse =
+    if (op in CommandCatalog.questions) failed(id, e)
+    else failed(id, e, OUTCOME_UNCERTAIN, "Capability failed or outcome uncertain; inspect state")
+
 /** One translation of exceptions for every command; [code] and [message] describe an unexpected one. */
 internal fun failed(id: String?, e: Exception, code: FailureCode = EXECUTION_FAILED,
                     message: String = "Execution failed: " + e.javaClass.simpleName): CommandResponse {

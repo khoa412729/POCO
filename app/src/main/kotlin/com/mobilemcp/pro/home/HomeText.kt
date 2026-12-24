@@ -176,12 +176,14 @@ internal object Failed {
         "BUSY" to "Máy đang bận tiến trình khác. Thử lại sau ít giây.", "EXPIRED_BEFORE_START" to "Máy đang bận tiến trình khác. Thử lại sau ít giây.", "EXPIRED_DURING_EXECUTION" to "Chờ quá lâu mà không có trả lời.",
         "ADB_NOT_CONNECTED" to "ADB chưa nối.", "WIFI_UNAVAILABLE" to "Máy chưa vào Wi-Fi.", "PAIRING_UNAVAILABLE" to "Android chưa mở mã ghép nối.", "APP_NOT_LAUNCHABLE" to "Ứng dụng này không mở được.",
         "VM_START_FAILED" to "Debian chưa khởi động được.", "VM_OPEN_FAILED" to "Chưa mở được Terminal.", "INSTALL_FAILED" to "Android không cài được bản này.", "INSTALL_CANCELLED" to "Lần cài đã bị huỷ.",
+        "NO_RELEASE" to "Nguồn này chưa có bản phát hành nào phù hợp.", "SOURCE_NOT_FOUND" to "Nguồn này không có ứng dụng cần tìm.", "SOURCE_REFUSED" to "Nguồn này từ chối trả lời. Thử lại sau.",
+        "NETWORK_UNAVAILABLE" to "Nguồn này không trả lời. Thử lại sau.", "APP_ON_MAIN_SCREEN" to "Ứng dụng này đang mở trên màn hình của bạn.",
         "STATE_MISMATCH" to "Thứ này vừa thay đổi. Mở lại trang rồi thử lại.")
     fun words(code: String?, behind: String): String {
         fun has(vararg w: String) = w.any { it.lowercase() in behind.lowercase() }
         return "Chưa làm được. " + when {
             has("UnknownHost", "Unable to resolve host", "ENETUNREACH", "NoRouteToHost") -> "Máy đang không có mạng."
-            has("rate limit", " 403") -> "GitHub đang giới hạn số lần hỏi. Thử lại sau ít phút."
+            has("rate limit") -> "Nguồn đang giới hạn số lần hỏi. Thử lại sau ít phút."
             has(" 404") -> "Không tìm thấy trang này."
             has("SocketTimeout", "timed out") -> "Chờ quá lâu mà không có trả lời."
             has("ConnectException", "SocketException", "SSLException", "SSLHandshake") -> "Máy chủ không trả lời."

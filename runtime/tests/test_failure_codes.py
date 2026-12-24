@@ -1,7 +1,7 @@
 """Callers decide by the app's short code; an older app's sentence still works."""
-import json,sys,subprocess,unittest
+import contextlib,io,json,sys,subprocess,unittest
 from pathlib import Path
-from unittest.mock import Mock,patch
+from unittest.mock import MagicMock,Mock,patch
 BASE=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(BASE))
 import ui_agent as u
@@ -11,6 +11,8 @@ import poco_connect as link
 import vision_agent as vision
 import realtime_runtime as live
 import agent_gateway as gw
+import surface_display
+import virtual_backend as vb
 
 def refused(code,message="câu khác",**data):
     return rt.CommandError({"ok":False,"status":"FAILED","code":code,"error":message,"data":data or None})
@@ -57,6 +59,43 @@ class FailureCodes(unittest.TestCase):
             with patch.object(vision.u,"Agent",return_value=agent),patch.object(vision.u,"window_geometry",return_value=True):
                 vision.capture("test.app",call,slept.append)
             self.assertEqual(slept,[pause])
+
+class NativeAnswers(unittest.TestCase):
+    """A chain that stopped tells the caller at which step and why, on every way in."""
+    STOPPED={"ok":False,"status":"PARTIAL","code":"DEADLINE","error":"Step 2 of 3 (click) was not sent: no match for its target on screen",
+             "data":{"state":"FAILED","active_step":1,"phase":"PREPARED","matches":0}}
+    def test_session_line_carries_the_receipt(self):
+        session=MagicMock(did=3);out=io.StringIO()
+        lines='{"op":"job-run","plan":{"job_id":"a","steps":[]}}\n{"op":"close"}\n'
+        with patch.object(vb,"VirtualSession",return_value=session), \
+             patch.object(vb,"preflight_recovery",return_value=(session,None)), \
+             patch.object(surface_display,"displays",return_value={0}), \
+             patch.object(rt,"Session") as native,patch.object(sys,"stdin",io.StringIO(lines)),contextlib.redirect_stdout(out):
+            native.return_value.__enter__.return_value.call.side_effect=u.CommandError(self.STOPPED)
+            unified.serve_virtual("paired","pkg",local=True)
+        answer=json.loads(out.getvalue().splitlines()[1])
+        self.assertEqual({k:answer[k] for k in ("ok","status","code","error","data")},self.STOPPED)
+    def native(self,mode,argument):
+        out=io.StringIO()
+        with patch.object(sys,"argv",["x",mode,argument]),patch.object(u,"invoke",side_effect=u.CommandError(self.STOPPED)), \
+             contextlib.redirect_stdout(out),self.assertRaises(SystemExit) as ended:unified.main()
+        self.assertEqual(ended.exception.code,1)
+        return json.loads(out.getvalue())
+    def test_native_modes_answer_with_json_not_a_traceback(self):
+        for mode,argument in (("--native-run",'{"job_id":"a"}'),("--native-status","a"),("--native-cancel","a"),("--native-cap",'{"op":"device"}')):
+            self.assertEqual(self.native(mode,argument),self.STOPPED,mode)
+    def test_a_long_sentence_is_kept_whole(self):
+        reply={"ok":False,"code":"X","error":"a"*300}
+        with patch.object(u.subprocess,"run",return_value=subprocess.CompletedProcess([],1,"",json.dumps(reply))):
+            with self.assertRaises(u.CommandError) as caught:u.invoke("act",{})
+        self.assertEqual(str(caught.exception),"a"*300)
+
+class WrongWords(unittest.TestCase):
+    def test_a_wrong_value_is_told_the_right_ones(self):
+        import execution_engine as ex
+        with self.assertRaisesRegex(ValueError,"settings.wifi"):ex.invoke(None,"wifi")
+        with self.assertRaisesRegex(ValueError,"auto, semantic or visual"):live.perception_route({},"ocr")
+        with self.assertRaisesRegex(ValueError,"auto, semantic or visual"):live.locate_label(None,"a.b","x","ocr")
 
 class PlanWords(unittest.TestCase):
     def test_every_plan_state_is_one_of_the_shared_words(self):

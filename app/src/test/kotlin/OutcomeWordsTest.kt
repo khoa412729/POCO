@@ -172,4 +172,12 @@ class OutcomeWordsTest {
         assertFalse("installExecutionStatus" in capabilities)
         assertTrue("capabilityResponse(" in capabilities)
     }
+    // A question that broke changed nothing, so its answer is a failure and not a doubt.
+    @Test fun onlyAChangeCanBeUncertain() {
+        check(capabilityFailure("1", "apk_release", IllegalStateException("x")), FAILED, "EXECUTION_FAILED")
+        check(capabilityFailure("1", "file_read", IllegalStateException("x")), FAILED, "EXECUTION_FAILED")
+        check(capabilityFailure("1", "file_finish", IllegalStateException("x")), FAILED, "OUTCOME_UNCERTAIN")
+        check(capabilityFailure("1", "", IllegalStateException("x")), FAILED, "OUTCOME_UNCERTAIN")
+        check(capabilityFailure("1", "apk_download", StateMismatch("name", "A file already has this name")), FAILED, "STATE_MISMATCH")
+    }
 }

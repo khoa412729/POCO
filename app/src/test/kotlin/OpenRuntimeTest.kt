@@ -36,4 +36,44 @@ class OpenRuntimeTest {
         assertEquals(EditorInfo.IME_ACTION_SEARCH,editorAction(0,EditorInfo.IME_ACTION_UNSPECIFIED))
         assertEquals(99,editorAction(99,EditorInfo.IME_ACTION_GO))
     }
+
+    // Two slow presses are not a double tap to any app.
+    @Test fun aDoubleTapIsQuickUnlessAskedOtherwise() {
+        assertEquals(75L,gestureMillis("tap_xy"));assertEquals(75L,gestureMillis("double_tap_xy"))
+        assertEquals(650L,gestureMillis("long_xy"));assertEquals(320L,gestureMillis("swipe_xy"))
+    }
+
+    // Selecting text opens small windows of the same app that never take input.
+    @Test fun theWindowThatTakesInputIsTheOneRead() {
+        fun chosen(vararg w:Pair<String,Boolean>)=inputWindow(w.toList()) { it.second }?.first
+        assertEquals("app",chosen("toolbar" to false,"handle" to false,"app" to true))
+        assertEquals("menu",chosen("menu" to true,"app" to false))
+        assertEquals("app",chosen("app" to false))
+        assertNull(chosen("one" to false,"two" to false))
+        assertNull(chosen())
+    }
+
+    @Test fun aPhotoTurnedByTheCameraIsReadUpright() {
+        assertEquals(Turn(0,false),turned(1));assertEquals(Turn(0,false),turned(0))
+        assertEquals(Turn(180,false),turned(3));assertEquals(Turn(90,false),turned(6));assertEquals(Turn(270,false),turned(8))
+        assertEquals(Turn(0,true),turned(2));assertEquals(Turn(180,true),turned(4));assertEquals(Turn(270,true),turned(5));assertEquals(Turn(90,true),turned(7))
+        assertEquals(1080 to 1920,turned(6).size(1920,1080));assertEquals(1920 to 1080,turned(3).size(1920,1080))
+    }
+
+    @Test fun appNamesAreReadOnceUntilTheAppChanges() {
+        val asked=mutableListOf<String>();val names=AppNames()
+        fun name(key:String)=names.of(key) { asked+=key;"Tên "+key }
+        assertEquals("Tên a|1|vi",name("a|1|vi"));name("a|1|vi");name("a|2|vi")
+        assertEquals(listOf("a|1|vi","a|2|vi"),asked)
+    }
+
+    @Test fun aTransferThatNeverStartedSaysSo() {
+        val folder=kotlin.io.path.createTempDirectory("transfer").toFile()
+        try {
+            val missing=assertThrows(StateMismatch::class.java) { transferNote(java.io.File(folder,"x.json")) }
+            assertEquals("transfer_id",missing.argument)
+            java.io.File(folder,"y.json").writeText("""{"name":"a"}""")
+            assertEquals("a",transferNote(java.io.File(folder,"y.json"))["name"].asString)
+        } finally { folder.deleteRecursively() }
+    }
 }

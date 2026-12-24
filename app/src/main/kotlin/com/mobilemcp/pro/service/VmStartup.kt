@@ -84,7 +84,7 @@ internal object VmStartup {
             ManagedSecondaryDisplay.launch(c,DISPLAY_KEY,PACKAGE,launchArgs(replace = evidence?.windows == true))
             terminal.launched(now,System.currentTimeMillis())
             "background_requested"
-        } catch (e:Exception) { e.javaClass.simpleName }
+        } catch (e:Exception) { (e as? Refusal)?.code?.name ?: e.javaClass.simpleName }
         return status(c)
     }
 

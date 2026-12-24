@@ -205,6 +205,23 @@ test('a slow reader gets every line and no complaint',async t=>{
   child.stdout.resume();
   assert.deepEqual(await child.done,{code:0,signal:null,out:Array.from({length:30000},(_,i)=>i+1+'\n').join(''),err:''});
 });
+test('many small pieces at once wait for a slow reader together',async t=>{
+  const g=await setup(t);
+  fs.rmSync(g.at('bin/poco-job'));
+  fs.writeFileSync(g.at('bin/poco-job'),`#!/usr/bin/env python3
+import sys
+w=sys.stdout.buffer
+w.write(b'h {"stdin":0,"closed":false}\\n'+b'o 100\\n'.join([b'']+[b'x'*99+b'\\n']*20000)+b'x {"exit_code":0}\\n');w.flush()
+sys.stdin.buffer.read(1)
+`,{mode:0o755});
+  const child=g.poco('exec','true');
+  child.stdout.pause();
+  await sleep(300);
+  child.stdout.resume();
+  const {err,out}=await child.done;
+  assert.equal(err,'');
+  assert.equal(out.length,2000000);
+});
 test('a reader that has seen enough ends the command',async t=>{
   const g=await setup(t);
   const child=g.poco('exec','echo $$; while :; do echo more; sleep .02; done');

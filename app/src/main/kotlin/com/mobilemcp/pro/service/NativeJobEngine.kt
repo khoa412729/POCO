@@ -55,7 +55,9 @@ internal class NativeJobEngine private constructor(
     private val gson = Gson()
     private class Stop(val code: String, val detail: String? = null): RuntimeException(code)
     private data class Found(val frame: JsonObject, val node: JsonObject)
-    private data class Stats(var observations: Int = 0, var eventWakes: Int = 0, var staleRetries: Int = 0)
+    /** [matches] is how many places the last read screen offered for what the step was looking for, [unread] why there was none to read. */
+    private data class Stats(var observations: Int = 0, var eventWakes: Int = 0, var staleRetries: Int = 0,
+                             var matches: Int? = null, var unread: String? = null, var scrolls: Int = 0)
 
     private fun obj(vararg entries: Pair<String, Any?>): JsonObject =
         gson.toJsonTree(entries.toMap()).asJsonObject
@@ -118,50 +120,100 @@ internal class NativeJobEngine private constructor(
             events.awaitBinding(minOf(deadline-SystemClock.elapsedRealtime(),200L))
         }
     }
-    private fun waitFor(id: String, sel: JsonObject, actionable: String?, deadline: Long, stats: Stats, before: String? = null): Found {
+    /** The whole screen [sel] is about, every page of it, or null when it cannot be read now. */
+    private fun look(id: String, sel: JsonObject, deadline: Long, stats: Stats, before: String? = null): JsonObject? {
+        fun observe(params:JsonObject, ui:AccessibilityRuntime):CommandResponse {
+            check(id,deadline,waitingForUi=true)
+            val left=(deadline-SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+            return app.routeCommand(CommandRequest(null,"ui_observe",params,System.currentTimeMillis()+left),ui)
+        }
+        val params=obj("package" to jobPackageName(sel),"include_text" to true)
+        val units=maxOf(before.orEmpty().length,jobStr(sel,"text_equals").orEmpty().length,jobStr(sel,"label").orEmpty().length)
+        if (units>ObservationBudget().editorUnits) {
+            params.add("observation_budget",obj("editor_units" to units))
+        }
+        if(sel.has("display_id")) params.addProperty("display_id",jobDisplay(sel))
+        val ui=awaitUi(id,deadline)
+        val reply=observe(params,ui)
+        stats.observations++
+        val frame=reply.data
+        if(!reply.success || frame==null) { stats.unread=reply.error; return null }
+        val combined=frame.deepCopy()
+        var page:JsonObject=frame
+        while(jobBool(page,"has_more")==true){
+            check(id,deadline)
+            val next=params.deepCopy()
+            next.addProperty("page_snapshot",jobStr(frame,"snapshot"))
+            next.addProperty("page_offset",page.get("next_offset").asInt)
+            val r=observe(next,ui)
+            if(!r.success || r.data==null)break
+            page=r.data
+            combined.getAsJsonArray("nodes").addAll(page.getAsJsonArray("nodes"))
+        }
+        if(jobBool(page,"has_more")==true)combined.addProperty("truncated",true)
+        return combined
+    }
+    /** Looks until [step] is satisfied, waking on every change of the app's window. */
+    private fun <T: Any> looking(id: String, sel: JsonObject, deadline: Long, stats: Stats, before: String? = null, step: (JsonObject) -> T?): T {
         val pkg=jobPackageName(sel)
+        stats.matches=null; stats.unread=null
         events.watch(pkg)
         try {
-            fun observe(params:JsonObject, ui:AccessibilityRuntime):CommandResponse {
-                check(id,deadline,waitingForUi=true)
-                val left=(deadline-SystemClock.elapsedRealtime()).coerceAtLeast(0L)
-                return app.routeCommand(CommandRequest(null,"ui_observe",params,System.currentTimeMillis()+left),ui)
-            }
             while(true) {
                 check(id,deadline,waitingForUi=true)
                 val epoch=events.epoch(pkg)
-                val params=obj("package" to pkg,"include_text" to true)
-                val units=maxOf(before.orEmpty().length,jobStr(sel,"text_equals").orEmpty().length,jobStr(sel,"label").orEmpty().length)
-                if (units>ObservationBudget().editorUnits) {
-                    params.add("observation_budget",obj("editor_units" to units))
-                }
-                if(sel.has("display_id")) params.addProperty("display_id",jobDisplay(sel))
-                val ui=awaitUi(id,deadline)
-                val reply=observe(params,ui)
-                stats.observations++
-                val frame=reply.data
-                if(reply.success && frame!=null) {
-                    val combined=frame.deepCopy()
-                    var page:JsonObject=frame
-                    while(jobBool(page,"has_more")==true){
-                        check(id,deadline)
-                        val next=params.deepCopy()
-                        next.addProperty("page_snapshot",jobStr(frame,"snapshot"))
-                        next.addProperty("page_offset",page.get("next_offset").asInt)
-                        val r=observe(next,ui)
-                        if(!r.success || r.data==null)break
-                        page=r.data
-                        combined.getAsJsonArray("nodes").addAll(page.getAsJsonArray("nodes"))
-                    }
-                    if(jobBool(page,"has_more")==true)combined.addProperty("truncated",true)
-                    val hits=jobMatching(combined,sel,actionable)
-                    if(hits.size==1) return Found(frame,hits[0])
-                }
+                look(id,sel,deadline,stats,before)?.let(step)?.let { return it }
                 check(id,deadline)
                 val remaining=deadline-SystemClock.elapsedRealtime()
                 if(events.await(pkg,epoch,minOf(remaining,200L))) stats.eventWakes++
             }
         } finally { events.release(pkg) }
+    }
+    private fun waitFor(id: String, sel: JsonObject, actionable: String?, deadline: Long, stats: Stats, before: String? = null): Found =
+        looking(id,sel,deadline,stats,before) { frame ->
+            val hits=jobMatching(frame,sel,actionable)
+            stats.matches=if(hits.isEmpty() && actionable!=null) jobMatching(frame,sel,null).size else hits.size
+            hits.singleOrNull()?.let { Found(frame,it) }
+        }
+    /** One [kind] on a node of the screen it was seen on. */
+    private fun touch(id: String, r: JsonObject, kind: String, found: Found, deadline: Long, text: String? = null): CommandResponse =
+        dispatch(id,r,"ui_act",obj("package" to jobStr(found.frame,"package"),"snapshot" to jobStr(found.frame,"snapshot"),
+            "node" to jobStr(found.node,"id"),"action" to kind,"display_id" to found.frame.getAsJsonObject("geometry")["display_id"].asInt).apply {
+                if(text!=null) addProperty("text",text)
+            },deadline)
+    private fun dispatch(id: String, r: JsonObject, command: String, params: JsonObject, deadline: Long): CommandResponse {
+        // Every mutating job step requires a verified UI postcondition.
+        // Never start a mutation while its observer is unavailable.
+        val ui=awaitUi(id,deadline)
+        // Cancellation and transition to DISPATCHING have a single ordering.
+        synchronized(monitor) {
+            check(id,deadline)
+            r.addProperty("phase","DISPATCHING");save(id,r)
+        }
+        val left=(deadline-SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+        return app.routeCommand(CommandRequest(null,command,params,System.currentTimeMillis()+left),ui)
+    }
+    /** Moves a list until the expected result is on screen. A scroll changes nothing but the position. */
+    private fun scroll(id: String, r: JsonObject, kind: String, s: JsonObject, post: JsonObject, until: Long, stats: Stats) {
+        val target=s.get("target")?.asJsonObject
+        var refused=0
+        looking(id,post,until,stats) { frame ->
+            val hits=jobMatching(frame,post,null)
+            stats.matches=hits.size
+            if(hits.size==1) return@looking true
+            val list=(if(target!=null) jobMatching(frame,target,kind).singleOrNull() else jobList(frame,post)) ?: return@looking null
+            val result=touch(id,r,kind,Found(frame,list),until)
+            r.addProperty("phase","PREPARED");save(id,r)
+            val code=result.code
+            when {
+                result.success -> { stats.scrolls++; refused=0 }
+                jobRetryStaleTarget(kind,result,until-SystemClock.elapsedRealtime()) -> stats.staleRetries++
+                // Android refuses at the end of the list. Asked twice, as a list may still be loading.
+                code==FailureCode.ACTION_REJECTED.name -> if(++refused>1) throw Stop("END_OF_LIST","the list ended before the expected result was on screen")
+                else -> throw Stop(code ?: "ACTION_REJECTED",result.error)
+            }
+            null
+        }
     }
     private fun stepDeadline(deadline: Long, step: JsonObject): Long =
         minOf(deadline,SystemClock.elapsedRealtime()+jobNumber(step,"timeout_ms",STEP_TIMEOUT_MS))
@@ -188,25 +240,28 @@ internal class NativeJobEngine private constructor(
             fresh.add("receipts",JsonArray())
             write(id,fresh); active.add(id); fresh
         }
-        var dispatched=false
         var stepStats:Stats?=null
         try {
             for((i,s) in steps.withIndex()) {
-                dispatched=false
                 val kind=jobStr(s,"action")!!
                 val post=jobChild(s,"post")
                 val until=stepDeadline(deadline,s)
                 val stats=Stats(); val t=SystemClock.elapsedRealtime(); stepStats=stats
+                r.addProperty("phase","PREPARED"); r.addProperty("active_step",i);r.addProperty("active_action",kind)
                 check(id,until)
-                r.addProperty("phase","PREPARED"); r.addProperty("active_step",i);r.addProperty("active_action",kind);save(id,r)
+                save(id,r)
+                if(kind.startsWith("scroll_")) scroll(id,r,kind,s,post,until,stats)
                 // A pre-dispatch rejection of a target that moved after its observation
                 // (e.g. an opening transition) is re-observed within the step deadline.
-                while(kind!="assert") {
-                    val params: JsonObject
-                    val command: String
-                    if(kind=="open") {
-                        command="ui_open"; params=obj("package" to jobPackageName(s))
+                while(kind!="assert" && !kind.startsWith("scroll_")) {
+                    val result=if(kind=="open") {
+                        val params=obj("package" to jobPackageName(s))
                         if(s.has("display_id")) params.addProperty("display_id",jobDisplay(s))
+                        dispatch(id,r,"ui_open",params,until)
+                    } else if(kind=="back") {
+                        val params=obj("key" to kind)
+                        if(post.has("display_id")) params.addProperty("display_id",jobDisplay(post))
+                        dispatch(id,r,"press_key",params,until)
                     } else {
                         val target=jobChild(s,"target")
                         val found=waitFor(id,target,kind,until,stats,jobStr(s,"expected_before"))
@@ -214,25 +269,10 @@ internal class NativeJobEngine private constructor(
                             if(s.has("expected_before") && (jobActualText(found.node)!=jobStr(s,"expected_before") || jobBool(found.node,"text_complete")!=true))
                                 throw Stop("EDITOR_BEFORE_CHANGED")
                         }
-                        command="ui_act"
-                        params=obj("package" to jobPackageName(target),"snapshot" to jobStr(found.frame,"snapshot"),
-                            "node" to jobStr(found.node,"id"),"action" to kind)
-                        params.addProperty("display_id",found.frame.getAsJsonObject("geometry")["display_id"].asInt)
-                        if(kind=="set_text") params.addProperty("text",jobStr(s,"text"))
+                        touch(id,r,kind,found,until,if(kind=="set_text") jobStr(s,"text") else null)
                     }
-                    // Every mutating job step requires a verified UI postcondition.
-                    // Never start a mutation while its observer is unavailable.
-                    val ui=awaitUi(id,until)
-                    // Cancellation and transition to DISPATCHING have a single ordering.
-                    synchronized(monitor) {
-                        check(id,until)
-                        r.addProperty("phase","DISPATCHING");save(id,r);dispatched=true
-                    }
-                    val left=(until-SystemClock.elapsedRealtime()).coerceAtLeast(0L)
-                    val result=app.routeCommand(CommandRequest(null,command,params,System.currentTimeMillis()+left),ui)
                     if(!result.success) {
-                        if(result.data?.get("action_dispatched")?.asBoolean == false) {
-                            dispatched=false
+                        if(jobNothingSent(result)) {
                             r.addProperty("phase","PREPARED")
                             if(jobRetryStaleTarget(kind,result,until-SystemClock.elapsedRealtime())) {
                                 stats.staleRetries++
@@ -247,23 +287,24 @@ internal class NativeJobEngine private constructor(
                     r.addProperty("phase","AWAITING_POST");save(id,r)
                     break
                 }
-                waitFor(id,post,null,until,stats)
+                if(!kind.startsWith("scroll_")) waitFor(id,post,null,until,stats)
                 r.getAsJsonArray("receipts").add(obj("step" to i,"action" to kind,"post_observed" to true,
-                    "dispatch_ack" to (kind!="assert"),"elapsed_ms" to (SystemClock.elapsedRealtime()-t),
+                    "dispatch_ack" to (kind!="assert" && (!kind.startsWith("scroll_") || stats.scrolls>0)),"elapsed_ms" to (SystemClock.elapsedRealtime()-t),
                     "observations" to stats.observations,"event_wakes" to stats.eventWakes,
-                    "stale_retries" to stats.staleRetries))
+                    "stale_retries" to stats.staleRetries).apply { if(stats.scrolls>0) addProperty("scrolls",stats.scrolls) })
                 r.addProperty("next_step",i+1);r.remove("active_step");r.remove("active_action");r.addProperty("phase","VERIFIED")
                 if(i==steps.lastIndex)r.addProperty("state","DONE")
                 save(id,r)
-                dispatched=false
             }
             r.addProperty("state","DONE");r.addProperty("phase","VERIFIED")
         } catch(e: Exception) {
             val reason=if(e is Stop) e.code else if(e is InterruptedException) "CANCELLED" else if(e is java.util.concurrent.TimeoutException) "DEADLINE" else "ENGINE_ERROR"
-            r.addProperty("state",if(dispatched) "OUTCOME_UNCERTAIN" else if(reason=="CANCELLED") "CANCELLED" else "FAILED")
+            r.addProperty("state",if(jobStr(r,"phase") in setOf("DISPATCHING","AWAITING_POST")) "OUTCOME_UNCERTAIN" else if(reason=="CANCELLED") "CANCELLED" else "FAILED")
             r.addProperty("reason",reason)
             (e as? Stop)?.detail?.let { r.addProperty("detail",it.take(200)) }
             stepStats?.takeIf { it.staleRetries > 0 }?.let { r.addProperty("stale_retries",it.staleRetries) }
+            stepStats?.matches?.let { r.addProperty("matches",it) } ?: stepStats?.unread?.let { r.addProperty("unread",it.take(200)) }
+            r.addProperty("message",jobStopWords(r))
         } finally {
             synchronized(monitor) {
                 r.addProperty("elapsed_ms",SystemClock.elapsedRealtime()-started)
@@ -318,7 +359,7 @@ internal class NativeJobEngine private constructor(
         val state = jobStr(data,"state")
         val status=jobExecutionStatus(state,data.get("next_step")?.asInt ?: 0)
         if(status==ExecutionStatus.FAILED || status==ExecutionStatus.PARTIAL)
-            (jobStr(data,"reason") ?: state ?: "UNKNOWN_JOB_STATE").let { CommandResponse.failure(request.id,it,it,data,status) }
+            CommandResponse.failure(request.id,jobStr(data,"reason") ?: state ?: "UNKNOWN_JOB_STATE",jobStopWords(data),data,status)
         else CommandResponse.success(request.id,data,status)
     } catch(e: Exception) {
         failed(request.id,e,FailureCode.JOB_JOURNAL_UNAVAILABLE,"Native job journal unavailable")

@@ -215,7 +215,7 @@ const SERVE='exec poco-job serve', NO_JOB=[69,127], PIECE=65536; // 127: the gue
 const RECONNECT_MS=Number(process.env.POCO_RECONNECT_MS||120000);
 class Job {
   constructor(command,{stream,stdin}) {
-    Object.assign(this,{id:crypto.randomUUID(),command,stream,at:{o:0,e:0},said:{o:[],e:[]},known:false,ending:false,channel:null});
+    Object.assign(this,{id:crypto.randomUUID(),command,stream,at:{o:0,e:0},said:{o:[],e:[]},known:false,ending:false,channel:null,full:new Set()});
     // Input from byte `had` on: what the guest has not confirmed, it may ask for again.
     this.input=[];this.had=0;this.inputEnded=!stream;
     if(!stream){if(stdin)this.input.push(Buffer.from(stdin));return;}
@@ -256,8 +256,13 @@ class Job {
     this.at[kind]+=data.length;
     if(!this.stream)this.said[kind].push(data);
     else if(!this.ending){
-      const to=kind==='o'?process.stdout:process.stderr,ch=this.channel;
-      if(!to.write(data)){ch.pause();to.once('drain',()=>ch.resume());}
+      const to=kind==='o'?process.stdout:process.stderr;
+      if(to.write(data))return;
+      this.channel.pause();
+      // One piece from the guest can hold many of these. They wait for the reader together.
+      if(this.full.has(to))return;
+      this.full.add(to);
+      to.once('drain',()=>{this.full.delete(to);if(!this.full.size)this.channel?.resume();});
     }
   }
   /** The guest is there and has `stdin` bytes of the input. */
