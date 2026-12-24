@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import native_bridge as bridge
 from universal_runtime import Session
 import virtual_backend as vb
+from device_ui import says
 
 PKG = "com.mobilemcp.pro"
 
@@ -26,7 +27,7 @@ def check_console(call, display, name, job_id, digest):
                 assert display.did > 0 and frame["geometry"]["window_bounds_verified"] is True
                 assert frame["geometry"]["display_size"] == [display.width, display.height]
                 l, t, r, b = frame["geometry"]["window_bounds"]
-                hits = [n for n in frame["nodes"] if n["text"] == label and
+                hits = [n for n in frame["nodes"] if says(n["text"], label) and
                         l <= n["bounds"][0] < r and t <= n["bounds"][1] < b]
                 if len(hits) == 1:
                     current = (frame["window"], hits[0]["bounds"])

@@ -7,6 +7,10 @@ from universal_runtime import Session
 import native_vision, native_bridge as bridge
 PKG="com.mobilemcp.pro"
 
+def says(text, label):
+    """The tab for running work adds a count while something runs: "Tiến trình · 1"."""
+    return text == label or text.startswith(label + " · ")
+
 def assert_geometry(data, display):
     geo = data["geometry"]
     assert display.did > 0 and geo["display_id"] == display.did, (display.did, geo)
@@ -77,8 +81,10 @@ def test_ui(serial,embedded=False):
             def visible(label):
                 return wait(lambda nodes:any(n["text"]==label for n in nodes))
             def tap(label):
-                f=visible(label)
-                return call("click",{**params,"text":label})
+                f=wait(lambda nodes:any(says(n["text"],label) for n in nodes))
+                # The count can change between the look and the touch, so touch the control that was seen.
+                node,=[n for n in f["nodes"] if says(n["text"],label) and n.get("clickable") and n.get("enabled")]
+                return call("act",{**params,"snapshot":f["snapshot"],"node":node["id"],"action":"click","effect":"navigate"})
             visible("Trang chủ")
             assert call("ui-current")["package"]==host
             print("home visible",flush=True)
