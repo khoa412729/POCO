@@ -57,6 +57,24 @@ What can be tested without a phone had a failing test before its fix. What only 
 | A wrong goal or mode was refused without saying which are right | The allowed values are named |
 | A command with a slow reader could print Node.js warnings into its error output | It waits quietly |
 
+## In the owner's hands
+
+Several commands worked only for the AI: the app did not show them. The owner asked for all of them in the app, on the pages that exist (24 December).
+
+| Page | What the owner can do there |
+| --- | --- |
+| **Tiến trình** | See a picture of the hidden screen while the AI works on it |
+| | Keep a finished job under a name with **Lưu để chạy lại**, then run, rename or remove it. The app writes a job's steps, typed text included, to the phone only when the owner saves it |
+| | Read what a command printed in Debian and stop it. A running one stands with the rest of what runs now |
+| **Công cụ** | See whether Claude runs in Debian and restart it |
+| | Install an `.apk`, `.apks` or `.xapk` from a file or a link. Android still asks for its own confirmation |
+| **Công cụ → Tệp** | Read the words in a photo, also through Android's share sheet |
+| | Delete a file from the shared folder, copy a file into Debian (`AI-Workspace/Inbox`) and fetch one from there |
+| **Công cụ → Ứng dụng và cập nhật** | Let an app install its new versions by itself, follow test versions, choose an older version or another file |
+| | Add an app by link from GitHub, GitLab, Codeberg, F-Droid, IzzyOnDroid or a download page, export the list and import it, Obtainium's included |
+
+New for the AI: `apk_versions` lists a source's releases, and `apk_inspect` reads `.apks` and `.xapk`.
+
 ## Known limits
 
 - After an app has changed a field silently, the first step still fails or is tried again; the one after it works. On Android 11 and 12 the old behaviour stays.

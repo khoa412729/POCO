@@ -158,7 +158,7 @@ internal class AppsPage(host: Host) : PackagePage(host) {
             put(kit.row(null, "Chọn bản khác", "Cài một bản cũ hơn hoặc bản thử nghiệm") { versions(a) })
             if (a.chosen) put(kit.row(null, "Chọn lại tệp cài", "App đang nhớ loại tệp bạn đã chọn") { host.close(); host.run("Đang bỏ lựa chọn cũ…", { change(a.plan, "asset_regex" to null) }) { update(App(a.pkg, a.name, a.source, a.version, a.follow, a.health, a.plan.deepCopy().apply { remove("asset_regex") })) } })
         })
-        put(kit.pills(*listOfNotNull(kit.pill("Tìm bản mới", main = !fresh(a)) { check(a) }, if (a.follow) null else kit.pill(if (a.version == null) "Cài đặt" else "Cập nhật", main = fresh(a)) { update(a) },
+        put(kit.pills(*listOfNotNull(kit.pill("Tìm bản mới", main = !fresh(a)) { check(a) }, if (a.follow) null else kit.pill(if (a.version == null) "Cài về máy" else "Cập nhật", main = fresh(a)) { update(a) },
             c.packageManager.getLaunchIntentForPackage(a.pkg)?.let { open -> kit.pill("Mở ứng dụng") { c.startActivity(open) } }, kit.pill("Bỏ theo dõi") { forget(a) }).toTypedArray()), 16)
     }
 
