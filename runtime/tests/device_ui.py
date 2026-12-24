@@ -56,7 +56,8 @@ def test_ui(serial,embedded=False):
             params={"display_id":z.did,"package":PKG}
             observations = 0
             unavailable = 0
-            def wait(predicate,timeout=7):
+            def wait(predicate,timeout=7,of=lambda n:True):
+                """Until the screen shows it and the nodes in question have stopped moving."""
                 nonlocal observations, unavailable
                 end=time.monotonic()+timeout
                 previous=None;since=None
@@ -68,7 +69,7 @@ def test_ui(serial,embedded=False):
                         observations += 1
                         left,top,right,bottom=frame["geometry"]["window_bounds"]
                         visible=[n for n in frame["nodes"] if left<=n["bounds"][0]<right and top<=n["bounds"][1]<bottom]
-                        geometry=[(n["view_id"],n["bounds"]) for n in visible]
+                        geometry=[(n["view_id"],n["bounds"]) for n in visible if of(n)]
                         if predicate(visible):
                             if previous!=geometry or since is None:since=time.monotonic()
                             elif time.monotonic()-since>=.35:return frame
@@ -83,7 +84,8 @@ def test_ui(serial,embedded=False):
             def visible(label):
                 return wait(lambda nodes:any(n["text"]==label for n in nodes))
             def tap(label):
-                f=wait(lambda nodes:any(says(n["text"],label) for n in nodes))
+                # The page of running work changes all the time, so only the control has to stand still.
+                f=wait(lambda nodes:any(says(n["text"],label) for n in nodes),of=lambda n:says(n["text"],label))
                 # The count can change between the look and the touch, so touch the control that was seen.
                 node,=[n for n in f["nodes"] if says(n["text"],label) and n.get("clickable") and n.get("enabled")]
                 return call("act",{**params,"snapshot":f["snapshot"],"node":node["id"],"action":"click","effect":"navigate"})
