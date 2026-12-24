@@ -6,6 +6,7 @@ this prints states only: no address, serial, session link or command.
 """
 import argparse
 from pathlib import Path
+import re
 import subprocess
 import sys
 import time
@@ -17,7 +18,7 @@ RUNTIME = Path.home() / "AI-Workspace/Runtime/POCO-Agent"
 def systemctl(verb, unit, *_):
     if verb != "show":
         return subprocess.run(["sudo", "-n", "systemctl", verb, unit], check=True, timeout=60)
-    text = subprocess.run(["systemctl", "show", "-p", "ActiveState,SubState,NRestarts", unit],
+    text = subprocess.run(["systemctl", "show", "-p", "ActiveState,NRestarts", unit],
                           capture_output=True, text=True, timeout=20).stdout
     return dict(line.split("=", 1) for line in text.splitlines() if "=" in line)
 
@@ -42,11 +43,27 @@ def phone(repair):
     return call, "CONNECTED"
 
 
-def claude_up():
-    state = systemctl("show", UNIT)
-    print(f"Claude Remote Control: {state.get('ActiveState', 'unknown')} ({state.get('SubState', 'unknown')}), "
-          f"{state.get('NRestarts', '?')} automatic restarts")
-    return (state.get("ActiveState"), state.get("SubState")) == ("active", "running")
+def journal():
+    """What the server has logged since it last started. It holds session links: never print it."""
+    text = subprocess.run(["sudo", "-n", "journalctl", "-u", UNIT, "-n", "500", "-o", "cat", "--no-pager"],
+                          capture_output=True, text=True, timeout=20).stdout
+    return text.rpartition(f"Started {UNIT}")[2]
+
+
+def claude_remote():
+    """The server's own last word on its connection. The process also runs without a network."""
+    unit = systemctl("show", UNIT)
+    state = unit.get("ActiveState", "unknown")
+    if state == "active":
+        said = re.findall(r"^\[[^]]+\] (Connected|Reconnecting|Disconnected)\b", journal(), re.M)
+        state = said[-1].lower() if said else "starting"
+    return state, unit.get("NRestarts", "?")
+
+
+def report_claude():
+    state, restarts = claude_remote()
+    print(f"Claude Remote Control: {state}, {restarts} automatic restarts")
+    return state == "connected"
 
 
 def desktop_commander(ask, action="status"):
@@ -60,12 +77,15 @@ def main(argv=None):
 
     if action == "claude":
         systemctl("restart", UNIT)
-        time.sleep(10)
-        return 0 if claude_up() else 1
+        for _ in range(20):
+            time.sleep(2)
+            if claude_remote()[0] == "connected":
+                break
+        return 0 if report_claude() else 1
 
     ask, link = phone(repair=action == "desktop-commander")
     if action == "status":
-        claude_up()
+        report_claude()
     if not ask:
         print(f"Android: not reachable from Debian ({link})")
         return 0 if action == "status" else 1

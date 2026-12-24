@@ -10,6 +10,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import rescue
 
 
+CONNECTED = """[2026-12-24T07:03:07.697Z] Serving /home/x · Spawn mode: same-dir
+[2026-12-24T07:03:10.486Z] Connected · https://example.invalid/private
+"""
+CUT = CONNECTED + "[2026-12-24T07:04:08.730Z] Reconnecting · retrying in 47.4s · disconnected 0s\n"
+
+
 class Phone:
     """Answers `computing` like the app: stop, then start, then connected after a few looks."""
     def __init__(self, phase="connected", looks=2):
@@ -30,13 +36,14 @@ class Phone:
 
 
 class RescueTest(unittest.TestCase):
-    def run_action(self, action, phone=None, unit=None, link="CONNECTED"):
+    def run_action(self, action, phone=None, unit=None, link="CONNECTED", journal=CONNECTED):
         self.commands = []
         def systemctl(*args):
             self.commands.append(args)
-            return unit or {"ActiveState": "active", "SubState": "running", "NRestarts": "0"}
+            return unit or {"ActiveState": "active", "NRestarts": "0"}
         out = io.StringIO()
         with patch.object(rescue, "systemctl", systemctl), patch.object(rescue.time, "sleep"), \
+                patch.object(rescue, "journal", lambda: journal), \
                 patch.object(rescue, "phone", lambda repair: (phone, link if phone else "UNAVAILABLE")), \
                 redirect_stdout(out):
             code = rescue.main([action])
@@ -46,10 +53,24 @@ class RescueTest(unittest.TestCase):
         phone = Phone()
         code, text = self.run_action("status", phone)
         self.assertEqual(code, 0)
-        self.assertIn("Claude Remote Control: active", text)
+        self.assertIn("Claude Remote Control: connected", text)
         self.assertIn("Desktop Commander: connected", text)
         self.assertEqual(phone.actions, ["status"])
         self.assertTrue(all(c[0] == "show" for c in self.commands))
+
+    def test_a_running_server_without_a_network_is_not_called_connected(self):
+        code, text = self.run_action("status", Phone(), journal=CUT)
+        self.assertEqual(code, 0)
+        self.assertIn("Claude Remote Control: reconnecting", text)
+        self.assertEqual(self.run_action("claude", Phone(), journal=CUT)[0], 1)
+
+    def test_a_stopped_server_reports_the_service_not_the_old_line(self):
+        down = {"ActiveState": "inactive", "NRestarts": "0"}
+        self.assertIn("Claude Remote Control: inactive", self.run_action("status", Phone(), down)[1])
+
+    def test_session_links_are_never_printed(self):
+        for text in (CONNECTED, CUT):
+            self.assertNotIn("http", self.run_action("status", Phone(), journal=text)[1])
 
     def test_status_still_answers_without_the_phone(self):
         code, text = self.run_action("status")
@@ -73,8 +94,17 @@ class RescueTest(unittest.TestCase):
     def test_claude_is_restarted_and_must_stay_up(self):
         self.assertEqual(self.run_action("claude", Phone())[0], 0)
         self.assertEqual(self.commands[0], ("restart", rescue.UNIT))
-        down = {"ActiveState": "activating", "SubState": "auto-restart", "NRestarts": "1"}
+        down = {"ActiveState": "activating", "NRestarts": "1"}
         self.assertEqual(self.run_action("claude", Phone(), down)[0], 1)
+
+    def test_an_earlier_run_does_not_count_as_connected(self):
+        log = CONNECTED + f"Stopped {rescue.UNIT} - x\nStarted {rescue.UNIT} - x\nSpawn mode: same-dir\n"
+        with patch.object(rescue.subprocess, "run") as run, \
+                patch.object(rescue, "systemctl", lambda *_: {"ActiveState": "active", "NRestarts": "3"}):
+            run.return_value.stdout = log
+            self.assertEqual(rescue.claude_remote(), ("starting", "3"))
+            run.return_value.stdout = log + CONNECTED
+            self.assertEqual(rescue.claude_remote(), ("connected", "3"))
 
     def test_only_the_listed_actions_run(self):
         with self.assertRaises(SystemExit), patch("sys.stderr", io.StringIO()):
