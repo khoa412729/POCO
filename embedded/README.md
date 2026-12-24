@@ -154,7 +154,7 @@ poco-job status ID      # also: output ID, stop ID, list
 - `exec`, `exec-android` and `exec-android-tcp` on Android use `poco-job serve`: the same over a connection that can drop. The frames are described in the script.
   - The caller connects again for up to two minutes and goes on where it stopped. The way back to Android opens again too. After that it reports `COMMAND_OUTCOME_UNKNOWN` with the id as `job`, for `poco-job follow`.
   - `COMMAND_CUT_OFF` means that the command itself ended early, with the same reasons as above. Nothing runs it again.
-  - Ctrl+C, SIGTERM or closing the output ends the command. A caller that is killed leaves it running.
+  - Ctrl+C, SIGTERM or closing the output ends the command. A caller that is killed leaves it running, and its input ends after five minutes.
   - The record goes as soon as the caller has the result.
   - Without `poco-job` in Debian, or with `"direct": true` in a structured request, the command runs on the connection itself.
 

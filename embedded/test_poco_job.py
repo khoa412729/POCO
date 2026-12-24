@@ -320,6 +320,18 @@ class JobTest(unittest.TestCase):
         self.assertEqual(0, second.finish()["exit_code"])
         self.assertEqual(b"67890done\n", second.got["stdout"])
 
+    def test_input_ends_when_the_caller_does_not_come_back(self):
+        self.env["POCO_JOB_CALLER_SECONDS"] = "1"
+        c = Connection(self, id="one", command="cat; echo end")
+        c.feed(b"some ")
+        c.until(b"some ")
+        time.sleep(1.2)  # as long as it is there, it may take its time
+        c.feed(b"more ")
+        c.until(b"more ")
+        c.drop()
+        self.wait_for((self.jobs / "one/result.json").exists, "the end of the command")
+        self.assertEqual("some more end\n", (self.jobs / "one/stdout").read_text())
+
     def ending_watcher(self, read, answer):
         """A job that ends while a caller is connecting, the way its watcher does it."""
         folder = self.jobs / "one"

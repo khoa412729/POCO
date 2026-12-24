@@ -21,6 +21,7 @@ both sides send frames, and a new connection goes on where the last one stopped:
           t                 stop it          k   the result has arrived, drop the record
     out   h JSON            what it has      x JSON   the result
           o|e LENGTH, data  output, errors   a COUNT  bytes of input it has by now
+A caller that stays away for five minutes ends the input, not the job.
 It exits with 69 when it could not start the command. Only then may the caller start it another way.
 """
 import argparse
@@ -43,6 +44,7 @@ ACCOUNT = pwd.getpwuid(os.getuid())
 ROOT = os.path.join(os.environ.get("HOME") or ACCOUNT.pw_dir, ".local/state/poco-jobs")
 KEEP_SECONDS = 7 * 86400
 STOP_SECONDS = 5
+CALLER_SECONDS = float(os.environ.get("POCO_JOB_CALLER_SECONDS", 300))  # POCO tries for 120
 BUFFER = 1 << 20
 CUT_EXIT = 75
 NOTHING_STARTED = 69
@@ -244,13 +246,14 @@ def watch(record, listener):
     loop.register(listener, selectors.EVENT_READ)
     clients, feeder = {}, None  # what each client sent and nobody has taken yet
     waiting, received, open_input = bytearray(), 0, child.stdin is not None
+    left = time.monotonic()  # when the last feeder went
     if child.stdin:
         os.set_blocking(child.stdin.fileno(), False)
 
     def leave(client):
-        nonlocal feeder
+        nonlocal feeder, left
         if client is feeder:
-            feeder = None
+            feeder, left = None, time.monotonic()
         if client in loop.get_map():
             loop.unregister(client)
         clients.pop(client, None)
@@ -321,12 +324,15 @@ def watch(record, listener):
                 loop.unregister(feeder)
             elif not reading and len(waiting) <= BUFFER:
                 loop.register(feeder, selectors.EVENT_READ)
-        ready = loop.select(None if stop_at is None else max(0, stop_at - time.monotonic()))
+        times = [stop_at] * (stop_at is not None) + [left + CALLER_SECONDS] * (open_input and not feeder)
+        ready = loop.select(max(0, min(times) - time.monotonic()) if times else None)
         if outside:
             os._exit(0)  # Debian is stopping: what the command says now is not its result
         if stop_at is not None and time.monotonic() >= stop_at:
             kill(signal.SIGKILL)
             stop_at = time.monotonic() + STOP_SECONDS
+        if not feeder and time.monotonic() >= left + CALLER_SECONDS:
+            open_input = False
         for key, _ in ready:
             source = key.fileobj
             if source == wake:
