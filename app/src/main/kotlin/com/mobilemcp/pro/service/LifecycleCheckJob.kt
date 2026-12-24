@@ -39,6 +39,7 @@ internal object LifecycleSchedule {
             addProperty("scheduled",job!=null)
             addProperty("periodic",job?.isPeriodic==true)
             if(job?.isPeriodic==true)addProperty("interval_ms",job.intervalMillis)
+            if(job!=null)addProperty("auto_update",job.extras.getBoolean("auto_update"))
             prefs(c).getString("last_result",null)?.let{add("last_result",JsonParser.parseString(it))}
         }
     }
@@ -62,10 +63,11 @@ class LifecycleCheckJob:JobService(){
         task=executor.submit {
             try {
                 val auto=params.extras.getBoolean("auto_update")
-                val cache=java.io.File(filesDir,"lifecycle-cache").takeIf{auto || params.extras.getBoolean("deep")}
+                val deep=params.extras.getBoolean("deep")
+                val cache=java.io.File(filesDir,"lifecycle-cache").takeIf{auto || deep}
                 val result=checkResult({stopped.get()}) {
                     val lifecycle=ApplicationLifecycle(applicationContext)
-                    if(cache!=null) lifecycle.reconcileAll(cache.apply{mkdirs()},auto) else lifecycle.checkAll()
+                    if(cache!=null) lifecycle.reconcileAll(cache.apply{mkdirs()},auto,deep) else lifecycle.checkAll()
                 } ?: return@submit
                 LifecycleSchedule.record(applicationContext,result)
                 if(cache!=null)keepOnlyNamed(cache,result)

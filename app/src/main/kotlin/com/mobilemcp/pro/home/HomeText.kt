@@ -67,6 +67,8 @@ internal class Past(val title: String, val result: String, val at: Long, val fin
     companion object {
         fun of(jobs: List<JobLine>, work: List<Work>): List<Past> = (jobs.filter { !it.running }.map { Past(it.title, it.result, it.updated, it.finished, Where.SCREEN, it) } +
             work.map { Past(it.title, (WorkWords.tools(it.names)?.let { t -> "$t · " } ?: "") + it.where.label + (it.from?.let { f -> " · gửi $f" } ?: "") + (if (it.times > 1) " · ${it.times} lần" else "") + (if (it.fine) "" else " · không xong"), it.until, it.fine, it.where) }).sortedByDescending { it.at }
+        /** The same for something that began then, or was kept then. */
+        fun since(at: Long, now: Long = System.currentTimeMillis()): String = if (now - at < 60_000) "mới đây" else ago(at, now)
         fun ago(at: Long, now: Long = System.currentTimeMillis()): String {
             val s = (now - at) / 1000; val day = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.ROOT)
             return when { s < 60 -> "vừa xong"; s < 3600 -> "${s / 60} phút trước"; day.format(at) == day.format(now) -> java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(at); else -> java.text.SimpleDateFormat("dd/MM", java.util.Locale.ROOT).format(at) }
@@ -178,7 +180,10 @@ internal object Failed {
         "VM_START_FAILED" to "Debian chưa khởi động được.", "VM_OPEN_FAILED" to "Chưa mở được Terminal.", "INSTALL_FAILED" to "Android không cài được bản này.", "INSTALL_CANCELLED" to "Lần cài đã bị huỷ.",
         "NO_RELEASE" to "Nguồn này chưa có bản phát hành nào phù hợp.", "SOURCE_NOT_FOUND" to "Nguồn này không có ứng dụng cần tìm.", "SOURCE_REFUSED" to "Nguồn này từ chối trả lời. Thử lại sau.",
         "NETWORK_UNAVAILABLE" to "Nguồn này không trả lời. Thử lại sau.", "APP_ON_MAIN_SCREEN" to "Ứng dụng này đang mở trên màn hình của bạn.",
-        "STATE_MISMATCH" to "Thứ này vừa thay đổi. Mở lại trang rồi thử lại.")
+        "STATE_MISMATCH" to "Thứ này vừa thay đổi. Mở lại trang rồi thử lại.", "INSTALL_NOT_ALLOWED" to "Android chưa cho app này cài ứng dụng.",
+        "NOT_CONFIGURED" to "Máy này chưa cài Debian.", "CONNECTION_LOST" to "Mất kết nối với Debian giữa chừng. Xem lại kết quả rồi hẵng thử lại.", "COMMAND_OUTCOME_UNKNOWN" to "Debian không báo lại kết quả. Xem lại rồi hẵng thử lại.",
+        "ECONNREFUSED" to "Debian chưa trả lời.", "EHOSTUNREACH" to "Debian chưa trả lời.", "ETIMEDOUT" to "Debian chưa trả lời.", "GUEST_ROUTE_UNAVAILABLE" to "Debian chưa trả lời.", "AUTH_FAILED" to "Debian không nhận khoá của app.",
+        "ENOSPC" to "Hết chỗ trống.", "DEBIAN_REFUSED" to "Debian không làm được việc này.", "EACCES" to "Debian không cho đọc hoặc ghi ở đó.", "EEXIST" to "Ở đó đã có tệp trùng tên.", "ENOENT" to "Tệp này không còn ở đó.")
     fun words(code: String?, behind: String): String {
         fun has(vararg w: String) = w.any { it.lowercase() in behind.lowercase() }
         return "Chưa làm được. " + when {
@@ -188,8 +193,28 @@ internal object Failed {
             has("SocketTimeout", "timed out") -> "Chờ quá lâu mà không có trả lời."
             has("ConnectException", "SocketException", "SSLException", "SSLHandshake") -> "Máy chủ không trả lời."
             has("No APK") -> "Nguồn này không có tệp APK."
+            has("Permission denied", "PermissionError") -> "Debian không cho đọc hoặc ghi ở đó."
+            has("No space left") -> "Hết chỗ trống."
+            has("Invalid APK", "ZipException") -> "Tệp này không phải gói cài đọc được."
+            has("does not list its versions") -> "Nguồn này không có danh sách phiên bản để chọn."
             code == "OUTCOME_UNCERTAIN" -> return "App không chắc đã xong chưa. Xem lại kết quả trước khi thử lại."
             else -> byCode[code] ?: ("Mã lỗi: " + (code ?: behind.substringBefore(' ').ifEmpty { "không rõ" }) + ".")
         }
+    }
+}
+
+/** Why Android did not install a package, from its own message. */
+internal fun installWhy(message: String?): String {
+    fun has(vararg w: String) = w.any { it in message.orEmpty() }
+    return when {
+        has("VERSION_DOWNGRADE") -> "Bản này cũ hơn bản trong máy, Android không cho cài đè."
+        has("UPDATE_INCOMPATIBLE", "signatures do not match", "SHARED_USER_INCOMPATIBLE") -> "Bản trong máy do người khác ký, Android không cho cài đè. Phải gỡ bản cũ trước."
+        has("source permission required") -> "Android chưa cho app này cài ứng dụng."
+        has("INSUFFICIENT_STORAGE") -> "Máy không đủ chỗ trống."
+        has("NO_MATCHING_ABIS", "OLDER_SDK", "NEWER_SDK", "CPU_ABI_INCOMPATIBLE") -> "Gói này không hợp với máy."
+        has("MISSING_SPLIT") -> "Thiếu một phần của gói cài."
+        has("INVALID_APK", "PARSE_FAILED") -> "Gói này bị hỏng."
+        has("INSTALL_FAILED_ABORTED", "rejected") -> "Bạn đã không cho cài."
+        else -> "Android không cài được bản này."
     }
 }

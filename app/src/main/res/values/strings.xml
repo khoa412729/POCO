@@ -4,4 +4,5 @@
     <string name="accessibility_service_description">Cho phép AI bạn đã kết nối đọc nội dung màn hình, nhập chữ, chạm, vuốt và chụp màn hình thay bạn. Tắt Trợ năng hoặc bấm Ngắt trong app để thu lại quyền này.</string>
     <string name="notification_channel_name">Đang chạy</string>
     <string name="notification_channel_description">Cho biết AI đang làm gì trên máy này</string>
+    <string name="share_words">Đọc chữ trong ảnh</string>
 </resources>

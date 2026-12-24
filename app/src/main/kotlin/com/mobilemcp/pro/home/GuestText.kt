@@ -1,0 +1,84 @@
+package com.mobilemcp.pro.home
+
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import java.time.Instant
+
+/** One command in Debian's own log of jobs, as the owner reads it. */
+internal class GuestJob(r: JsonObject) {
+    val id = r.word("id"); val command = r.word("command"); val state = r.word("state")
+    val title = r.word("title").ifEmpty { command.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty().trim().take(120) }
+    val running get() = state == "running"
+    val created = time(r.word("created")); val ended = time(r.word("ended"))
+    private val code = r["exit_code"]?.takeIf { it.isJsonPrimitive }?.asInt
+    val fine get() = running || state == "done" && code == 0
+    val result: String = (if (ended >= created && created > 0) " sau " + JobLine.span(ended - created) else "").let { after ->
+        when (state) {
+            "running" -> "Đang chạy"; "stopped" -> "Đã dừng$after"
+            "done" -> if (code == 0) "Xong$after" else if (code == null) "Bị ngắt giữa chừng$after" else "Lỗi$after, mã $code"
+            "failed" -> "Không chạy được" + r.word("error").let { if (it.isEmpty()) "" else ": $it" }
+            "cut" -> if (r.word("reason") == "debian_stopped") "Đứt giữa chừng vì Debian tắt" else "Đứt giữa chừng, có thể do máy thiếu bộ nhớ"
+            else -> "Chưa rõ kết quả"
+        }
+    }
+    private fun time(t: String) = runCatching { Instant.parse(t).toEpochMilli() }.getOrDefault(0L)
+}
+
+/** Claude in Debian, the way in that does not need this app. */
+internal enum class ClaudeHere(val words: String) {
+    ON("Đang chạy"), NO_NETWORK("Đang chờ có mạng"), STARTING("Đang khởi động"), OFF("Đang tắt"), ABSENT("Chưa cài trong Debian")
+}
+internal class ClaudeSeen(val state: ClaudeHere, val since: Long)
+
+internal class GuestItem(val name: String, val dir: Boolean, val size: Long, val at: Long)
+internal class GuestFolder(val path: String, val parent: String?, val items: List<GuestItem>) { fun at(name: String) = path.trimEnd('/') + "/" + name }
+
+/** What the pages ask Debian, and how they read its answers. */
+internal object Guest {
+    const val JOBS = "poco-job list"
+    private const val SERVICE = "poco-claude-remote.service"
+    /** The last line counts its processes: the wrapper starts the server only once there is a network. */
+    const val CLAUDE = "systemctl show $SERVICE -p LoadState -p ActiveState -p SubState -p ActiveEnterTimestamp --timestamp=unix; wc -l 2>/dev/null </sys/fs/cgroup/system.slice/$SERVICE/cgroup.procs || true"
+    const val RESTART_CLAUDE = "sudo -n systemctl restart $SERVICE"
+    /** Where the phone's files arrive. */
+    const val INBOX = "AI-Workspace/Inbox"
+
+    fun quote(s: String) = "'" + s.replace("'", "'\\''") + "'"
+    fun output(id: String) = "poco-job output ${quote(id)} 2>&1 | tail -c 20000"
+    fun stop(id: String) = "poco-job stop ${quote(id)}"
+    fun jobs(out: String): List<GuestJob> = out.lineSequence().mapNotNull { l -> runCatching { GuestJob(JsonParser.parseString(l).asJsonObject) }.getOrNull() }
+        .filter { it.id.isNotEmpty() }.sortedWith(compareBy({ !it.running }, { -it.created })).toList()
+    /** Work in Debian that its log tells of by name is shown once, by that name. What came from afar still says so. */
+    fun once(doing: List<Doing>, running: List<GuestJob>): Pair<List<Doing>, List<Pair<GuestJob, Boolean>>> {
+        fun same(d: Doing, j: GuestJob) = d.way == Way.DEBIAN && kotlin.math.abs(d.since - j.created) < 5000
+        return doing.filter { d -> running.none { same(d, it) } } to running.map { j -> j to doing.any { it.afar && same(it, j) } }
+    }
+    fun claude(out: String): ClaudeSeen {
+        val v = out.lineSequence().filter { '=' in it }.associate { it.substringBefore('=') to it.substringAfter('=') }; val processes = out.trim().lineSequence().last().trim().toIntOrNull()
+        val state = when {
+            v["LoadState"] == "not-found" -> ClaudeHere.ABSENT
+            v["ActiveState"] == "active" -> if (processes == 1) ClaudeHere.NO_NETWORK else ClaudeHere.ON
+            v["ActiveState"] in setOf("activating", "deactivating", "reloading") -> ClaudeHere.STARTING
+            else -> ClaudeHere.OFF
+        }
+        return ClaudeSeen(state, (v["ActiveEnterTimestamp"]?.removePrefix("@")?.toLongOrNull() ?: 0L) * 1000)
+    }
+
+    private const val LOOK = "import json,os,sys\np=os.path.realpath(next((d for d in map(os.path.expanduser,sys.argv[1:]) if os.path.isdir(d)),os.path.expanduser(sys.argv[1])))\nr=[]\nfor e in os.scandir(p):\n if e.name.startswith('.'): continue\n try: s=e.stat(); r.append({'name':e.name,'dir':e.is_dir(),'size':s.st_size,'at':int(s.st_mtime)})\n except OSError: pass\nprint(json.dumps({'path':p,'parent':None if p=='/' else os.path.dirname(p),'items':r}))"
+    /** The first of these folders that is there. */
+    fun look(vararg path: String) = "python3 -I -c ${quote(LOOK)} " + path.joinToString(" ") { quote(it) }
+    fun folder(out: String): GuestFolder {
+        val r = JsonParser.parseString(out).asJsonObject
+        return GuestFolder(r.word("path"), r.word("parent").ifEmpty { null }, r.rows("items").map { GuestItem(it.word("name"), it.yes("dir"), it["size"]?.asLong ?: 0L, (it["at"]?.asLong ?: 0L) * 1000) }
+            .sortedWith(compareBy<GuestItem> { !it.dir }.thenByDescending { if (it.dir) 0L else it.at }.thenBy { it.name.lowercase() }))
+    }
+    /** Makes the folder for the phone's files when it is not there yet, and lists it. */
+    val inbox get() = "mkdir -p ${quote(INBOX)} && " + look(INBOX)
+}
+
+/** The same name, or the next free one like it. */
+internal fun freeName(name: String, taken: Set<String>): String {
+    if (name !in taken) return name
+    val dot = name.lastIndexOf('.').takeIf { it > 0 } ?: name.length
+    return generateSequence(2) { it + 1 }.map { name.substring(0, dot) + " ($it)" + name.substring(dot) }.first { it !in taken }
+}

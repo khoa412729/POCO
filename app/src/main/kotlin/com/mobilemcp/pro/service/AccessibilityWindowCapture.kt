@@ -155,3 +155,15 @@ internal fun AccessibilityRuntime.captureAppWindow(frame: UiFrame, id: String?, 
         bitmap.recycle()
     }
 }
+
+/** One picture of a window for the owner's own page, without the checks a coordinate needs. */
+internal fun AccessibilityRuntime.windowPicture(window: Int, width: Int): Bitmap? {
+    if (Build.VERSION.SDK_INT < 34) return null
+    val shot = requestScreenshot(window)?.result ?: return null
+    try {
+        val hardware = Bitmap.wrapHardwareBuffer(shot.hardwareBuffer, shot.colorSpace) ?: return null
+        val full = try { hardware.copy(Bitmap.Config.ARGB_8888, false) } finally { hardware.recycle() } ?: return null
+        if (full.width <= width) return full
+        return Bitmap.createScaledBitmap(full, width, maxOf(1, full.height * width / full.width), true).also { full.recycle() }
+    } finally { shot.hardwareBuffer.close() }
+}

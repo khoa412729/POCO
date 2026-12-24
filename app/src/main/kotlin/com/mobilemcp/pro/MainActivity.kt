@@ -118,6 +118,20 @@ internal class MainActivity : AppCompatActivity(), Host {
             say(if (runCatching { NativeCapabilities.rememberTree(this, uri, data.flags) }.isSuccess) "Đã chọn thư mục chung." else "Android không cho dùng thư mục này. Chọn thư mục khác."); reread()
         }
     }
+    private var picked: ((android.net.Uri) -> Unit)? = null
+    private fun took(uri: android.net.Uri?) { val then = picked; picked = null; if (uri != null) then?.invoke(uri) ?: say("Màn hình vừa mở lại nên chưa nhận được. Chọn lại lần nữa nhé.") }
+    private val photos = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { took(it) }
+    private val papers = registerForActivityResult(ActivityResultContracts.OpenDocument()) { took(it) }
+    override fun pick(photo: Boolean, then: (android.net.Uri) -> Unit) {
+        picked = then
+        if (photo) photos.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) else papers.launch(arrayOf("*/*"))
+    }
+    /** A picture shared from another app. Reading it needs no way in, so one the owner cut stays cut. */
+    private fun shared(intent: Intent): Boolean {
+        if (intent.action != Intent.ACTION_SEND) return false
+        val picture = androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, android.net.Uri::class.java) ?: return true
+        sheet?.dismiss(); go(Place.FILES); (page as? FilesPage)?.words(picture); return true
+    }
     private val back = object : OnBackPressedCallback(false) { override fun handleOnBackPressed() = go(if (place.inner) Place.TOOLS else Place.HOME) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -148,11 +162,12 @@ internal class MainActivity : AppCompatActivity(), Host {
         onBackPressedDispatcher.addCallback(this, back)
         go(Place.of(savedInstanceState?.getString("page") ?: intent.getStringExtra("page")), first = true)
         // Opening the app connects. A screen rebuilt after a turn or a theme change leaves things as the owner left them.
-        if (savedInstanceState == null && ConnectionForegroundService.state != "SHUTTING_DOWN") connect()
+        if (savedInstanceState == null && !shared(intent) && ConnectionForegroundService.state != "SHUTTING_DOWN") connect()
     }
     override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putString("page", place.name) }
     override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent); intent.getStringExtra("page")?.let { if (!prefs.getString("token", null).isNullOrEmpty()) sheet?.dismiss(); go(Place.of(it)) }
+        super.onNewIntent(intent); if (shared(intent)) return
+        intent.getStringExtra("page")?.let { if (!prefs.getString("token", null).isNullOrEmpty()) sheet?.dismiss(); go(Place.of(it)) }
         if (ConnectionForegroundService.state == "STOPPED") connect()
     }
     private fun connect() { ConnectionForegroundService.open(this); if (prefs.getString("token", null).isNullOrEmpty()) askToken() }
@@ -512,7 +527,20 @@ internal class MainActivity : AppCompatActivity(), Host {
                 addView(kit.row(null, name, if (live) "Đang làm" else if (here) "Dừng ở đây" else null, if (here && !live) Look.WAIT else Look.PLAIN, kit.word(if (done != null) JobLine.span(done) else if (passed) "Xong" else if (here) "" else if (job.running) "Sắp tới" else "Chưa làm", 15f, kit.regular, Ink.SOFT), lead).apply { minimumHeight = kit.dp(58) }, wide)
             }
         }, wide)
-        if (job.running) list.addView(kit.pills(kit.pill("Dừng lại", ruby = true) { stop(job); close() }), LinearLayout.LayoutParams(-1, -2).apply { topMargin = kit.dp(16) })
+        val under = LinearLayout.LayoutParams(-1, -2).apply { topMargin = kit.dp(16) }; val saved = NativeJobEngine.get(app).saved
+        if (job.running) list.addView(kit.pills(kit.pill("Dừng lại", ruby = true) { stop(job); close() }), under)
+        else if (saved.has(job.id)) list.addView(kit.pills(kit.pill("Đã lưu, mở để chạy lại", main = true) { close(); go(Place.JOBS); (page as? JobsPage)?.opened(job.id) }), under)
+        else if (saved.holds(job.id)) list.addView(kit.pills(kit.pill("Lưu để chạy lại", main = true) { keep(job) }), under)
+        else list.addView(kit.word("Các bước của tiến trình này không còn trong bộ nhớ, nên không lưu để chạy lại được.", 15f, kit.regular, Ink.SOFT), under)
+    }
+    /** What the job types is written down here, and only because the owner asks for it. */
+    private fun keep(job: JobLine) = sheet("Lưu để chạy lại", "App sẽ giữ từng bước trên máy này, kể cả chữ đã gõ. Sau này bạn bấm là chạy, không cần AI.") {
+        val field = kit.field("Tên").apply { setText(job.title); setSelection(text.length) }; addView(field, LinearLayout.LayoutParams(-1, -2))
+        addView(kit.pills(kit.pill("Lưu", main = true) {
+            val name = field.text.toString().trim(); if (name.isEmpty()) return@pill
+            val done = NativeJobEngine.get(app).saved.save(job.id, name) != null; close(); feel.play(if (done) "done" else "need")
+            say(if (done) "Đã lưu “$name” ở trang Tiến trình." else "Các bước không còn trong bộ nhớ nên chưa lưu được."); reread()
+        }), LinearLayout.LayoutParams(-1, -2).apply { topMargin = kit.dp(16) })
     }
 
     /** The owner picks the metal and how long it rings; every touch here is heard at once. */
