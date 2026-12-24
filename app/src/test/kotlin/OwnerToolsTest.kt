@@ -89,13 +89,37 @@ class OwnerToolsTest {
         assertEquals(listOf(true), Guest.once(listOf(d(Where.DEBIAN, at, true)), listOf(job)).second.map { it.second })
         assertEquals("mới đây", Past.since(at, at + 5000)); assertEquals("5 phút trước", Past.since(at, at + 300_000))
     }
-    @Test fun claudeInDebianSaysHowItIs() {
-        fun told(active: String, sub: String = "running", procs: String = "3", load: String = "loaded") = Guest.claude("LoadState=$load\nActiveState=$active\nSubState=$sub\nActiveEnterTimestamp=@1798106048\n$procs")
-        assertEquals(1_798_106_048_000L, told("active").since); assertEquals(ClaudeHere.ON, told("active").state)
-        assertEquals("the wrapper waits alone for a network", ClaudeHere.NO_NETWORK, told("active", procs = "1").state)
-        assertEquals(ClaudeHere.STARTING, told("activating", "auto-restart").state); assertEquals(ClaudeHere.OFF, told("failed", "failed").state); assertEquals(ClaudeHere.OFF, told("inactive", "dead", "").state)
-        assertEquals(ClaudeHere.ABSENT, told("inactive", "dead", "", "not-found").state)
+    @Test fun anAssistantInDebianSaysHowItIs() {
+        fun told(active: String, sub: String = "running", procs: String = "3", load: String = "loaded") = Guest.helper("LoadState=$load\nActiveState=$active\nSubState=$sub\nActiveEnterTimestamp=@1798106048\n$procs")
+        assertEquals(1_798_106_048_000L, told("active").since); assertEquals(HelperHere.ON, told("active").state)
+        assertEquals("the wrapper waits alone for a network", HelperHere.NO_NETWORK, told("active", procs = "1").state)
+        assertEquals(HelperHere.STARTING, told("activating", "auto-restart").state); assertEquals(HelperHere.OFF, told("failed", "failed").state); assertEquals(HelperHere.OFF, told("inactive", "dead", "").state)
+        assertEquals(HelperHere.ABSENT, told("inactive", "dead", "", "not-found").state)
+        assertEquals(listOf("poco-claude-remote.service", "poco-codex-remote.service"), Helper.values().map { it.service })
+        for (h in Helper.values()) { assertTrue(h.service in h.look); assertEquals("sudo -n systemctl restart ${h.service}", h.restart) }
     }
+    @Test fun aPairingCodeIsReadFromTheLastLine() {
+        val code = Guest.pairing("note\n{\"pairingCode\":\"${"1".repeat(78)}\",\"manualPairingCode\":\"ABCD-E12F\",\"environmentId\":\"x\",\"expiresAt\":1798130760}\n")
+        assertEquals("ABCD-E12F", code.first); assertEquals(1_798_130_760_000L, code.second)
+        assertTrue(runCatching { Guest.pairing("") }.isFailure); assertTrue(runCatching { Guest.pairing("{\"expiresAt\":1}") }.isFailure)
+    }
+
+    // What the owner clears away.
+    @Test fun clearingTheRecordLeavesWhatRunsAndWhatWasSaved() {
+        val journal = folder.newFolder("journal"); val other = "f".repeat(32); val saved = SavedJobs(folder.newFolder("saved")); saved.hold(plan()); saved.save(id, "Chào", 5)
+        for (name in listOf("$id.json", "$id.json.bak", "$other.json", "notes.txt")) java.io.File(journal, name).writeText("{}")
+        assertEquals(1, forgetJobs(journal, setOf(other)))
+        assertEquals(setOf("$other.json", "notes.txt"), journal.list()!!.toSet()); assertEquals(1, saved.all().size)
+        assertEquals("one that runs stays", 0, forgetJobs(journal, setOf(other), other)); assertEquals(1, forgetJobs(journal, emptySet(), other))
+        assertEquals(0, forgetJobs(journal, emptySet(), "../saved/$id")); assertEquals(1, saved.all().size)
+        assertEquals(0, forgetJobs(java.io.File(folder.root, "none"), emptySet()))
+    }
+    @Test fun clearingTheLastCommandsLeavesWhatIsUnderWay() {
+        val under = LiveWork.begin("Đang làm dở", Where.PHONE); LiveWork.end(LiveWork.begin("Đã xong rồi", Where.PHONE), true)
+        LiveWork.forget(); assertEquals(0, LiveWork.recent(System.currentTimeMillis() + 60_000).size)
+        assertTrue(LiveWork.now().any { it.title == "Đang làm dở" }); LiveWork.end(under, true)
+    }
+    @Test fun debianIsAskedToForgetByName() { assertEquals("poco-job remove 'a-1'", Guest.forget("a-1")) }
     @Test fun aFolderInDebianIsReadFoldersFirst() {
         val f = Guest.folder("""{"path":"/home/droid/AI-Workspace","parent":"/home/droid","items":[{"name":"b.txt","size":5,"at":2},{"name":"a.txt","size":9,"at":3},{"name":"Zed","dir":true}]}""")
         assertEquals(listOf("Zed", "a.txt", "b.txt"), f.items.map { it.name }); assertEquals("/home/droid", f.parent); assertEquals("/home/droid/AI-Workspace/a.txt", f.at("a.txt"))

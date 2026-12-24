@@ -383,7 +383,7 @@ internal class MainActivity : AppCompatActivity(), Host {
         val room = (ui.home.height - ui.panel.height) / resources.displayMetrics.density - (if (wide) 20 else 320) - 44 * text
         val rows = if (focus != null || ui.home.height == 0) 0 else min(shot.past.size, (room / (62 * text)).toInt().coerceIn(0, 3)); val list = shot.past.take(rows)
         ui.recent.isVisible = rows > 0; if (!fresh(ui.recent, list.joinToString { it.title + it.result + Past.ago(it.at) }.ifEmpty { "-" }) || rows == 0) return
-        ui.recent.addView(kit.section("Vừa xong", kit.word("Xem tất cả", 15f, kit.bold, Ink.SOFT).apply { gravity = Gravity.CENTER; minHeight = kit.dp(40); setPadding(kit.dp(12), 0, kit.dp(4), 0); setOnClickListener { feel.play("press"); go(Place.JOBS) } }).apply { setPadding(kit.dp(6), 0, kit.dp(4), 0) })
+        ui.recent.addView(kit.section("Vừa xong", kit.link("Xem tất cả") { feel.play("press"); go(Place.JOBS) }).apply { setPadding(kit.dp(6), 0, kit.dp(4), 0) })
         ui.recent.addView(kit.plate().apply { for (p in list) addView(past(p), LinearLayout.LayoutParams(-1, -2)) })
     }
     private fun past(p: Past) = kit.row(if (p.job == null) p.where.icon else null, p.title, p.result, if (p.fine) Look.PLAIN else Look.WAIT, kit.word(Past.ago(p.at), 14f, kit.regular, Ink.DIM),
@@ -528,11 +528,12 @@ internal class MainActivity : AppCompatActivity(), Host {
             }
         }, wide)
         val under = LinearLayout.LayoutParams(-1, -2).apply { topMargin = kit.dp(16) }; val saved = NativeJobEngine.get(app).saved
-        if (job.running) list.addView(kit.pills(kit.pill("Dừng lại", ruby = true) { stop(job); close() }), under)
-        else if (saved.has(job.id)) list.addView(kit.pills(kit.pill("Đã lưu, mở để chạy lại", main = true) { close(); go(Place.JOBS); (page as? JobsPage)?.opened(job.id) }), under)
-        else if (saved.holds(job.id)) list.addView(kit.pills(kit.pill("Lưu để chạy lại", main = true) { keep(job) }), under)
-        else list.addView(kit.word("Các bước của tiến trình này không còn trong bộ nhớ, nên không lưu để chạy lại được.", 15f, kit.regular, Ink.SOFT), under)
+        if (job.running) { list.addView(kit.pills(kit.pill("Dừng lại", ruby = true) { stop(job); close() }), under); return }
+        val again = if (saved.has(job.id)) kit.pill("Đã lưu, mở để chạy lại", main = true) { close(); go(Place.JOBS); (page as? JobsPage)?.opened(job.id) } else if (saved.holds(job.id)) kit.pill("Lưu để chạy lại", main = true) { keep(job) } else null
+        if (again == null) list.addView(kit.word("Các bước của tiến trình này không còn trong bộ nhớ, nên không lưu để chạy lại được.", 15f, kit.regular, Ink.SOFT), LinearLayout.LayoutParams(under))
+        list.addView(kit.pills(*listOfNotNull(again, kit.pill("Xoá khỏi lịch sử") { forget(job) }).toTypedArray()), under)
     }
+    private fun forget(job: JobLine) { close(); (page as? JobsPage)?.forgot(job.id); run("Đang xoá…", { NativeJobEngine.get(app).forget(job.id) }) { feel.play("off"); say("Đã xoá “${job.title}” khỏi lịch sử."); reread() } }
     /** What the job types is written down here, and only because the owner asks for it. */
     private fun keep(job: JobLine) = sheet("Lưu để chạy lại", "App sẽ giữ từng bước trên máy này, kể cả chữ đã gõ. Sau này bạn bấm là chạy, không cần AI.") {
         val field = kit.field("Tên").apply { setText(job.title); setSelection(text.length) }; addView(field, LinearLayout.LayoutParams(-1, -2))

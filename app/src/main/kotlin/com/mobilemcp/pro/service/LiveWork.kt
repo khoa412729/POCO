@@ -52,6 +52,9 @@ internal object LiveWork {
     }
     fun recent(now: Long = System.currentTimeMillis()): List<Work> = synchronized(this) { past.filter { now - it.until >= HOLD_MS } }
 
+    /** The owner clears what is over. What is under way stays. */
+    fun forget() = synchronized(this) { past.clear() }
+
     fun guestSeen(work: List<Work>) { guest = System.currentTimeMillis() to work }
     /** Debian is asked every ten seconds; an answer older than half a minute says nothing about now. */
     fun guest(now: Long = System.currentTimeMillis()) = guest.takeIf { now - it.first < 30_000 }?.second.orEmpty()

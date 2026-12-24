@@ -1,0 +1,21 @@
+[Unit]
+Description=POCO: Codex Remote Control for the owner's ChatGPT app
+Documentation=https://github.com/khoa412729/POCO/blob/main/embedded/README.md#codex-remote-control
+# Outgoing HTTPS only: it opens no port.
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+ConditionPathExists=/home/droid/.local/bin/codex
+
+[Service]
+User=droid
+ExecStart=/bin/sh -c 'cd "$HOME/AI-Workspace/Repositories/POCO-main" && PATH="$HOME/.local/bin:$PATH" exec /usr/local/lib/poco/poco-codex-remote codex'
+ExecStop=/bin/sh -c 'PATH="$HOME/.local/bin:$PATH" exec codex remote-control stop >/dev/null'
+Restart=always
+RestartSec=30s
+TimeoutStopSec=20s
+# A build that runs out of memory must not take the way in with it.
+OOMPolicy=continue
+
+[Install]
+WantedBy=multi-user.target

@@ -68,6 +68,9 @@ internal class Kit(val c: Context) {
         addView(word(title, 17f, bold).apply { ViewCompat.setAccessibilityHeading(this, true) }, LinearLayout.LayoutParams(0, -2, 1f)); end?.let { addView(it) }
     }
 
+    /** What a section's name can carry at its end: one quiet thing to touch. */
+    fun link(label: String, click: () -> Unit) = word(label, 15f, bold, Ink.SOFT).apply { gravity = Gravity.CENTER; minHeight = dp(44); minWidth = dp(48); setPadding(dp(12), 0, dp(4), 0); setOnClickListener { click() } }
+
     /** One line of a plate: a sign, what it is, how it is, and what a touch does. */
     fun row(icon: Int?, title: CharSequence, about: CharSequence? = null, look: Look = Look.PLAIN, end: View? = null, lead: View? = null, click: (() -> Unit)? = null): LinearLayout = LinearLayout(c).apply {
         gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(68); setPadding(dp(14), dp(11), dp(14), dp(11))

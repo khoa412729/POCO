@@ -2,6 +2,7 @@ package com.mobilemcp.pro.home
 
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.mobilemcp.pro.R
 import com.mobilemcp.pro.service.WorkWords
 import com.mobilemcp.pro.service.programsIn
 import java.time.Instant
@@ -30,11 +31,17 @@ internal class GuestJob(r: JsonObject) {
     private fun time(t: String) = runCatching { Instant.parse(t).toEpochMilli() }.getOrDefault(0L)
 }
 
-/** Claude in Debian, the way in that does not need this app. */
-internal enum class ClaudeHere(val words: String) {
+/** An assistant whose own app reaches Debian without this one. */
+internal enum class Helper(val label: String, val app: String, val icon: Int, val service: String) {
+    CLAUDE("Claude", "Claude", R.drawable.home_claude, "poco-claude-remote.service"), CODEX("Codex", "ChatGPT", R.drawable.home_codex, "poco-codex-remote.service");
+    /** The last line counts its processes: beside the wrapper there is a server only once it could start. */
+    val look = "systemctl show $service -p LoadState -p ActiveState -p SubState -p ActiveEnterTimestamp --timestamp=unix; wc -l 2>/dev/null </sys/fs/cgroup/system.slice/$service/cgroup.procs || true"
+    val restart = "sudo -n systemctl restart $service"
+}
+internal enum class HelperHere(val words: String) {
     ON("Đang chạy"), NO_NETWORK("Đang chờ có mạng"), STARTING("Đang khởi động"), OFF("Đang tắt"), ABSENT("Chưa cài trong Debian")
 }
-internal class ClaudeSeen(val state: ClaudeHere, val since: Long)
+internal class HelperSeen(val state: HelperHere, val since: Long)
 
 internal class GuestItem(val name: String, val dir: Boolean, val size: Long, val at: Long)
 internal class GuestFolder(val path: String, val parent: String?, val items: List<GuestItem>) { fun at(name: String) = path.trimEnd('/') + "/" + name }
@@ -42,16 +49,20 @@ internal class GuestFolder(val path: String, val parent: String?, val items: Lis
 /** What the pages ask Debian, and how they read its answers. */
 internal object Guest {
     const val JOBS = "poco-job list"
-    private const val SERVICE = "poco-claude-remote.service"
-    /** The last line counts its processes: the wrapper starts the server only once there is a network. */
-    const val CLAUDE = "systemctl show $SERVICE -p LoadState -p ActiveState -p SubState -p ActiveEnterTimestamp --timestamp=unix; wc -l 2>/dev/null </sys/fs/cgroup/system.slice/$SERVICE/cgroup.procs || true"
-    const val RESTART_CLAUDE = "sudo -n systemctl restart $SERVICE"
+    /** Both are asked in one go. */
+    val HELPERS = Helper.values().joinToString("; echo ---; ") { it.look }
+    fun helpers(out: String): Map<Helper, HelperSeen> = Helper.values().zip(out.split("\n---\n").map(::helper)).toMap()
+    /** Finished ones only; what runs, and what is to run again, stays in the log. */
+    const val FORGET_JOBS = "poco-job clear"
+    /** A code for the ChatGPT app, good for ten minutes. */
+    const val PAIR_CODEX = "PATH=\"\$HOME/.local/bin:\$PATH\" timeout 60 codex remote-control pair --json 2>/dev/null"
     /** Where the phone's files arrive. */
     const val INBOX = "AI-Workspace/Inbox"
 
     fun quote(s: String) = "'" + s.replace("'", "'\\''") + "'"
     fun output(id: String) = "poco-job output ${quote(id)} 2>&1 | tail -c 20000"
     fun stop(id: String) = "poco-job stop ${quote(id)}"
+    fun forget(id: String) = "poco-job remove ${quote(id)}"
     fun jobs(out: String): List<GuestJob> = out.lineSequence().mapNotNull { l -> runCatching { GuestJob(JsonParser.parseString(l).asJsonObject) }.getOrNull() }
         .filter { it.id.isNotEmpty() }.sortedWith(compareBy({ !it.running }, { -it.created })).toList()
     /** Work in Debian that its log tells of by name is shown once, by that name. What came from afar still says so. */
@@ -59,16 +70,19 @@ internal object Guest {
         fun same(d: Doing, j: GuestJob) = d.way == Way.DEBIAN && kotlin.math.abs(d.since - j.created) < 5000
         return doing.filter { d -> running.none { same(d, it) } } to running.map { j -> j to doing.any { it.afar && same(it, j) } }
     }
-    fun claude(out: String): ClaudeSeen {
+    fun helper(out: String): HelperSeen {
         val v = out.lineSequence().filter { '=' in it }.associate { it.substringBefore('=') to it.substringAfter('=') }; val processes = out.trim().lineSequence().last().trim().toIntOrNull()
         val state = when {
-            v["LoadState"] == "not-found" -> ClaudeHere.ABSENT
-            v["ActiveState"] == "active" -> if (processes == 1) ClaudeHere.NO_NETWORK else ClaudeHere.ON
-            v["ActiveState"] in setOf("activating", "deactivating", "reloading") -> ClaudeHere.STARTING
-            else -> ClaudeHere.OFF
+            v["LoadState"] == "not-found" -> HelperHere.ABSENT
+            v["ActiveState"] == "active" -> if (processes == 1) HelperHere.NO_NETWORK else HelperHere.ON
+            v["ActiveState"] in setOf("activating", "deactivating", "reloading") -> HelperHere.STARTING
+            else -> HelperHere.OFF
         }
-        return ClaudeSeen(state, (v["ActiveEnterTimestamp"]?.removePrefix("@")?.toLongOrNull() ?: 0L) * 1000)
+        return HelperSeen(state, (v["ActiveEnterTimestamp"]?.removePrefix("@")?.toLongOrNull() ?: 0L) * 1000)
     }
+
+    /** The code to type, and until when it is good. */
+    fun pairing(out: String): Pair<String, Long> { val r = JsonParser.parseString(out.trim().lines().last()).asJsonObject; return r["manualPairingCode"].asString to r["expiresAt"].asLong * 1000 }
 
     private const val LOOK = "import json,os,sys\np=os.path.realpath(next((d for d in map(os.path.expanduser,sys.argv[1:]) if os.path.isdir(d)),os.path.expanduser(sys.argv[1])))\nr=[]\nfor e in os.scandir(p):\n if e.name.startswith('.'): continue\n try: s=e.stat(); r.append({'name':e.name,'dir':e.is_dir(),'size':s.st_size,'at':int(s.st_mtime)})\n except OSError: pass\nprint(json.dumps({'path':p,'parent':None if p=='/' else os.path.dirname(p),'items':r}))"
     /** The first of these folders that is there. */

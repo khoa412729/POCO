@@ -246,6 +246,29 @@ class JobTest(unittest.TestCase):
         self.assertEqual(("done", 1), tuple(self.status(done)[k] for k in ("state", "runs")))
         self.assertEqual(("running", 1), tuple(self.status(running)[k] for k in ("state", "runs")))
 
+    def test_a_finished_job_can_be_removed_and_a_running_one_stays(self):
+        done, busy = self.run_job("echo kept"), self.run_job("sleep 30")
+        self.tool("follow", done)
+        gone = self.tool("remove", done, busy)
+        self.assertEqual((1, f"poco-job: {busy} is still running\n"), (gone.returncode, gone.stderr))
+        self.assertEqual([busy], [json.loads(line)["id"] for line in self.tool("list").stdout.splitlines()])
+        self.assertFalse((self.jobs / done).exists())
+        self.assertEqual(2, self.tool("remove", done).returncode)
+
+    def test_clear_forgets_what_has_ended_and_nothing_that_is_still_wanted(self):
+        ended, cut, again, busy = (self.run_job(*words) for words in (
+            ["exit 3"], ["sleep 30"], ["--repeat", "1", "sleep 30"], ["sleep 30"]))
+        self.tool("follow", ended)
+        for job in (cut, again):
+            os.kill(self.runner(job), signal.SIGKILL)
+            self.wait_for(lambda: self.status(job)["state"] == "cut")
+        # Its caller is away and comes back for the result.
+        Connection(self, id="fresh", command="echo hello; sleep .2").until(b"hello\n").drop()
+        self.wait_for(lambda: self.status("fresh")["state"] == "done")
+        self.assertEqual(0, self.tool("clear").returncode)
+        left = {json.loads(line)["id"] for line in self.tool("list").stdout.splitlines()}
+        self.assertEqual({again, busy, "fresh"}, left)
+
     def test_records_go_a_week_after_the_job_ended(self):
         old, fresh, running = self.run_job("true"), self.run_job("true"), self.run_job("sleep 20")
         for job in (old, fresh):

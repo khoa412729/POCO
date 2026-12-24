@@ -25,6 +25,11 @@ internal const val JOB_BUDGET_MS=60000L
 internal const val STEP_TIMEOUT_MS=5000L
 internal val jobIdPattern=Regex("[a-f0-9]{32}")
 
+/** Takes jobs out of the record, one or all, but for those in [keep]. An AtomicFile may have left a second file beside each. */
+internal fun forgetJobs(folder: java.io.File, keep: Set<String>, only: String? = null): Int = folder.listFiles().orEmpty()
+    .groupBy { it.name.substringBefore('.') }.filterKeys { it.matches(jobIdPattern) && it !in keep && (only == null || it == only) }
+    .count { (_, files) -> files.map { it.delete() }.any { it } }
+
 /** Existing request schema. */
 internal fun jobStr(o: JsonObject, k: String): String? =
     o.get(k)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
