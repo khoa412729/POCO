@@ -56,6 +56,10 @@ Research-only checkpoint; continued experiments do not imply adopting any backen
 
 - [Reaching the phone without Desktop Commander (2026-12-24)](2026-12-24-POCO-Phase-3-Remote-Access-Survey.md): phase 3 survey and result. What depends on it, four choices, and what was set up and checked after the owner chose.
 
+## Persistent execution
+
+- [Work that survives a cut (2026-12-24)](2026-12-24-POCO-Phase-4-Persistent-Execution-Survey.md): phase 4 survey. What happens to a command when its connection drops, why Debian stopped each time from 21 to 24 December, and four choices.
+
 ## Clean Foundation
 
 - [Items C to F (2026-12-24)](2026-12-24-POCO-Phase-1-C-to-F.md): storage removed with proof, the eight shared primitives on ordinary files, the last old names, and the cause of each open defect.
