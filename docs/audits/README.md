@@ -27,7 +27,7 @@ The first two records are reconstructed from the actual Audit I/II conversation 
 
 ## POCO Local Intelligence research (living evidence index)
 
-- **Start here: [summary for the next agent (17–22 December 2026)](2026-12-22-POCO-Local-Intelligence-Summary.md)** — goal, results, lessons, traps, open questions and where everything is.
+- **Start here: [summary for the next agent (17–24 December 2026)](2026-12-22-POCO-Local-Intelligence-Summary.md)** — goal, results, lessons, traps, open questions and where everything is.
 
 - [Local Intelligence evidence map — 19 Dec 2026](2026-12-19-POCO-Local-Intelligence-Evidence-Map.md): hardware capability map, on-device services, model/backend compatibility, empirical benchmark, resource observations, integration alternatives, blockers and autonomy evidence.
 - [Native accelerator execution](2026-12-19-POCO-Native-Acceleration-Research.md)
@@ -52,6 +52,8 @@ Research-only checkpoint; continued experiments do not imply adopting any backen
 - [Open runtime guards, locked-screen execution and generic-tool agent v20 (2026-12-21)](2026-12-21-POCO-Generic-Agent-v20-Research.md) — runtime guards removed (Android's kept), device-wide offline Nano run, observe/act under keyguard, one generic tool set on unseen tasks: Settings PASS, files and multi-app FAIL by repetition and drift, the browser task PASS once after two tool faults were corrected (§12), the multi-app task in short steps 0/3 with the last run right except for one value (§12); private surfaces reached, evidence redacted.
 
 - [Compiling an LLM for the MT6899 NPU (2026-12-22)](2026-12-22-POCO-NPU-AOT-Research.md) — the generic Qwen3-0.6B is rejected for its format; an own INT8/INT16 build runs fully on the phone's NPU: a 678-token prompt in 0.95 s (CPU 4.1 s), 30 tokens/s decode (CPU 60), about 1/50 of the CPU time. Shell only, 1,024-token context. Qwen3-1.7B also compiled on the phone and runs beside POCO and the Debian VM, at about 8 tokens/s, once a spare copy of 3 GB is released.
+
+- [Gemma 4 E4B on a simulated phone (2026-12-24)](2026-12-24-POCO-Gemma-4-E4B-Cloud-Trial.md) — the tasks given to Nano, repeated in the cloud with E4B and E2B: E4B is right in Settings and the calculator (6 of 6) and finishes none of 6 runs across several apps. Nothing was loaded onto the phone.
 
 ## Remote access
 

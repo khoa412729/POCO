@@ -1,0 +1,16 @@
+#!/usr/bin/mksh
+# Android commands of the simulated phone. State changes are written to $SIM_EVENTS and applied by phone_sim.cjs after the shell call.
+n=${0##*/}; ev(){ print -r -- "$*" >> "$SIM_EVENTS"; }
+PK="com.android.settings com.miui.calculator com.android.chrome com.android.vending com.miui.gallery com.android.deskclock com.miui.notes com.android.camera com.google.android.gm com.google.android.youtube com.miui.weather2 com.mi.android.globalFileexplorer com.android.contacts com.android.mms"
+case $n in
+am) pkg= url= prev=; for x in "$@"; do case $prev in -p) pkg=$x;; -d) url=$x;; -n) pkg=${x%%/*};; esac; prev=$x; done
+  [ "$1" = start ] || { [ "$1" = force-stop ] && { ev stop "$2"; exit 0; }; echo "Unknown command: $1" >&2; exit 255; }
+  if [ -n "$url" ]; then ev url "$url"; echo "Status: ok"; echo "Activity: com.android.chrome/com.google.android.apps.chrome.Main"; exit 0; fi
+  for p in $PK; do [ "$p" = "$pkg" ] && { ev launch "$p"; echo "Starting: Intent { act=android.intent.action.MAIN pkg=$p }"; echo "Status: ok"; echo "Activity: $p/.Main"; exit 0; }; done
+  echo "Starting: Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] pkg=$pkg }"; echo "Error: Activity not started, unable to resolve Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10000000 pkg=$pkg }" >&2; exit 1;;
+input) ev input "$*";;
+pm) case "$1 $2" in "list packages") for p in $PK; do echo "package:$p"; done;; *) echo "Unknown command: $1" >&2; exit 255;; esac;;
+getprop) case "$1" in ro.build.version.release|ro.build.version.release_or_codename) echo 16;; ro.build.version.sdk) echo 36;; ro.build.id) echo BP2A.250605.031.A3;; ro.build.display.id) echo BP2A.250605.031.A3;; ro.product.marketname) echo "POCO X8 Pro";; ro.product.model) echo SIM-X8PRO;; ro.product.brand|ro.product.manufacturer) echo POCO;; ro.mi.os.version.name) echo OS3.0;; ro.mi.os.version.incremental) echo OS3.0.309.0;; "") echo "[ro.build.version.release]: [16]"; echo "[ro.build.version.sdk]: [36]"; echo "[ro.build.id]: [BP2A.250605.031.A3]"; echo "[ro.product.marketname]: [POCO X8 Pro]"; echo "[ro.product.model]: [SIM-X8PRO]";; *) echo;; esac;;
+settings) case "$*" in "get global device_name") echo "X8 Pro";; get*) echo null;; *) echo "Unsupported in the simulation" >&2; exit 1;; esac;;
+*) echo "$n: not available in the simulation" >&2; exit 1;;
+esac
