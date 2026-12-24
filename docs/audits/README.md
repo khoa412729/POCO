@@ -12,15 +12,15 @@ This archive is independent of versioned Sandbox directories.
 | [Audit V](2026-12-15-Audit-V-Source-Build-Provenance.md) | Source identity, build architecture and provenance | Partial full-system audit |
 | [Audit VI](2026-12-15-Audit-VI-UX-Capability-Exposure.md) | UX/UI, capability exposure and human–AI interaction | Partial full-system audit |
 | [Audit VII](2026-12-16-Audit-VII-Capability-Utilization.md) | Utilization, redundancy and real-world value | Partial full-system audit |
-| [Audit VIII](2026-12-16-Audit-VIII-Consolidation-Rebirth.md) | Consolidation, product identity, Rebirth and Codex handoff | Synthesis complete; E2E acceptance open |
+| [Audit VIII](2026-12-16-Audit-VIII-Consolidation-Rebirth.md) | Consolidation, product identity, Rebirth and Codex handoff | Synthesis complete; the later integrated acceptance is [item H, 22 December](../acceptance/2026-12-22-Clean-Foundation-Acceptance.md) |
 
-**Rebirth entrypoint:** [Audit VIII](2026-12-16-Audit-VIII-Consolidation-Rebirth.md). Consolidated findings, candidate work packages and user-led product decisions. Discovery briefing is complete; full system acceptance remains open.
+**Rebirth entrypoint:** [Audit VIII](2026-12-16-Audit-VIII-Consolidation-Rebirth.md). Consolidated findings, candidate work packages and user-led product decisions. The work that followed is phases 1 to 4 of the [Master Plan](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md#execution-grouping-and-roadmap), done since 24 December 2026.
 
 ## User-requested documentation practice
 
 After each audit, save a separate Markdown record in this directory and update this index. Keep previous records; distinguish observed evidence, static inference, hypotheses, actual changes, verification and unresolved issues. Use a date and audit number in the filename. Record source paths and baseline versions where available. Do not report unexecuted tests as PASS. This is a documentation convention, not a runtime restriction or approval gate.
 
-ChatGPT analyzes and verifies; Codex executes technical changes; the user decides product goals and scope.
+When this archive began, ChatGPT analyzed and verified and Codex made the technical changes. Now Codex and Claude Code are equal peers ([AGENTS.md](../../AGENTS.md)). The user decides product goals and scope.
 
 The first two records are reconstructed from the actual Audit I/II conversation and tool results on 2026-12-15. They are not newly executed audits. Audits III–VII contain new live evidence; Audit VIII consolidates findings and rechecks the live baseline. No implementation work was performed to create this archive.
 
@@ -31,6 +31,7 @@ The first two records are reconstructed from the actual Audit I/II conversation 
 
 - [Local Intelligence evidence map — 19 Dec 2026](2026-12-19-POCO-Local-Intelligence-Evidence-Map.md): hardware capability map, on-device services, model/backend compatibility, empirical benchmark, resource observations, integration alternatives, blockers and autonomy evidence.
 - [Native accelerator execution](2026-12-19-POCO-Native-Acceleration-Research.md)
+- [First evidence (17 December)](2026-12-17-POCO-Local-Intelligence-Research.md) and [Qwen3 with several steps (17 December)](2026-12-17-POCO-Qwen3-Multistep-Research.md)
 - [AICore empirical followup](2026-12-17-POCO-AICore-Empirical-Followup.md)
 - [Android & Xiaomi intelligence](2026-12-19-POCO-Android-Intelligence-Research.md)
 - [Custom LLM comparison](2026-12-19-POCO-Custom-LLM-Comparison.md)
@@ -58,11 +59,12 @@ Research-only checkpoint; continued experiments do not imply adopting any backen
 
 ## Persistent execution
 
+- [Android Terminal starting a second VM (2026-12-17)](2026-12-17-Terminal-AVF-lifecycle-collision.md): the first record of `cannot create runner`. POCO's answer to it is in the [Debian guide](../../embedded/README.md#use-the-poco-device).
 - [Work that survives a cut (2026-12-24)](2026-12-24-POCO-Phase-4-Persistent-Execution-Survey.md): phase 4 survey. What happens to a command when its connection drops, why Debian stopped each time from 21 to 24 December, and four choices.
 
 ## Commands
 
-- [Review of every AI Connector command (2026-12-24)](2026-12-24-POCO-Command-Review.md): what was run on the phone, what was wrong and what 5.3.4 changes.
+- [Review of every AI Connector command (2026-12-24)](2026-12-24-POCO-Command-Review.md): what was run on the phone, what was wrong, what 5.4.0 and 5.4.1 changed, and the ten things the owner can now do in the app.
 
 ## Clean Foundation
 

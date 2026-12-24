@@ -12,9 +12,9 @@ Phase 4 is done. Debian notes at its start which jobs a stop cut off, and runs a
 
 **Open**
 
-The release step on main checks the signer against one stored digest ([release stages](poco-continuous-release.md#existing-debian-builder)) and no longer reads the NOVA 5.2.7 APK, which the owner asked on 24 December to delete. `rebirth` at 4930e30 and older commits still read that file, so without it their workflow cannot be run again. The next release brings the new step.
+The release step on main checks the signer against one stored digest ([release stages](poco-continuous-release.md#existing-debian-builder)) and no longer reads the NOVA 5.2.7 APK, which was deleted on 24 December at the owner's word. `rebirth` at 4930e30 and older commits still ask for that file, so their workflow cannot be run again. The next release brings the new step.
 
-Phase 3 is done: on 24 December the owner's own use from the Claude app with Desktop Commander switched off, a Debian restart and a Wi-Fi change all worked. Nothing waits for the owner: on 24 December the owner settled the runner's name (it stays), the old APKs and the research models ([items C to F](audits/2026-12-24-POCO-Phase-1-C-to-F.md)). The owner directed on 21 December that an issue that has not recurred for a while moves to monitoring instead of further fixing.
+Phase 3 is done: on 24 December the owner's own use from the Claude app with Desktop Commander switched off, a Debian restart and a Wi-Fi change all worked. The new pages of 5.4 wait for the owner's first look, above all the picture of the hidden screen. Nothing else waits: on 24 December the owner settled the runner's name (it stays), the old APKs and the research models ([items C to F](audits/2026-12-24-POCO-Phase-1-C-to-F.md)). The owner directed on 21 December that an issue that has not recurred for a while moves to monitoring instead of further fixing.
 
 **Monitor** (reopen if it recurs)
 1. Connections between Android and Debian drop when the phone changes its network ([guest guide](../embedded/README.md#guest-system-settings)). Since 08d3a24 this no longer stops Debian. Since 5.3.3 it no longer loses a command either. The drops of 20 December left no trace of a network change in the guest's journal.
