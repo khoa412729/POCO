@@ -50,7 +50,7 @@ internal class JobsPage(host: Host) : Page(host) {
                 if (now.state.stopped) { put(kit.row(R.drawable.home_power, "Đã ngắt kết nối", "AI không vào được máy này nữa.", Look.OFF)); put(kit.under(kit.pill(Act.RECONNECT.label, main = true) { host.act(Act.RECONNECT) })) }
                 else if (!busy) put(kit.row(R.drawable.ic_check, "Không có gì đang chạy", "AI làm gì trên máy này sẽ hiện ở đây ngay lúc đó."))
                 for (d in doing) put(work(d))
-                for ((j, afar) in inside) put(kit.row(R.drawable.home_debian, j.title, "Trong Debian" + (if (afar) " · gửi từ xa" else "") + ". Chạm để xem hoặc dừng", Look.RUN, Since(c, j.created).apply { dress() }) { inDebian(j) })
+                for ((j, afar) in inside) put(kit.row(R.drawable.home_debian, j.title, (j.tools?.let { "$it · " } ?: "") + "Trong Debian" + (if (afar) " · gửi từ xa" else "") + ". Chạm để xem hoặc dừng", Look.RUN, Since(c, j.created).apply { dress() }) { inDebian(j) })
                 if (busy) for (s in shots) screen(s)
             }
         }
@@ -106,7 +106,7 @@ internal class JobsPage(host: Host) : Page(host) {
         val shown = jobs.take(if (allLinux) 60 else 4)
         addView(kit.section("Đã chạy trong Debian"))
         plate {
-            for (j in shown) put(kit.row(R.drawable.home_debian, j.title, j.result, if (j.fine || j.state == "stopped") Look.PLAIN else Look.WAIT,
+            for (j in shown) put(kit.row(R.drawable.home_debian, j.title, j.result + (j.tools?.let { " · $it" } ?: ""), if (j.fine || j.state == "stopped") Look.PLAIN else Look.WAIT,
                 kit.word(Past.ago(if (j.ended > 0) j.ended else j.created), 14.5f, kit.regular, Ink.DIM)) { inDebian(j) })
             if (jobs.size > shown.size || allLinux) put(kit.pill(if (allLinux) "Thu gọn" else "Xem cả ${jobs.size} việc") { allLinux = !allLinux; debian(jobs) }.apply { background = kit.touch(null, corner = 0) })
         }
