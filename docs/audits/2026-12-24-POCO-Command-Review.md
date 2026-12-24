@@ -10,7 +10,7 @@ Not run, on purpose: sending a message or a reply (stopped by the owner), copyin
 
 ## What was wrong, and what 5.3.4 does
 
-What can be tested without a phone had a failing test before its fix. What only Android can show (the shared folder, `display_id`, song titles, the two controls on the app page, the picture itself) is checked on a running system. In an Android 14 emulator the turned photo, the unknown transfer, the network errors, the daily switch and **Bỏ theo dõi** worked. The rest waits for the phone.
+What can be tested without a phone had a failing test before its fix. What only Android can show (the shared folder, `display_id`, song titles, the two controls on the app page, the picture itself) is checked on a running system. In an Android 14 emulator the turned photo, the unknown transfer, the network errors, the daily switch and **Bỏ theo dõi** worked. The rest is under [On the phone](#on-the-phone).
 
 **Working on the screen**
 
@@ -82,4 +82,24 @@ New for the AI: `apk_versions` lists a source's releases, and `apk_inspect` read
 
 ## On the phone
 
-Not installed yet.
+5.4.0-poco/136 from [10b1a89](https://github.com/khoa412729/POCO/commit/10b1a89) was installed at 21:53 on 24 December by [51607374455](https://github.com/khoa412729/POCO/actions/runs/51607374455). The installed SHA-256 `581d5f49…41981e` equals the signed artifact, and the owner's app stayed in front. The changed runtime files were then copied to Debian: all 79 tracked files match.
+
+| Checked on the phone | Result |
+| --- | --- |
+| Chains on a hidden display | `click`, `long_click`, `scroll_forward`, `scroll_backward` and a field found by its hint work. A step that cannot go on says which one it was and why, and one that was sent without the expected result ends as `OUTCOME_UNCERTAIN` |
+| `double_tap_xy`, swipe, pinch, rotate, three fingers | Each counted once by the test page |
+| Selecting text on a hidden display | The window stayed readable for the 14 s it was watched |
+| `ui_apps` | 3.7 s the first time, 53 ms after that |
+| `intent_settings` with `display_id` | Opened on the hidden display |
+| `apk_versions` | F-Droid, GitHub, GitLab and Codeberg answered in 0.7 to 1.7 s |
+| `NO_RELEASE`, `SOURCE_NOT_FOUND`, `NETWORK_UNAVAILABLE` | Each came for its own cause |
+| Shared folder | `tree_export` gave the real name, `tree_remove` removed the file and said so when asked again |
+| A file into Debian and back | Same SHA-256 |
+| Debian's log and the state of Claude, read as the pages read them | Both answered in 0.9 s |
+| `device_primitives.py`, `device_receipts.py` | Passed. The first of six runs of `device_receipts.py` stopped at an assertion whose line was cut off in the output; the others passed. The cause is not known |
+
+Typing through the keyboard on a hidden display still fails while the owner uses another app, as before.
+
+The pages were looked at in the emulator only, because tests do not open the app in front of the owner. The picture of the hidden screen could not be seen there: Android leaves an emulator's extra display out of what accessibility reads. On the phone the screenshot command for such a window works, so the picture waits for the owner's first look.
+
+**Found after the install.** A command that the AI sends to Debian without a name stood in **Tiến trình** as its raw text, starting with a line of the app's own. 5.4.1 says what it does ("Đẩy mã lên GitHub", "Xem tệp") and leaves the text to the sheet. It is not installed yet.

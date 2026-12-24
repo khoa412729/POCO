@@ -2,12 +2,18 @@ package com.mobilemcp.pro.home
 
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.mobilemcp.pro.service.WorkWords
+import com.mobilemcp.pro.service.programsIn
 import java.time.Instant
 
 /** One command in Debian's own log of jobs, as the owner reads it. */
 internal class GuestJob(r: JsonObject) {
-    val id = r.word("id"); val command = r.word("command"); val state = r.word("state")
-    val title = r.word("title").ifEmpty { command.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty().trim().take(120) }
+    val id = r.word("id"); val state = r.word("state")
+    /** As it was sent: the line that shows it the way back to Android is the app's own. */
+    val command = r.word("command").replace(Regex("^export POCO_ANDROID_SOCKET=.*;\\n"), "")
+    private val names = programsIn(command)
+    val title = r.word("title").ifEmpty { WorkWords.programs(names) }
+    val tools = WorkWords.tools(names)
     val running get() = state == "running"
     val created = time(r.word("created")); val ended = time(r.word("ended"))
     private val code = r["exit_code"]?.takeIf { it.isJsonPrimitive }?.asInt

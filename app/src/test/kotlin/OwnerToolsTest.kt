@@ -56,13 +56,25 @@ class OwnerToolsTest {
     // Debian's own work.
     @Test fun aJobInDebianIsToldInPlainWords() {
         fun job(rest: String) = GuestJob(obj("""{"id":"1224-101500-ab12","title":null,"command":"npm test\nxong","cwd":"/home/droid","created":"2026-12-24T03:15:00Z","runs":1,"repeat":0,$rest}"""))
-        val run = job(""""state":"running""""); assertTrue(run.running); assertEquals("npm test", run.title); assertEquals(1_798_082_100_000L, run.created)
+        val run = job(""""state":"running""""); assertTrue(run.running); assertEquals("Cài hoặc chạy gói Node", run.title); assertEquals(1_798_082_100_000L, run.created)
         assertEquals("Xong sau 2 phút", job(""""state":"done","exit_code":0,"signal":null,"ended":"2026-12-24T03:17:00Z"""").result)
         val bad = job(""""state":"done","exit_code":2,"signal":null,"ended":"2026-12-24T03:17:00Z""""); assertEquals("Lỗi sau 2 phút, mã 2", bad.result); assertFalse(bad.fine)
         assertEquals("Bị ngắt giữa chừng sau 2 phút", job(""""state":"done","exit_code":null,"signal":"KILL","ended":"2026-12-24T03:17:00Z"""").result)
         assertEquals("Đã dừng sau 2 phút", job(""""state":"stopped","exit_code":null,"signal":"TERM","ended":"2026-12-24T03:17:00Z"""").result)
         assertEquals("Đứt giữa chừng vì Debian tắt", job(""""state":"cut","reason":"debian_stopped"""").result); assertEquals("Đứt giữa chừng, có thể do máy thiếu bộ nhớ", job(""""state":"cut","reason":"killed"""").result)
         assertEquals("Không chạy được: không có quyền", job(""""state":"failed","error":"không có quyền"""").result)
+    }
+    @Test fun aJobWithoutANameIsCalledByWhatItDoes() {
+        fun job(command: String) = GuestJob(JsonObject().apply { addProperty("id", "a"); addProperty("command", command); addProperty("state", "running") })
+        val sent = job("export POCO_ANDROID_SOCKET='/tmp/poco-android.8y1Va94t/android.sock' NOVA_ANDROID_SOCKET='/tmp/poco-android.8y1Va94t/android.sock';\ncd ~/x; git push -q origin main")
+        assertEquals("Đẩy mã lên GitHub", sent.title); assertEquals("the way back to Android is not the sender's", "cd ~/x; git push -q origin main", sent.command)
+        val look = job("ls -la ~/ra; wc -l ~/ra/*.py"); assertEquals("Xem tệp", look.title); assertEquals("ls, wc", look.tools); assertEquals("Chạy lệnh", job("read word; printf x").title)
+    }
+    @Test fun aCommandGivesUpTheNamesOfItsPrograms() {
+        assertEquals(listOf("device_ui.py"), programsIn("sudo timeout 60 python3 -u tests/device_ui.py --key hunter"))
+        assertEquals(listOf("cat", "ls"), programsIn("cat <<EOF > /tmp/x\npassword hunter\nEOF\nls")); assertEquals(listOf("sleep"), programsIn("sleep 20"))
+        assertEquals(listOf("git push", "gh pr"), programsIn("bash -lc 'cd x && git push && A=1 gh pr view \"a;b\"'")); assertEquals(listOf("python3"), programsIn("python3 -m unittest 2>&1"))
+        assertEquals(listOf("poco-job", "head"), programsIn("poco-job list 2>/dev/null | head -4 # note; rm x")); assertEquals(emptyList<String>(), programsIn("cd x"))
     }
     @Test fun debiansJobsPutWhatRunsFirst() {
         fun line(id: String, state: String, at: String) = """{"id":"$id","title":"$id","command":"x","created":"2026-12-24T0$at:00:00Z","state":"$state"}"""
