@@ -9,8 +9,8 @@ import com.mobilemcp.pro.service.Readiness
 /** What the owner can do from the home screen. */
 internal enum class Act(val label: String) {
     RECONNECT("Kết nối lại"), TERMINAL("Mở Terminal"), UPDATES("Kiểm tra cập nhật"), STOP_JOB("Dừng việc"), STEPS("Xem các bước"),
-    ACCESSIBILITY("Mở cài đặt để bật"), WIRELESS("Mở phần ADB"), REMOTE_ON("Bật lại"), PAIR("Mở phần liên kết"),
-    START_DEBIAN("Khởi động Debian"), RECHECK("Kiểm tra lại"), BACK("Quay lại")
+    ACCESSIBILITY("Bật Trợ năng"), WIRELESS("Mở phần ADB"), REMOTE_ON("Bật lại"), PAIR("Liên kết"),
+    START_DEBIAN("Bật Debian"), RECHECK("Kiểm tra lại"), BACK("Quay lại")
 }
 
 /** One job as the home screen needs it, read from its receipt. */

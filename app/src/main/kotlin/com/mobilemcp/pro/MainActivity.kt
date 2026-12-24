@@ -78,6 +78,7 @@ class MainActivity : AppCompatActivity() {
     /** The job that just ended, shown whole for a moment before it joins the row below. */
     private var ending: Pair<JobLine, Boolean>? = null
     private var railKey = ""
+    private var fitted = ""
     private val widths = HashMap<String, Pair<Float, Int>>()
     private var sheet: BottomSheetDialog? = null
     private fun dp(n: Number) = (n.toFloat() * resources.displayMetrics.density)
@@ -98,7 +99,8 @@ class MainActivity : AppCompatActivity() {
         ViewCompat.setOnApplyWindowInsetsListener(ui.root) { _, all -> arrange(all.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())); all }
         // Longer words or a larger font take their room from the stone, so the bar below never leaves the screen.
         ui.nav.addOnLayoutChangeListener { _, _, _, _, b, _, _, _, ob -> if (b != ob && b > ui.column.height) ui.root.post { ViewCompat.requestApplyInsets(ui.root) } }
-        ui.root.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob -> if (r - l != or - ol || b - t != ob - ot) ui.root.post { ViewCompat.requestApplyInsets(ui.root); widths.clear(); render() } }
+        ui.root.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob -> if (r - l != or - ol || b - t != ob - ot) ui.root.post { ViewCompat.requestApplyInsets(ui.root); render() } }
+        ui.headline.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or, _ -> if (r - l != or - ol) ui.headline.post { ui.headline.text.toString().takeIf { it.isNotEmpty() }?.let { headline(it) } } }
         ui.name.fontVariationSettings = "'wght' 700, 'wdth' 125"
         // Opening the app connects. A screen rebuilt after a turn or a theme change leaves things as the owner left them.
         if (savedInstanceState == null && ConnectionForegroundService.state != "SHUTTING_DOWN") connect()
@@ -225,9 +227,10 @@ class MainActivity : AppCompatActivity() {
 
     /** The headline stretches or tightens until it fills the line: the font has a width axis. */
     private fun headline(title: String) {
-        val room = ui.headline.width; if (ui.headline.text.toString() == title && widths.containsKey(title)) return
-        val first = ui.headline.text.isEmpty(); ui.headline.text = title; if (room <= 0) { ui.headline.post { widths.remove(title); headline(title) }; return }
-        val (size, wide) = widths.getOrPut(title) {
+        val room = ui.headline.width; val same = ui.headline.text.toString() == title; val key = "$title|$room"; if (same && key == fitted) return
+        val first = ui.headline.text.isEmpty(); ui.headline.text = title; if (room <= 0) return
+        fitted = key
+        val (size, wide) = widths.getOrPut(key) {
             val paint = Paint(Paint.ANTI_ALIAS_FLAG); paint.typeface = ResourcesCompat.getFont(this, R.font.anybody)
             fun fits(sp: Float, w: Int): Boolean { paint.textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, sp, resources.displayMetrics); paint.fontVariationSettings = "'wght' 750, 'wdth' $w"; return paint.measureText(title) <= room - 2 }
             val sp = listOf(50f, 40f, 32f, 26f).firstOrNull { fits(it, 84) } ?: 26f
@@ -235,7 +238,7 @@ class MainActivity : AppCompatActivity() {
             sp to lo
         }
         ui.headline.textSize = size; ui.headline.fontVariationSettings = "'wght' 750, 'wdth' $wide"
-        if (first || !android.animation.ValueAnimator.areAnimatorsEnabled()) return
+        if (first || same || !android.animation.ValueAnimator.areAnimatorsEnabled()) return
         ui.headline.pivotX = 0f; ui.headline.scaleX = 0.55f; ui.headline.alpha = 0.2f
         ui.headline.animate().scaleX(1f).alpha(1f).setDuration(420).setInterpolator(android.view.animation.OvershootInterpolator(1.1f)).start()
     }
@@ -306,7 +309,7 @@ class MainActivity : AppCompatActivity() {
             contentDescription = if (job == null) label else job.title + ", " + label + ". " + job.result
         }
         box.addView(ImageView(this).apply { setImageBitmap(emblem(job)) }, LinearLayout.LayoutParams(dp(60).toInt(), dp(60).toInt()))
-        box.addView(TextView(this).apply { text = label; textSize = 13f; typeface = ResourcesCompat.getFont(context, R.font.be_vietnam_medium); setTextColor(if (on) 0xFFFFF6E9.toInt() else 0xFFA8C9BA.toInt()) })
+        box.addView(TextView(this).apply { text = label; textSize = 13f; gravity = Gravity.CENTER; typeface = ResourcesCompat.getFont(context, R.font.be_vietnam_medium); setTextColor(if (on) 0xFFFFF6E9.toInt() else 0xFFA8C9BA.toInt()) })
         box.addView(View(this).apply { background = GradientDrawable().apply { cornerRadius = dp(2); setColor(if (on) 0xFFFFF6E9.toInt() else Color.TRANSPARENT) } }, LinearLayout.LayoutParams(dp(18).toInt(), dp(3).toInt()).apply { topMargin = dp(3).toInt() })
         ui.rail.addView(box, LinearLayout.LayoutParams(dp(76).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT))
     }
