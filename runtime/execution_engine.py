@@ -102,7 +102,7 @@ def settings_goals():
     return {"settings."+state for state in gr.settings_graph()["states"]}
 def invoke(c,goal):
     """Run one reviewed Settings route and record its receipt and observed edges."""
-    if goal not in settings_goals():raise ValueError("Unknown or unsupported goal")
+    if goal not in settings_goals():raise ValueError("Unknown goal; use one of: "+", ".join(sorted(settings_goals())))
     graph=gr.settings_graph()
     start=time.monotonic()
     try:

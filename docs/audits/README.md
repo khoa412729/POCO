@@ -60,6 +60,10 @@ Research-only checkpoint; continued experiments do not imply adopting any backen
 
 - [Work that survives a cut (2026-12-24)](2026-12-24-POCO-Phase-4-Persistent-Execution-Survey.md): phase 4 survey. What happens to a command when its connection drops, why Debian stopped each time from 21 to 24 December, and four choices.
 
+## Commands
+
+- [Review of every AI Connector command (2026-12-24)](2026-12-24-POCO-Command-Review.md): what was run on the phone, what was wrong and what 5.3.4 changes.
+
 ## Clean Foundation
 
 - [Items C to F (2026-12-24)](2026-12-24-POCO-Phase-1-C-to-F.md): storage removed with proof, the eight shared primitives on ordinary files, the last old names, and the cause of each open defect.

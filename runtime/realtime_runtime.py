@@ -129,7 +129,7 @@ def scoped_label_anchor(f,view_id,label_text):
     return (n.get("class"),view_id,tuple(b))
 def locate_label(c,pkg,label_text,mode="auto",language="eng+vie",*,anchor_view_id=None):
     import native_vision as nv
-    if mode not in {"auto","semantic","visual"}:raise ValueError("Label observation mode")
+    if mode not in {"auto","semantic","visual"}:raise ValueError("Label observation mode must be auto, semantic or visual")
     a=u.Agent(pkg,c);start=now();f=valid(a.observe(True),pkg);window=f["window"];g=f["geometry"]
     if not rt.geometry_valid(f):raise RuntimeError("Geometry unverified")
     if anchor_view_id is not None and mode!="visual":raise ValueError("Anchor requires visual mode")
@@ -292,7 +292,7 @@ def visual_switch_tab(c,pkg,source,target):
         "verify":"selected destination and changed visual frame","visual_delta":delta,"stored_frames":0,
         "stream_action_authorized":False,"elapsed_ms":ms(now()-start)}
 def perception_route(frame,mode):
-    if mode not in {"auto","semantic","visual"}:raise ValueError("Perception mode")
+    if mode not in {"auto","semantic","visual"}:raise ValueError("Perception mode must be auto, semantic or visual")
     if not rt.geometry_valid(frame):raise RuntimeError("Perception scope not verified")
     return select_observation(frame) if mode=="auto" else mode
 def hybrid_perceive(c,pkg,mode):

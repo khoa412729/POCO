@@ -256,3 +256,32 @@ test("Unix transport samples Android clock before dispatch even when guest time 
  assert.equal(seen[2].expiresAtMs,undefined);
  assert.ok(seen[3].expiresAtMs-Date.now()>hostOffset+10000);
 });
+
+test("a click on a label presses the row around it",async()=>{
+ const label={id:"label",text:"Wi-Fi",clickable:false,enabled:true,bounds:[80,120,300,160]};
+ const row={id:"row",clickable:true,enabled:true,bounds:[0,100,700,200]};
+ const page={id:"page",clickable:true,enabled:true,bounds:[0,0,700,900]};
+ const across={id:"across",clickable:true,enabled:true,bounds:[60,0,400,900]};
+ const click=async nodes=>{
+  let pressed;
+  await legacy("click",{text:"Wi-Fi"},async(command,p)=>{
+   if(command==="ui_act"){pressed=p.node;return {status:"DISPATCHED",data:{}};}
+   return {data:{package:"test.app",window:1,snapshot:"s",geometry:{display_id:4},nodes}};
+  },Date.now()+500);
+  return pressed;
+ };
+ assert.equal(await click([row,label]),"row");
+ assert.equal(await click([page,row,label]),"row");
+ assert.equal(await click([row,{...label,clickable:true}]),"label");
+ for(const nodes of [[label],[row,across,label],[row,label,{...label,id:"b"}],[{...row,enabled:false},label]])
+  await assert.rejects(click(nodes),{code:"NODE_NOT_OBSERVED"});
+});
+test("short commands refuse with a code",async()=>{
+ const seen=nodes=>async()=>({data:{package:"test.app",window:1,snapshot:"s",geometry:{display_id:4},nodes}});
+ const button={id:"b",text:"OK",clickable:true,enabled:true,bounds:[0,0,9,9]};
+ await assert.rejects(legacy("click",{text:"No"},seen([button]),Date.now()+500),{code:"NODE_NOT_OBSERVED",message:"Clickable target absent"});
+ await assert.rejects(legacy("click",{text:"OK"},seen([button,{...button,id:"c"}]),Date.now()+500),{code:"NODE_NOT_OBSERVED",message:"Clickable target ambiguous: 2 matches"});
+ await assert.rejects(legacy("scroll",{},seen([button]),Date.now()+500),{code:"NODE_NOT_OBSERVED"});
+ await assert.rejects(legacy("set-text",{text:"a"},seen([button]),Date.now()+500),{code:"EDITOR_REQUIRED"});
+ await assert.rejects(legacy("set-text",{},seen([button]),Date.now()+500),{code:"INVALID_ARGUMENT"});
+});

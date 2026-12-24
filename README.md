@@ -20,7 +20,7 @@ The existing package and update identity are preserved.
 | --- | --- |
 | See what runs now, stop it, or review the steps of an earlier job | **Tiến trình** |
 | Link the remote account, connect ADB, start Debian or open its Terminal | **Công cụ → Kết nối** |
-| Find a project, track its releases, install an update | **Công cụ → Ứng dụng và cập nhật** |
+| Find a project, track its releases, look for new versions once a day, install an update | **Công cụ → Ứng dụng và cập nhật** |
 | Read text in an image, send, verify, delete or exchange files with an Android folder | **Công cụ → Tệp** |
 | Allow Accessibility, notification reading or a shared folder, and choose the sound | **Cài đặt** |
 
@@ -64,6 +64,8 @@ python unified_runtime.py --execute '[{"id":"ready","op":"interaction_status","a
 - `--capabilities` describes the typed interface. `--discover` adds local dependencies, connection state, the native catalog and current readiness. The typed operations, native operations and [client aliases](runtime/commands.json) overlap.
 - `native.catalog.commands` describes every command of the installed app in the same shape as `capabilities`: name, group, arguments with types and whether it only reads. `via` says how to send it: `capability`, `command`, `ui_act`, `job_run`, or as an action of `computing` or `connectivity`. A `?` after a type marks an optional argument.
 - Every answer has one `status`: `COMPLETED`, `DISPATCHED` (Android accepted it, the effect was not checked), `PENDING` (not finished, or its outcome is unknown), `PARTIAL` or `FAILED`. A failure has a short `code`, and `data.argument` names a wrong argument. Compare codes; sentences are for people. Job, install and plan records keep their detailed `state`.
+- `job_run` is a chain of steps in one app that the phone runs by itself: `open`, `click`, `long_click`, `set_text`, `scroll_forward`, `scroll_backward`, `back` and `assert`. Each step has a `post`, which must be on screen before the next one starts. A `target` can be named by its text, its description or, for a field, its hint. A label inside a row stands for the row. A scroll goes on until its `post` is on screen; without a `target` it moves the largest list. A chain that stops says at which step and why in `error`, and `data` has the receipt with `active_step` and `matches`.
+- `--native-cap`, `--native-run`, `--native-status` and `--native-cancel` print one JSON answer. A refusal has `ok: false` and the exit code 1.
 - `core` and the catalog carry `readiness`, the same report the home screen and the notification show: remote access, screen, ADB, app shell, Debian, jobs and permissions, each `ready`, `starting`, `off`, `needs_owner` or `failed`, with a code. It describes and never blocks a command.
 - `--resume ID PLAN` and `--adaptive-resume ID GRAPH` take the original JSON. Each completed step leaves a receipt. Pending typed values are encrypted using a local key and discarded after their last dependency. Keep `.nova-checkpoint.key` together with the private runtime when migrating pending work.
 - `--auto-session paired PACKAGE` prefers Embedded Shell on the enrolled phone and falls back to paired ADB. An explicit serial or endpoint prefers ADB. A switch must reach the same phone. Explicit `--virtual-session`, `--virtual-sdk-session`, `--local-session` and `--physical-session` keep their chosen transport. A foreground target requires explicit physical mode.

@@ -93,8 +93,11 @@ internal object CommandCatalog {
         }
         group("job_run", "jobs", FOREGROUND) {
             act("open", "package display_id:integer? post:object timeout_ms:integer?")
-            act("click", "target:object post:object timeout_ms:integer?")
+            for (op in listOf("click", "long_click")) act(op, "target:object post:object timeout_ms:integer?")
             act("set_text", "target:object expected_before? text post:object timeout_ms:integer?")
+            // Scrolls until post is on screen: the list around target, or without one the largest list.
+            for (op in listOf("scroll_forward", "scroll_backward")) act(op, "target:object? post:object timeout_ms:integer?")
+            act("back", "post:object timeout_ms:integer?")
             read("assert", "post:object timeout_ms:integer?")
         }
 
@@ -104,8 +107,8 @@ internal object CommandCatalog {
             read("network")
             read("audio_get", "stream:$STREAM")
             act("audio_set", "stream:$STREAM volume:integer expected_before:integer", FOREGROUND)
-            act("intent_view", "url package?", FOREGROUND)
-            act("intent_settings", "page package?", FOREGROUND)
+            act("intent_view", "url package? display_id:integer?", FOREGROUND)
+            act("intent_settings", "page package? display_id:integer?", FOREGROUND)
             read("notifications", "package include_text:boolean?", BACKGROUND)
             act("notification_reply", "package key expected_title text", FOREGROUND)
             read("media_list", queue = BACKGROUND)
@@ -127,6 +130,7 @@ internal object CommandCatalog {
             read("tree_list")
             act("tree_import", "source name:filename")
             act("tree_export", "name:filename destination mime")
+            act("tree_remove", "name")
             read("image_info", "name:filename")
             read("image_ocr", "name:filename max_edge:integer?")
             act("image_thumbnail", "name:filename output:filename max_edge:integer")
@@ -216,6 +220,7 @@ internal object CommandCatalog {
 
     private val index = commands.associateBy { it.via to it.op }
     val capabilities: Set<String> = commands.filter { it.via == "capability" }.map { it.op }.toSet()
+    val questions: Set<String> = commands.filter { it.via == "capability" && it.readOnly }.map { it.op }.toSet()
 
     private fun text(p: JsonObject?, key: String): String? =
         p?.get(key)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString

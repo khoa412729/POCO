@@ -17,6 +17,20 @@ private fun JsonObject.flag(k:String)=get(k)?.asBoolean==true
 private fun Context.automationDisplay(p:JsonObject):Int? =
     ManagedSecondaryDisplay.requestedDisplay(p.get("display_id")?.asInt,
         ManagedSecondaryDisplay.peekId(this,ManagedSecondaryDisplay.ANDROID))
+/** Names of installed apps. Reading one opens the app's resources, so each is read once per version. */
+internal class AppNames {
+    private val known=java.util.concurrent.ConcurrentHashMap<String,String>()
+    fun of(key:String,read:(String)->String):String=known.getOrPut(key){read(key)}
+}
+private val appNames=AppNames()
+/** Opens an activity on [display], or says why Android would not. */
+internal fun Context.launchOptions(display:Int,intent:Intent):Bundle {
+    if(getSystemService(android.hardware.display.DisplayManager::class.java).getDisplay(display)==null)
+        throw Refusal(FailureCode.DISPLAY_UNAVAILABLE,"display_id","Requested display unavailable")
+    if(!getSystemService(android.app.ActivityManager::class.java).isActivityStartAllowedOnDisplay(this,display,intent))
+        throw Refusal(FailureCode.DISPLAY_NOT_ALLOWED,"display_id","Android does not allow this activity on requested display")
+    return android.app.ActivityOptions.makeBasic().setLaunchDisplayId(display).toBundle()
+}
 private fun result(id:String?,status:ExecutionStatus=ExecutionStatus.COMPLETED,block:JsonObject.()->Unit):CommandResponse =
     CommandResponse.success(id,JsonObject().apply(block),status)
 
@@ -66,9 +80,13 @@ private fun Context.executeCommand(r:CommandRequest, jobBinding:AccessibilityRun
             "job_run","job_status","job_cancel" -> NativeJobEngine.get(this).handle(r)
             "get_device_info" -> NativeCapabilities.get(this).handle(r.copy(command="capability",params=JsonObject().apply{addProperty("op","device")}))
             "ui_apps" -> {
+                val language=resources.configuration.locales.toLanguageTags()
                 val apps=packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0)
-                    .map{mapOf("package" to it.activityInfo.packageName,"label" to it.loadLabel(packageManager).toString())}
-                    .distinctBy{it["package"]}.sortedBy{it["label"]}
+                    .distinctBy{it.activityInfo.packageName}.map{
+                        // An update moves the app to a new folder, and its name is read again.
+                        val key="${it.activityInfo.name}|${it.activityInfo.applicationInfo.sourceDir}|$language"
+                        mapOf("package" to it.activityInfo.packageName,"label" to appNames.of(key){_->it.loadLabel(packageManager).toString()})
+                    }.sortedBy{it["label"]}
                 CommandResponse.success(id,NativeCapabilities.objectOf("apps" to apps))
             }
             "ui_current","foreground_package" -> {
@@ -93,14 +111,10 @@ private fun Context.executeCommand(r:CommandRequest, jobBinding:AccessibilityRun
                 } else if(display==0) startActivity(intent)
                 else {
                     val requested=display ?: return fail(FailureCode.DISPLAY_UNAVAILABLE, "Requested display unavailable")
-                    val dm=getSystemService(android.hardware.display.DisplayManager::class.java)
-                    if(dm.getDisplay(requested)==null)return fail(FailureCode.DISPLAY_UNAVAILABLE, "Requested display unavailable")
-                    if(!getSystemService(android.app.ActivityManager::class.java).isActivityStartAllowedOnDisplay(this,requested,intent))
-                        return fail(FailureCode.DISPLAY_NOT_ALLOWED, "Android does not allow this activity on requested display")
-                    val options=android.app.ActivityOptions.makeBasic().setLaunchDisplayId(requested)
+                    val options=launchOptions(requested,intent)
                     RequestDeadline.checkTime()
                     if(jobBinding != null && !jobBinding.attached) return missing()
-                    startActivity(intent,options.toBundle())
+                    startActivity(intent,options)
                 }
                 val duration=p.get("wait_ms")?.asLong?:1500L
                 val start=SystemClock.elapsedRealtime();var verified=false
@@ -247,9 +261,9 @@ private fun AccessibilityRuntime.executeUi(r:CommandRequest,p:JsonObject):Comman
             return answer
         }
         val target=frame.targets[p.str("node")]?:return fail(FailureCode.NODE_NOT_OBSERVED, "Node not in observation",true)
-        val n=targetAt(root,target.path)?:return fail(FailureCode.NODE_GONE, "Node no longer exists",true)
+        val n=targetAt(root,target.path)?:run{forgetScreen();return fail(FailureCode.NODE_GONE, "Node no longer exists",true)}
         try{
-            nodeStateError(n,target,actual)?.let { (reason,moved) -> return fail(reason,moved) }
+            nodeStateError(n,target,actual)?.let { (reason,moved) -> forgetScreen();return fail(reason,moved) }
             var verified=false
             var nativeReadback:Boolean?=null
             var accessibilityReadback:Boolean?=null
@@ -340,6 +354,9 @@ private fun AccessibilityRuntime.executeUi(r:CommandRequest,p:JsonObject):Comman
     }finally{root.recycle()}
 }
 
+/** How long a finger stays down unless the caller says. Two slow presses are not a double tap to any app. */
+internal fun gestureMillis(action:String)=when(action){"tap_xy","double_tap_xy"->75L;"long_xy"->650L;else->320L}
+
 private fun AccessibilityRuntime.gesture(id:String?,p:JsonObject,frame:UiFrame,display:Int):CommandResponse {
     fun fail(code:FailureCode,s:String)=CommandResponse.failure(id,code,s)
     val geo=com.google.gson.JsonParser.parseString(frame.geometry).asJsonObject
@@ -357,7 +374,7 @@ private fun AccessibilityRuntime.gesture(id:String?,p:JsonObject,frame:UiFrame,d
         val path=Path().apply{moveTo(points[0].first,points[0].second);for(pt in points.drop(1))lineTo(pt.first,pt.second)}
         builder.addStroke(GestureDescription.StrokeDescription(path,start,duration));total=maxOf(total,start+duration)
     }
-    val action=p.str("action");val duration=p.get("duration")?.asLong?:when(action){"tap_xy"->75L;"long_xy"->650L;else->320L}
+    val action=p.str("action");val duration=p.get("duration")?.asLong?:gestureMillis(action)
     if(action=="gesture_paths_xy"){
         for(s in p.getAsJsonArray("strokes")?:throw InvalidArgument("strokes")){
             val obj=s.asJsonObject

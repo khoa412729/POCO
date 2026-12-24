@@ -8,6 +8,8 @@ internal class ReleaseHealth(context:Context) {
     private fun obj(vararg v:Pair<String,Any?>)=NativeCapabilities.objectOf(*v)
     fun previousTag(pkg:String)=health.getString(pkg,null)?.let{str(JsonParser.parseString(it).asJsonObject,"last_tag")}
     fun record(pkg:String,release:JsonObject?,error:Exception?){
+        // Stopped halfway, so nothing was learnt about the source.
+        if(error is InterruptedException || error is java.io.InterruptedIOException && error !is java.net.SocketTimeoutException)return
         synchronized(health){
             val now=System.currentTimeMillis()
             val old=health.getString(pkg,null)?.let{JsonParser.parseString(it).asJsonObject}?:JsonObject()

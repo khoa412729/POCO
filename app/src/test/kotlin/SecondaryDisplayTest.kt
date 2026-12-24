@@ -20,4 +20,11 @@ class SecondaryDisplayTest {
         for (s in listOf("DISPLAY_ID=0","DISPLAY_ID=-1","DISPLAY_ID=24 extra","unrelated 24","DISPLAY_ID=999999999999999"))
             assertNull(ManagedSecondaryDisplay.parseId(s))
     }
+    @Test fun anAppInFrontOfTheOwnerIsNamedAsTheReason() {
+        ManagedSecondaryDisplay.notInFront("com.example.other","com.example.app")
+        ManagedSecondaryDisplay.notInFront(null,"com.example.app")
+        val e=assertThrows(Refusal::class.java) { ManagedSecondaryDisplay.notInFront("com.example.app","com.example.app") }
+        assertEquals(com.mobilemcp.pro.model.FailureCode.APP_ON_MAIN_SCREEN,e.code)
+        assertTrue("com.example.app" in e.message!!)
+    }
 }

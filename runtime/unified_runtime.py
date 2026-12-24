@@ -111,7 +111,7 @@ def catalog():
             'cancel': '--native-cancel JOB_ID',
             'requires_native_job_revision': 1,
             'scope': 'finite typed jobs; persisted receipts, no automatic replay after process restart',
-            'operations': ['open', 'click', 'set_text', 'assert'],
+            'operations': ['open', 'click', 'long_click', 'set_text', 'scroll_forward', 'scroll_backward', 'back', 'assert'],
             'list': {'op': 'job_list', 'offset': 0},
         },
         'arbitrary_action_api': False,
@@ -472,8 +472,11 @@ def serve_virtual(serial,package,*,sdk_controls=False,auto=False,local=False,phy
                         response["reobserve_required"]=True
                 print(json.dumps(response),flush=True)
             except Exception as e:
-                response={"ok":False,"error":str(e)[:180]}
+                response={"ok":False,"error":str(e)[:500]}
                 if u.failure_code(e):response["code"]=u.failure_code(e)
+                # The phone's own receipt: which step stopped, and what it saw.
+                for key in ("status","data"):
+                    if isinstance(e,u.CommandError) and getattr(e,key) is not None:response[key]=getattr(e,key)
                 # Input may have reached Android before the display owner died: never claim either way.
                 if not physical and isinstance(op,str) and op in DISPATCHING:
                     if not dispatching:
@@ -501,6 +504,13 @@ def run_plan(plan,identifier=None,source="direct"):
             with rt.Session() as s:d,out=advance(s.call,plan,d,p)
         return d,out
 
+def native(command,params):
+    """Print the phone's answer. A refusal is an answer too, with its code and receipt, and exits with 1."""
+    try:print(json.dumps(u.invoke(command,params),ensure_ascii=False))
+    except u.CommandError as e:
+        print(json.dumps({"ok":False,"status":e.status,"code":e.code,"error":str(e),"data":e.data},ensure_ascii=False))
+        sys.exit(1)
+
 def main():
     if len(sys.argv)==3 and sys.argv[1]=="--bootstrap-virtual":
         import independent_bootstrap as bootstrap
@@ -511,14 +521,14 @@ def main():
     if len(sys.argv)==3 and sys.argv[1]=="--native-cap":
         p=json.loads(sys.argv[2])
         if not isinstance(p,dict) or not isinstance(p.get("op"),str):raise ValueError("Explicit native capability required")
-        print(json.dumps(u.invoke("capability",p),ensure_ascii=False));return
+        native("capability",p);return
     if len(sys.argv)==3 and sys.argv[1] in {"--native-run","--native-status","--native-cancel"}:
         mode=sys.argv[1]
         if mode=="--native-run":
             plan=json.loads(sys.argv[2])
             if not isinstance(plan,dict) or not isinstance(plan.get("job_id"),str):raise ValueError("Explicit job_id required")
-            print(json.dumps(u.invoke("job-run",plan),ensure_ascii=False));return
-        print(json.dumps(u.invoke("job-status" if mode=="--native-status" else "job-cancel",{"job_id":sys.argv[2]}),ensure_ascii=False));return
+            native("job-run",plan);return
+        native("job-status" if mode=="--native-status" else "job-cancel",{"job_id":sys.argv[2]});return
     if len(sys.argv)==4 and sys.argv[1] in ("--virtual-session","--virtual-sdk-session","--auto-session","--local-session","--physical-session"):
         serve_virtual(sys.argv[2],sys.argv[3],sdk_controls=sys.argv[1]!="--virtual-session",auto=sys.argv[1]=="--auto-session",local=sys.argv[1]=="--local-session",physical=sys.argv[1]=="--physical-session");return
     if sys.argv[1:]==['--skill-context']:print(json.dumps(uhci_context(True),ensure_ascii=True));return

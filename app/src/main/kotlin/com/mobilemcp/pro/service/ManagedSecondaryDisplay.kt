@@ -3,6 +3,7 @@ package com.mobilemcp.pro.service
 import android.content.Context
 import android.hardware.display.DisplayManager
 import android.os.ParcelFileDescriptor
+import com.mobilemcp.pro.model.FailureCode
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -27,10 +28,18 @@ internal object ManagedSecondaryDisplay {
         }
         return null
     }
+    /** One window cannot be on both screens, and the owner's stays where it is. */
+    internal fun notInFront(primary:String?,pkg:String) {
+        if(primary==pkg) throw Refusal(FailureCode.APP_ON_MAIN_SCREEN,"package",
+            "$pkg is open on the owner's screen, so it cannot open on the hidden display. Pass display_id 0 to use it there")
+    }
+    private fun connected(yes:Boolean) {
+        if(!yes) throw Refusal(FailureCode.DISPLAY_UNAVAILABLE,null,"AI Connector is disconnected, so it has no hidden display")
+    }
     internal fun shell(c:Context,args:List<String>):String = EmbeddedShell.spawn(c,args).use { p ->
         p.stdin.close()
         val output=ParcelFileDescriptor.AutoCloseInputStream(p.stdout).bufferedReader().use { it.readText() }
-        check(p.waitFor()==0) { "Android rejected display operation" }
+        if(p.waitFor()!=0) throw Refusal(FailureCode.EXECUTION_FAILED,null,"Android rejected ${args.first().substringAfterLast('/')} on the hidden display")
         output
     }
     internal fun parseId(line:String):Int? = Regex("^DISPLAY_ID=(\\d+)$").matchEntire(line)
@@ -58,7 +67,7 @@ internal object ManagedSecondaryDisplay {
     }
     @Synchronized fun ensure(c:Context,key:String):Int {
         id(c,key)?.let { return it }
-        require(ConnectionForegroundService.policy(c).allowed) { "POCO disconnected" }
+        connected(ConnectionForegroundService.policy(c).allowed)
         c.assets.open("secondary-display/scrcpy-server.jar").close()
         val epoch=generation.get()
         val apk=c.applicationInfo.sourceDir
@@ -75,14 +84,15 @@ internal object ManagedSecondaryDisplay {
             } finally { ready.countDown() }
         },"poco-secondary-output").apply{isDaemon=true;start()}
         try {
-            check(ready.await(RequestDeadline.remaining(18000),TimeUnit.MILLISECONDS)) { "Display startup timeout" }
+            if(!ready.await(RequestDeadline.remaining(18000),TimeUnit.MILLISECONDS))
+                throw Refusal(FailureCode.DISPLAY_UNAVAILABLE,null,"The hidden display did not start in time")
             val display=found.get()
             val s=Session(display,child)
             val deadline=android.os.SystemClock.elapsedRealtime()+RequestDeadline.remaining(2000)
             while(display>0 && !alive(c,s) && android.os.SystemClock.elapsedRealtime()<deadline) Thread.sleep(50)
-            check(display>0 && alive(c,s)) { "Secondary display unavailable" }
+            if(display<=0 || !alive(c,s)) throw Refusal(FailureCode.DISPLAY_UNAVAILABLE,null,"The hidden display did not stay open")
             synchronized(ownership) {
-                check(ConnectionForegroundService.policy(c).allowed && epoch==generation.get()) { "POCO disconnected" }
+                connected(ConnectionForegroundService.policy(c).allowed && epoch==generation.get())
                 sessions[key]=s
             }
             return display
@@ -95,17 +105,16 @@ internal object ManagedSecondaryDisplay {
     @Synchronized fun launch(c:Context,key:String,pkg:String,componentArgs:List<String>):Int {
         val previous=id(c,key)
         val primary=primaryPackage(shell(c,listOf("/system/bin/dumpsys","activity","activities")))
-        check(primary!=pkg) { "Target is already active on the physical display" }
+        notInFront(primary,pkg)
         val display=ensure(c,key)
         try {
             RequestDeadline.checkTime()
-            check(ConnectionForegroundService.policy(c).allowed)
+            connected(ConnectionForegroundService.policy(c).allowed)
             val output=shell(c,listOf("/system/bin/am","start","--display",display.toString())+componentArgs)
-            check(output.lineSequence().none { it.trimStart().startsWith("Error:",true) ||
-                it.trimStart().startsWith("Exception",true) }) { "Android rejected secondary launch" }
-            check(primaryPackage(shell(c,listOf("/system/bin/dumpsys","activity","activities")))!=pkg) {
-                "Android placed the target on the physical display"
-            }
+            output.lineSequence().map { it.trim() }.firstOrNull { it.startsWith("Error:",true) || it.startsWith("Exception",true) }
+                ?.let { throw Refusal(FailureCode.APP_NOT_LAUNCHABLE,"package","Android did not open $pkg on the hidden display: "+it.take(160)) }
+            if(primaryPackage(shell(c,listOf("/system/bin/dumpsys","activity","activities")))==pkg)
+                throw Refusal(FailureCode.DISPLAY_NOT_ALLOWED,"package","Android opened $pkg on the owner's screen instead of the hidden display")
             return display
         } catch(e:Exception) {
             if(previous==null) close(key)

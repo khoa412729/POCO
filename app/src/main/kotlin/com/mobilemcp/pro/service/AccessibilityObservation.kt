@@ -60,9 +60,13 @@ private data class SelectedRoot(
     val bounds: List<Int>?
 )
 
+/** An app's selection handles and toolbars are windows of their own. The one that takes input is the app. */
+internal fun <T> inputWindow(windows: List<T>, focused: (T) -> Boolean): T? = windows.singleOrNull() ?: windows.singleOrNull(focused)
+
 private fun AccessibilityRuntime.virtualWindow(expected: String, displayId: Int): SelectedRoot? {
     if (displayId <= 0) return null
     val all = service.windowsOnAllDisplays
+    val found = mutableListOf<Pair<SelectedRoot, Boolean>>()
     var selected: SelectedRoot? = null
     try {
         for (w in all.get(displayId).orEmpty()) {
@@ -71,16 +75,16 @@ private fun AccessibilityRuntime.virtualWindow(expected: String, displayId: Int)
             try {
                 val actual=root.packageName?.toString() ?: continue
                 if ((expected.isNotBlank() && actual != expected) || !root.isVisibleToUser) continue
-                if (selected != null) return null
                 val bounds = Rect().also { w.getBoundsInScreen(it) }
-                selected = SelectedRoot(root, w.displayId, w.id, bounds.coordinates())
+                found.add(SelectedRoot(root, w.displayId, w.id, bounds.coordinates()) to w.isFocused)
             } finally {
-                if (selected?.root !== root) root.recycle()
+                if (found.lastOrNull()?.first?.root !== root) root.recycle()
             }
         }
-        return selected.also { selected = null }
+        selected = inputWindow(found) { it.second }?.first
+        return selected
     } finally {
-        selected?.root?.recycle()
+        for ((window, _) in found) if (window !== selected) window.root.recycle()
         for (i in 0 until all.size()) all.valueAt(i).forEach { it.recycle() }
     }
 }

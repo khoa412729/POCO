@@ -10,6 +10,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
+import java.util.concurrent.atomic.AtomicBoolean
 
 internal object LifecycleSchedule {
     private const val ID = 51401
@@ -46,26 +47,32 @@ internal object LifecycleSchedule {
         prefs(c).edit().putString("last_result",result.toString()).commit()
     }
 }
+/** What a check found, or why it broke. Null when it was stopped: then the last result stands. */
+internal fun checkResult(stopped:()->Boolean,work:()->JsonObject):JsonObject? {
+    val result=try{work()}catch(e:InterruptedException){return null}
+        catch(e:Exception){JsonObject().apply{addProperty("error",e.message?:e.javaClass.simpleName)}}
+    return if(stopped())null else result
+}
 class LifecycleCheckJob:JobService(){
     private val executor=Executors.newSingleThreadExecutor()
     private var task:Future<*>?=null
+    private var stop=AtomicBoolean()
     override fun onStartJob(params:JobParameters):Boolean {
+        val stopped=AtomicBoolean().also{stop=it}
         task=executor.submit {
             try {
-                val lifecycle=ApplicationLifecycle(applicationContext)
                 val auto=params.extras.getBoolean("auto_update")
-                val result=if(auto || params.extras.getBoolean("deep")) {
-                    lifecycle.reconcileAll(java.io.File(filesDir,"lifecycle-cache").apply{mkdirs()},auto)
-                } else lifecycle.checkAll()
-                if(!Thread.currentThread().isInterrupted)LifecycleSchedule.record(applicationContext,result)
-            } catch(e:Exception) {
-                if(!Thread.currentThread().isInterrupted)LifecycleSchedule.record(applicationContext,JsonObject().apply{addProperty("error",e.message?:e.javaClass.simpleName)})
-            } finally {
-                if(!Thread.currentThread().isInterrupted)jobFinished(params,false)
-            }
+                val cache=java.io.File(filesDir,"lifecycle-cache").takeIf{auto || params.extras.getBoolean("deep")}
+                val result=checkResult({stopped.get()}) {
+                    val lifecycle=ApplicationLifecycle(applicationContext)
+                    if(cache!=null) lifecycle.reconcileAll(cache.apply{mkdirs()},auto) else lifecycle.checkAll()
+                } ?: return@submit
+                LifecycleSchedule.record(applicationContext,result)
+                if(cache!=null)keepOnlyNamed(cache,result)
+            } finally { if(!stopped.get())jobFinished(params,false) }
         }
         return true
     }
-    override fun onStopJob(params:JobParameters):Boolean {task?.cancel(true);return true}
+    override fun onStopJob(params:JobParameters):Boolean {stop.set(true);task?.cancel(true);return true}
     override fun onDestroy(){executor.shutdownNow();super.onDestroy()}
 }

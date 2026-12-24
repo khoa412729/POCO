@@ -54,7 +54,7 @@ internal fun jobSelector(o: JsonObject) {
 private fun <T> inside(path: String, check: () -> T): T = try { check() }
     catch(e: InvalidArgument) { throw InvalidArgument(path+"."+e.argument) }
 
-internal val jobActions = setOf("open","click","set_text","assert")
+internal val jobActions = setOf("open","click","long_click","set_text","scroll_forward","scroll_backward","back","assert")
 internal fun jobValidate(p: JsonObject): List<JsonObject> {
     jobId(p); jobNumber(p,"budget_ms",JOB_BUDGET_MS)
     val steps=p.get("steps")?.takeIf { it.isJsonArray }?.asJsonArray?.map { it.takeIf(JsonElement::isJsonObject)?.asJsonObject }.orEmpty()
@@ -65,11 +65,14 @@ private fun jobStep(s: JsonObject) {
     val kind=jobStr(s,"action")
     needArgument(kind in jobActions,"action")
     jobNumber(s,"timeout_ms",STEP_TIMEOUT_MS)
-    val target=if(kind=="click" || kind=="set_text") jobChild(s,"target") else null
+    val scroll=kind.orEmpty().startsWith("scroll_")
+    // Without a target a scroll moves the largest list on the screen.
+    val target=if(kind in setOf("click","long_click","set_text") || scroll && s.has("target")) jobChild(s,"target") else null
     val post=jobChild(s,"post"); inside("post") { jobSelector(post) }
     if(kind=="open") { jobPackageName(s); jobDisplay(s) }
     if(target==null) return
     inside("target") { jobSelector(target) }
+    if(scroll) needArgument(jobPackageName(target)==jobPackageName(post),"post.package")
     if(kind=="set_text") {
         needArgument(jobStr(s,"text")!=null,"text")
         // The result is checked on the editor that was written.

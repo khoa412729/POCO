@@ -68,7 +68,7 @@ def invoke(action,params=None):
     if r.returncode:
         try:reply=dict(json.loads(r.stderr))
         except (ValueError,TypeError):reply={"error":r.stderr.strip()}
-        raise CommandError({**reply,"error":(reply.get("error") or "Command failed")[:200]})
+        raise CommandError({**reply,"error":(reply.get("error") or "Command failed")[:500]})
     d=json.loads(r.stdout)
     if d.get("ok") is not True:raise RuntimeError("Unverified response")
     return d["data"]

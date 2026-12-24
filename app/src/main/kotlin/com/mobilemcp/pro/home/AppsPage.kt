@@ -39,7 +39,8 @@ internal class AppsPage(host: Host) : Page(host) {
         val s = seen as? Seen; if (s != null) { apps = s.apps; installs = s.installs; for (r in s.last) if (r.word("package") !in found) found[r.word("package")] = r }
         head.fill("${s?.every}|${apps.isEmpty()}|${s?.lastAt?.let { Past.ago(it) }}") {
             put(kit.pills(*listOfNotNull(if (apps.isEmpty()) null else kit.pill("Kiểm tra tất cả", main = true) { all() }, kit.pill("Thêm ứng dụng", main = apps.isEmpty()) { add() }).toTypedArray()), 16)
-            if (s != null && s.every > 0) put(kit.word("Tự tìm bản mới mỗi ${JobLine.period(s.every)}." + (if (s.lastAt > 0) " Lần gần nhất: ${Past.ago(s.lastAt)}." else ""), 15f, kit.regular, Ink.SOFT).apply { setPadding(kit.dp(4), 0, 0, 0) }, 12)
+            if (s != null && (apps.isNotEmpty() || s.every > 0)) put(kit.plate().apply { put(kit.toggle(null, "Tự tìm bản mới",
+                (if (s.every > 0) "Mỗi ${JobLine.period(s.every)} một lần" else "Đang tắt") + (if (s.lastAt > 0) ". Lần gần nhất: ${Past.ago(s.lastAt)}" else ""), s.every > 0) { schedule(it) }) }, 12)
         }
         val order = apps.sortedWith(compareBy({ !fresh(it) }, { it.name.lowercase() }))
         list.fill(order.joinToString { it.pkg + it.version + it.health?.word("last_tag") + it.health?.word("state") + found[it.pkg]?.word("state") + found[it.pkg]?.word("error") } + (s == null)) {
@@ -81,7 +82,7 @@ internal class AppsPage(host: Host) : Page(host) {
 
     private fun all() { host.feel.play("press"); host.run("Đang tìm bản mới cho ${apps.size} ứng dụng…", { cap("apk_check_all").rows("results") }) { got ->
         got.forEach { keep(it.word("package"), it) }; val bad = got.filter { it.word("error").isNotEmpty() }
-        if (got.isNotEmpty() && bad.size == got.size) { host.feel.play("need"); host.say(Failed.words(null, bad[0].word("error"))); return@run }
+        if (got.isNotEmpty() && bad.size == got.size) { host.feel.play("need"); host.say(Failed.words(bad[0].word("code").ifEmpty { null }, bad[0].word("error"))); return@run }
         host.feel.play(if (waiting > 0) "ring" else "done"); host.say((if (waiting > 0) "$waiting ứng dụng có bản mới." else "Không có bản mới nào.") + (if (bad.isNotEmpty()) " ${bad.size} nguồn không trả lời." else ""))
     } }
     private fun check(a: App) { host.close(); host.run("Đang tìm bản mới của ${a.name}…", { cap("apk_check", "package" to a.pkg) }) { found[a.pkg] = it; host.feel.play("ring"); host.say(a.name + ": " + words(a).replaceFirstChar(Char::lowercase)) } }
@@ -89,13 +90,20 @@ internal class AppsPage(host: Host) : Page(host) {
         val state = r.getAsJsonObject("installation")?.word("install_state") ?: r.word("install_state"); if (state == "SUCCESS") found.remove(a.pkg)
         host.feel.play(if (state == "SUCCESS") "done" else "need"); host.say(a.name + ": " + (if (state.isEmpty()) "không có bản mới hơn để cài." else installed(state, state == "PENDING_USER_ACTION").replaceFirstChar(Char::lowercase) + "."))
     } }
+    /** Looking by the clock only finds new versions. Installing one stays with the owner. */
+    private fun schedule(on: Boolean) { host.feel.play("tick"); host.run(if (on) "Đang bật…" else "Đang tắt…", { if (on) cap("apk_schedule", "interval_ms" to DAY) else cap("apk_schedule_cancel") }) {} }
+    private fun forget(a: App) = host.sheet("Bỏ theo dõi ${a.name}?", "App sẽ không tìm bản mới của ứng dụng này nữa. Ứng dụng vẫn còn trong máy.") {
+        put(kit.pills(kit.pill("Bỏ theo dõi", ruby = true) { host.close(); host.run("Đang bỏ theo dõi…", { cap("apk_untrack", "package" to a.pkg) }) { found.remove(a.pkg); host.feel.play("done"); host.say("Đã bỏ theo dõi ${a.name}.") } },
+            kit.pill("Giữ lại") { host.close() }), 16)
+    }
     private fun details(a: App) = host.sheet(a.name, words(a)) {
         put(kit.plate().apply { put(kit.row(null, "Nguồn", a.source.removePrefix("https://")) { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(a.source))) }); put(kit.row(null, "Tên gói", a.pkg)) })
         put(kit.pills(*listOfNotNull(kit.pill("Tìm bản mới", main = !fresh(a)) { check(a) }, if (a.follow) null else kit.pill(if (a.version == null) "Cài đặt" else "Cập nhật", main = fresh(a)) { update(a) },
-            c.packageManager.getLaunchIntentForPackage(a.pkg)?.let { open -> kit.pill("Mở ứng dụng") { c.startActivity(open) } }).toTypedArray()), 16)
+            c.packageManager.getLaunchIntentForPackage(a.pkg)?.let { open -> kit.pill("Mở ứng dụng") { c.startActivity(open) } }, kit.pill("Bỏ theo dõi") { forget(a) }).toTypedArray()), 16)
     }
 
     companion object {
+        private const val DAY = 86_400_000L
         /** A check says a newer version is out, and that version has not been installed since. */
         private fun newer(check: JsonObject?, installed: String?) = check?.word("state") == "UPDATE_AVAILABLE" && check.word("latest_version_normalized").removePrefix("v") != installed?.removePrefix("v")
         private fun last(plan: JsonObject?) = plan?.getAsJsonObject("last_result")?.rows("results").orEmpty()
