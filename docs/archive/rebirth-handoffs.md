@@ -2,6 +2,10 @@
 
 Handoffs moved verbatim from [rebirth.md](../rebirth.md) on 21 December 2026, newest first. Relative links were adjusted for this folder, and each section keeps the time zone it was written in. "The current handoff" means the Current handoff in rebirth.md, which also keeps the 21 December open items. This is evidence, not current instructions: start from the Master Plan's [Current state](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md#current-state).
 
+## Handoff — 24 December 2026, before the new home screen
+
+The phone runs AI Connector 5.2.11-poco/130 from [c64da7b](https://github.com/khoa412729/POCO/commit/c64da7b), installed by [51098824447](https://github.com/khoa412729/POCO/actions/runs/51098824447) at 22:48 on 22 December 2026. The Debian companion got the runtime of 24 December at 02:14:57, plus one test file at 02:17:47 ([items C to F](../audits/2026-12-24-POCO-Phase-1-C-to-F.md)). All 79 tracked files match; the backup is `companion-b164eab-20261223T191457.tar.gz` in the guest's Checkpoints.
+
 ## Handoff — 22 December 2026, consolidated runtime
 
 The phone runs AI Connector 5.2.11-poco/130 from [0e07350](https://github.com/khoa412729/POCO/commit/0e073501fa2c), installed by [50949670879](https://github.com/khoa412729/POCO/actions/runs/50949670879) at 09:06:42 on 22 December 2026. The Debian companion got the consolidated 27-module runtime of that commit at 09:08:53 and the runtime of [8326d21](https://github.com/khoa412729/POCO/commit/8326d2132d6f) at 10:16:52, with the file search fixes, one shared settle loop and working retries for refused clicks; see [phone acceptance](../audits/2026-12-22-POCO-Runtime-Map.md#release-and-phone-acceptance) and [the settle loop](../audits/2026-12-22-POCO-Runtime-Map.md#one-settle-loop).
