@@ -46,5 +46,5 @@ main().then(r=>{if(r)console.log(JSON.stringify(r));}).catch(e=>{
   const source=String(e.stack).split('\n').slice(1,5).map(s=>s.match(/[a-zA-Z0-9_.-]+\.[cm]?js:\d+/)?.[0]).filter(Boolean);
   // An answer from the app: its code, its sentence and what it measured.
   if(e.status)console.log(JSON.stringify({error:e.code||e.name,message:e.message,status:e.status,data:e.data}));
-  else console.log(JSON.stringify({error:e.code||e.level||e.name,syscall,scope,source}));process.exitCode=1;
+  else console.log(JSON.stringify({error:e.code||e.level||e.name,job:e.job,reason:e.reason,syscall,scope,source}));process.exitCode=1;
 });

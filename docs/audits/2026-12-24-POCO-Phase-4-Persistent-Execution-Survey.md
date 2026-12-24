@@ -67,3 +67,13 @@ Phase 4 is done when all of these have been seen on the phone:
 - The same holds for a cloud session through Desktop Commander and for a session in Debian.
 
 Nothing here adds a guard, a limit or a confirmation.
+
+## Result
+
+The owner chose A and B at 16:30 on 24 December. How they work and how to use them is in the [guest guide](../../embedded/README.md#jobs-that-outlive-a-connection). The part in Debian is installed. The app part waits for the next version, 5.3.3, which the owner has not been asked to install yet.
+
+- **B works.** Debian was powered off at 16:54:00 with three jobs running and was up again 5 s later. The job without a mark and a command sent from Android read as cut off because Debian stopped, and neither ran again. The job marked with `--repeat 1` ran a second time in its own folder and ended with its own exit code, 3. The caller on Android heard of the cut at 16:54:05.
+- **A works against forced cuts.** The new client ran on the phone from a temporary folder, next to the installed app. A command that printed a line a second for 20 s and one that asked Android a question nine times lost their connections twice. Both callers received everything and the true exit codes, 7 and 0, and the command had run once. A short command took 878 ms, against 754 ms without a job.
+- **Its own unit instead of `systemd-run`.** `poco-job` moves its watcher into a systemd scope of its own. That way the command keeps the caller's folder and environment, and the output stays with the job.
+- **Found on the way.** Under load, the first version failed while connecting to a command that had just ended, and the client then took it as not started and ran it again. The guest now says explicitly when nothing was started, and only then is a command sent another way.
+- **Not seen yet:** the ten-minute command through a real change from Wi-Fi to mobile data and back. It follows the installation of 5.3.3.

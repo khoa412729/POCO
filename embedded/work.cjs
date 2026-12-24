@@ -99,7 +99,9 @@ function guest(output) {
     const m=/^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(.+)$/.exec(line);if(!m)continue;
     const words=m[5].trim().split(/\s+/),name=base(words[0]).replace(/:$/,'');
     const script=RUNNERS.has(name)?words.slice(1).find(w=>!/^-/.test(w)):undefined;
-    const known=[name,script&&base(script).replace(/\.(c|m)?js$/,'')].find(n=>['claude','codex'].includes(n))??(GUEST.has(name)?name:null);
+    // poco-job only holds a command or waits for one: the command itself is the work.
+    const job=[name,script&&base(script)].includes('poco-job');
+    const known=job?null:[name,script&&base(script).replace(/\.(c|m)?js$/,'')].find(n=>['claude','codex'].includes(n))??(GUEST.has(name)?name:null);
     const service=/\.service$/.test(m[4])&&!/^user@/.test(m[4]);
     rows.set(m[1],{parent:m[2],seconds:Number(m[3]),known:service&&known!=='Runner.Worker'?null:known,words,service});
   }

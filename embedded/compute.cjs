@@ -161,63 +161,182 @@ async function run(c, command, {pty,stdin,stream=false}={}) {
   }
 }
 
-async function runWithAndroidTcp(c, command, opts) {
-  const net = require('node:net');
-  const sockets = new Set();
-  const onConnection = (info, accept, reject) => {
-    if (info.destPort !== 8765) { reject(); return; }
-    const channel = accept();
-    const socket = net.connect(8765, '127.0.0.1');
-    sockets.add(socket);
-    socket.on('error', () => channel.destroy());
-    channel.on('error', () => socket.destroy());
-    socket.on('close', () => { sockets.delete(socket); channel.destroy(); });
-    channel.on('close', () => socket.destroy());
-    channel.pipe(socket).pipe(channel);
-  };
-  c.on('tcp connection', onConnection);
-  try {
-    await promisify(c.forwardIn.bind(c))('127.0.0.1', 8765);
-    try { return await run(c, command, opts); }
-    finally { await promisify(c.unforwardIn.bind(c))('127.0.0.1', 8765); }
-  } finally {
-    c.off('tcp connection', onConnection);
-    for (const socket of sockets) socket.destroy();
-  }
+// Ways back to Android for the time of one command. Each opens again on every connection.
+function relay(open,sockets) {
+  const channel=open(),socket=net.connect(8765,'127.0.0.1');
+  sockets.add(socket);
+  socket.on('error',()=>channel.destroy());
+  channel.on('error',()=>socket.destroy());
+  socket.on('close',()=>{sockets.delete(socket);channel.destroy();});
+  channel.on('close',()=>socket.destroy());
+  channel.pipe(socket).pipe(channel);
 }
-
+function tcpWay() {
+  const sockets=new Set();
+  const arrive=(info,accept,reject)=>info.destPort===8765?relay(accept,sockets):reject();
+  return {
+    command:text=>text,
+    async open(c){c.on('tcp connection',arrive);await promisify(c.forwardIn.bind(c))('127.0.0.1',8765);},
+    async close(c){
+      c.off('tcp connection',arrive);
+      for(const socket of sockets)socket.destroy();
+      await promisify(c.unforwardIn.bind(c))('127.0.0.1',8765);
+    },
+  };
+}
 // A private per-request UNIX socket avoids creating a guest TCP listening
 // port (which Android Terminal would advertise for host forwarding).
 const shellQuote = value => "'" + String(value).replaceAll("'", "'\\''") + "'";
-async function runWithAndroid(c, command, opts) {
-  const net=require('node:net');
+async function socketWay(c) {
   const prepared=await run(c,'mktemp -d /tmp/poco-android.XXXXXXXX');
   if(prepared.exit_code!==0)throw failure('GUEST_SOCKET_SETUP_FAILED');
-  const dir=prepared.stdout.trim();
-  const socketPath=dir+'/android.sock';
-  const sockets=new Set();
-  const onConnection=(info,accept,reject)=>{
-    if(info.socketPath!==socketPath){reject();return;}
-    const channel=accept(),socket=net.connect(8765,'127.0.0.1');
-    sockets.add(socket);
-    socket.on('error',()=>channel.destroy());
-    channel.on('error',()=>socket.destroy());
-    socket.on('close',()=>{sockets.delete(socket);channel.destroy();});
-    channel.on('close',()=>socket.destroy());
-    channel.pipe(socket).pipe(channel);
+  const dir=prepared.stdout.trim(),socketPath=dir+'/android.sock',sockets=new Set();
+  const arrive=(info,accept,reject)=>info.socketPath===socketPath?relay(accept,sockets):reject();
+  return {
+    command:text=>'export POCO_ANDROID_SOCKET='+shellQuote(socketPath)+' NOVA_ANDROID_SOCKET='+shellQuote(socketPath)+';\n'+text,
+    async open(c,again){
+      // sshd leaves the file of a dropped connection, and it is in the way of the next one.
+      if(again)await run(c,'rm -f -- '+shellQuote(socketPath));
+      c.on('unix connection',arrive);
+      await promisify(c.openssh_forwardInStreamLocal.bind(c))(socketPath);
+    },
+    async close(c){
+      c.off('unix connection',arrive);
+      for(const socket of sockets)socket.destroy();
+      await promisify(c.openssh_unforwardInStreamLocal.bind(c))(socketPath).catch(()=>{});
+      await run(c,'rm -f -- '+shellQuote(socketPath)+'; rmdir -- '+shellQuote(dir)).catch(()=>{});
+    },
   };
-  c.on('unix connection',onConnection);
-  let forwarded=false;
-  try {
-    await promisify(c.openssh_forwardInStreamLocal.bind(c))(socketPath);
-    forwarded=true;
-    return await run(c,'export POCO_ANDROID_SOCKET='+shellQuote(socketPath)+' NOVA_ANDROID_SOCKET='+shellQuote(socketPath)+';\n'+command,opts);
-  } finally {
-    c.off('unix connection',onConnection);
-    for(const socket of sockets)socket.destroy();
-    if(forwarded)await promisify(c.openssh_unforwardInStreamLocal.bind(c))(socketPath).catch(()=>{});
-    await run(c,'rm -f -- '+shellQuote(socketPath)+'; rmdir -- '+shellQuote(dir)).catch(()=>{});
+}
+
+// A command as a job in the guest: a dropped connection ends neither the command nor what it says,
+// and a new connection goes on where the last one stopped. guest-system/job/poco-job has the frames.
+const SERVE='exec poco-job serve', NO_JOB=[69,127], PIECE=65536; // 127: the guest has no poco-job
+const RECONNECT_MS=Number(process.env.POCO_RECONNECT_MS||120000);
+class Job {
+  constructor(command,{stream,stdin}) {
+    Object.assign(this,{id:crypto.randomUUID(),command,stream,at:{o:0,e:0},said:{o:[],e:[]},known:false,ending:false,channel:null});
+    // Input from byte `had` on: what the guest has not confirmed, it may ask for again.
+    this.input=[];this.had=0;this.inputEnded=!stream;
+    if(!stream){if(stdin)this.input.push(Buffer.from(stdin));return;}
+    this.listeners=[[process.stdin,'data',b=>{this.input.push(b);this.feed(b);this.flow();}],
+      [process.stdin,'end',()=>{this.inputEnded=true;this.send('c\n');}],
+      [process,'SIGINT',()=>this.stop()],[process,'SIGTERM',()=>this.stop()],[process.stdout,'error',()=>this.stop()]];
+    for(const [source,event,f] of this.listeners)source.on(event,f);
+    process.stdin.pause();
   }
+  send(data){if(this.channel?.writable)this.channel.write(data);}
+  feed(data) {
+    for(let i=0;i<data.length;i+=PIECE){
+      const piece=data.subarray(i,i+PIECE);
+      this.send('i '+piece.length+'\n');
+      this.send(piece);
+    }
+  }
+  /** Read on from the caller, once the connection has room. */
+  flow() {
+    if(!this.stream)return;
+    if(this.channel?.writableNeedDrain){
+      process.stdin.pause();
+      this.channel.once('drain',()=>process.stdin.resume());
+    } else process.stdin.resume();
+  }
+  /** The guest has the input up to here. */
+  taken(count) {
+    while(this.input.length&&this.had+this.input[0].length<=count)this.had+=this.input.shift().length;
+  }
+  /** The caller wants no more of it. Asked twice, only this client ends. */
+  stop() {
+    if(this.ending)process.exit(1);
+    this.ending=true;
+    this.channel?.resume(); // it may be waiting for a reader that is gone
+    this.send('t\n');
+  }
+  say(kind,data) {
+    this.at[kind]+=data.length;
+    if(!this.stream)this.said[kind].push(data);
+    else if(!this.ending){
+      const to=kind==='o'?process.stdout:process.stderr,ch=this.channel;
+      if(!to.write(data)){ch.pause();to.once('drain',()=>ch.resume());}
+    }
+  }
+  /** The guest is there and has `stdin` bytes of the input. */
+  hello({stdin,closed}) {
+    this.known=true;
+    if(this.ending)this.send('t\n');
+    if(!closed){
+      this.taken(stdin);
+      let skip=stdin-this.had;
+      for(const data of this.input){this.feed(data.subarray(skip));skip=0;}
+      if(this.inputEnded)this.send('c\n');
+    }
+    this.flow();
+  }
+  /** One connection's part. Resolves with the result; CONNECTION_LOST means come back. */
+  async attach(c) {
+    const ch=await promisify(c.exec.bind(c))(SERVE).catch(()=>{throw failure('CONNECTION_LOST');});
+    ch.on('error',()=>{});ch.stderr.resume();
+    this.channel=ch;
+    try {
+      return await new Promise((resolve,reject)=>{
+        let left=Buffer.alloc(0);
+        ch.on('data',data=>{
+          left=left.length?Buffer.concat([left,data]):data;
+          for(let end;(end=left.indexOf(10))>=0;){
+            const kind=String.fromCharCode(left[0]),value=left.toString('utf8',2,end++);
+            const size='oe'.includes(kind)?Number(value):0;
+            if(left.length<end+size)return;
+            if(size)this.say(kind,left.subarray(end,end+size));
+            left=left.subarray(end+size);
+            if(kind==='h')this.hello(JSON.parse(value));
+            if(kind==='a')this.taken(Number(value));
+            if(kind==='x'){ch.write('k\n');resolve(JSON.parse(value));}
+          }
+        });
+        ch.on('close',code=>reject(Object.assign(failure(code==null?'CONNECTION_LOST':
+          !this.known&&NO_JOB.includes(code)?'NO_JOB':'COMMAND_OUTCOME_UNKNOWN'),{job:this.id})));
+        ch.write(JSON.stringify({id:this.id,command:this.command,out:this.at.o,err:this.at.e,start:!this.known})+'\n');
+      });
+    } finally {
+      this.channel=null;
+      if(this.stream)process.stdin.pause();
+    }
+  }
+  answer({state,exit_code,signal,reason,error}) {
+    if(state==='cut')throw Object.assign(failure('COMMAND_CUT_OFF'),{job:this.id,reason});
+    if(state==='unknown')throw Object.assign(failure('COMMAND_OUTCOME_UNKNOWN'),{job:this.id});
+    if(state==='failed'){this.say('e',Buffer.from(error+'\n'));exit_code=126;signal=null;}
+    return {exit_code,signal,stdout:Buffer.concat(this.said.o).toString(),stderr:Buffer.concat(this.said.e).toString()};
+  }
+  release() {
+    for(const [source,event,f] of this.listeners??[])source.off(event,f);
+    if(this.stream)process.stdin.pause();
+  }
+}
+/** Runs a command on `link.c`, which is replaced when the connection drops. */
+async function execute(link,action,text,{stream,stdin,direct}) {
+  const way=action==='exec-android'?await socketWay(link.c):action==='exec-android-tcp'?tcpWay():null;
+  const command=way?way.command(text):text;
+  await way?.open(link.c);
+  try {
+    if(direct)return await run(link.c,command,{stream,stdin});
+    const job=new Job(command,{stream,stdin});
+    try {
+      for(;;){
+        try{return job.answer(await job.attach(link.c));}
+        catch(e){
+          if(e.code==='NO_JOB')break;
+          if(e.code!=='CONNECTION_LOST')throw e;
+        }
+        link.c.destroy();
+        try{
+          link.c=await reach(RECONNECT_MS);
+          await way?.open(link.c,true);
+        }catch{throw Object.assign(failure('COMMAND_OUTCOME_UNKNOWN'),{job:job.id});}
+      }
+    } finally {job.release();}
+    return await run(link.c,command,{stream,stdin});
+  } finally {await way?.close(link.c).catch(()=>{});}
 }
 
 async function transfer(c,op,local,remote) {
@@ -274,15 +393,11 @@ async function migrateDirect(p) {
     return {...result,transport:'avf',port:22};
   } finally {c.end();}
 }
-async function perform(p,stream=false,wake,work) {
-  if(p.action==='identity')return provision();
-  if(p.action==='configure')return configure(p);
-  if(p.action==='migrate-direct')return await migrateDirect(p);
+/** A connection, tried again for `windowMs` while the guest is away. `wake` may start the guest once. */
+async function reach(windowMs,wake) {
   const start=performance.now();
-  let c;
-  let windowMs=Number(p.wait_ms||0);
   for(let delay=200;;delay=Math.min(2500,delay*2)){
-    try{c=await connect();break;}
+    try{return await connect();}
     catch(e){
       if(!retryable(e))throw e;
       if(wake){
@@ -294,6 +409,12 @@ async function perform(p,stream=false,wake,work) {
       await sleep(delay);
     }
   }
+}
+async function perform(p,stream=false,wake,work) {
+  if(p.action==='identity')return provision();
+  if(p.action==='configure')return configure(p);
+  if(p.action==='migrate-direct')return await migrateDirect(p);
+  const link={c:await reach(Number(p.wait_ms||0),wake)},c=link.c;
   try{
     if(p.action==='probe'){
       const direct=JSON.parse(fs.readFileSync(profile)).transport==='avf';
@@ -304,10 +425,11 @@ async function perform(p,stream=false,wake,work) {
     }
     if(p.action==='exercise')return await exercise(c);
     if(['put','get'].includes(p.action))return await transfer(c,p.action,p.local,p.remote);
-    if(p.action==='exec-android')return await runWithAndroid(c,p.command,{stream,stdin:p.stdin});
-    if(p.action==='exec-android-tcp')return await runWithAndroidTcp(c,p.command,{stream,stdin:p.stdin});
-    if(p.action==='exec'||p.action==='pty')return await run(c,p.command,{stream,pty:p.action==='pty',stdin:p.stdin});
+    // A terminal is a live conversation: it ends with its connection.
+    if(p.action==='pty')return await run(c,p.command,{stream,pty:true,stdin:p.stdin});
+    if(p.action==='exec'||p.action==='exec-android'||p.action==='exec-android-tcp')
+      return await execute(link,p.action,p.command,{stream,stdin:p.stdin,direct:p.direct});
     throw failure('UNKNOWN_ACTION');
-  } finally {c.end();}
+  } finally {link.c.end();}
 }
 module.exports={perform,sameLink,neighborHosts,guestLinks};

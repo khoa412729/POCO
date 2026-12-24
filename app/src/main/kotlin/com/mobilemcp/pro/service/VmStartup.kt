@@ -285,7 +285,7 @@ internal object VmStartup {
         """.trimIndent()
         val result = runCatching {
             RequestDeadline.run(System.currentTimeMillis()+12000) {
-                EmbeddedRdc.handle(c, NativeCapabilities.objectOf("action" to "exec", "command" to command))
+                EmbeddedRdc.handle(c, NativeCapabilities.objectOf("action" to "exec", "command" to command, "direct" to true))
             }
         }.getOrNull()
         if (result?.get("exit_code")?.asInt == 0) syncedAdbEndpoint = endpoint

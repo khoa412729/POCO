@@ -82,6 +82,7 @@ private fun computingOutcome(args: JsonObject, d: JsonObject): Outcome {
     return when {
         // Sent to Debian, answer lost: neither done nor failed.
         error == "COMMAND_OUTCOME_UNKNOWN" -> Outcome(ExecutionStatus.PENDING, error)
+        error == "COMMAND_CUT_OFF" -> Outcome(ExecutionStatus.FAILED, error, "The command was cut off before it finished")
         error != null -> Outcome(ExecutionStatus.FAILED, error, "Debian or remote access did not answer: $error")
         else -> when (args.word("action")) {
             "start" -> if (d.word("rdc_phase") == "connected") completed else pending

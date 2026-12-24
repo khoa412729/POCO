@@ -1,0 +1,15 @@
+[Unit]
+Description=POCO: note the jobs a stop of Debian cut off, and run again those marked for it
+Documentation=https://github.com/khoa412729/POCO/blob/main/embedded/README.md#jobs-that-outlive-a-connection
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=droid
+ExecStart=/usr/local/bin/poco-job resume
+# Jobs move to scopes of their own; one that could not must still outlive this unit.
+KillMode=process
+
+[Install]
+WantedBy=multi-user.target

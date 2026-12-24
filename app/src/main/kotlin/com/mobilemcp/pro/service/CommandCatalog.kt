@@ -208,7 +208,8 @@ internal object CommandCatalog {
             act("configure", "username port:integer fingerprint")
             act("migrate-direct", "host?")
             act("exercise")
-            for (op in listOf("exec", "exec-android", "exec-android-tcp", "pty")) act(op, "command stdin? wait_ms:integer?")
+            for (op in listOf("exec", "exec-android", "exec-android-tcp")) act(op, "command stdin? wait_ms:integer? direct:boolean?")
+            act("pty", "command stdin? wait_ms:integer?")
             for (op in listOf("put", "get")) act(op, "local remote wait_ms:integer?")
         }
     }
