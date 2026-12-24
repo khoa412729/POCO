@@ -1,4 +1,5 @@
 """Verify POCO's Android/guest signals without an attached device."""
+import os
 import sys
 import tempfile
 import unittest
@@ -99,6 +100,33 @@ class ConnectivityTest(unittest.TestCase):
             return ""
         with patch.object(link, "adb_output", side_effect=adb):
             self.assertEqual(link.paired_target(self.config), "192.0.2.1:2222")
+
+    def linked(self, code):
+        """Run a command through the paired link with a stand-in adb that records its arguments."""
+        log = self.config / "adb.log"
+        adb = self.config / "adb"
+        adb.write_text(f'#!/bin/sh\necho "$@" >> {log}\n')
+        adb.chmod(0o700)
+        with patch.dict(os.environ, PATH=f"{self.config}:{os.environ['PATH']}"), \
+                patch.object(link, "paired_target", return_value="phone"):
+            result = link.run([sys.executable, "-c", code])
+        return result, log.read_text().splitlines()
+
+    def test_run_gives_one_command_a_private_android_socket(self):
+        seen = self.config / "socket"
+        result, calls = self.linked(
+            f"import os,pathlib; pathlib.Path({str(seen)!r}).write_text(os.environ['POCO_ANDROID_SOCKET'])")
+        socket = seen.read_text()
+        self.assertEqual(result, 0)
+        self.assertEqual(calls, [f"-s phone forward --no-rebind localfilesystem:{socket} tcp:8765",
+                                 f"-s phone forward --remove localfilesystem:{socket}"])
+        self.assertFalse(Path(socket).parent.exists())
+
+    def test_run_returns_the_commands_own_result_and_still_removes_the_socket(self):
+        result, calls = self.linked("raise SystemExit(7)")
+        self.assertEqual((result, len(calls)), (7, 2))
+        result, calls = self.linked("import os; os.kill(os.getpid(), 15)")
+        self.assertEqual((result, calls[-1].split()[3]), (143, "--remove"))
 
     def test_binder_and_rdc_remain_visible_without_adb(self):
         call = Mock(side_effect=[dict(version="current", listener=dict(state="RUNNING")),
