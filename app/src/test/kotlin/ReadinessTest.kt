@@ -123,10 +123,9 @@ class ReadinessTest {
         assertFalse(parts.getAsJsonObject("debian").has("code"))
     }
     @Test fun everyReaderUsesTheReport() {
-        val settings = SourceScan.source("SettingsActivity.kt")
-        assertFalse("the light has its own rule", "\"RUNNING\" ->" in settings)
-        assertTrue("overall.light" in settings)
-        assertTrue("the home screen reads the report", "HomeState(Readiness.now(" in SourceScan.source("MainActivity.kt"))
+        for (screen in listOf("MainActivity.kt", "HomeText.kt", "JobsPage.kt", "ToolsPage.kt", "SettingsPage.kt", "WirelessPage.kt"))
+            assertFalse("$screen has its own rule", "\"RUNNING\" ->" in SourceScan.source(screen).replace("\"RUNNING\" -> \"\$where", ""))
+        assertTrue("the home screen reads the report", "HomeState(Readiness.now(" in SourceScan.source("HomeText.kt") && "Snapshot.read(" in SourceScan.source("MainActivity.kt"))
         assertFalse(""""Partially Connected"""" in SourceScan.source("ConnectionForegroundService.kt"))
         assertEquals(2, Regex(""""readiness"""").findAll(SourceScan.source("RuntimeHealth.kt")).count())
     }

@@ -3,9 +3,6 @@
     <color name="primary_container">#133F36</color>
     <color name="on_primary">#032F28</color>
     <color name="secondary">#82D7C3</color>
-    <color name="status_connected">#71DFC2</color>
-    <color name="status_waiting">#FBC868</color>
-    <color name="status_disconnected">#FF9690</color>
     <color name="surface_dark">#101816</color>
     <color name="surface_card">#1C2826</color>
     <color name="text_primary">#E3F0EC</color>

@@ -18,7 +18,7 @@
         <item name="android:enforceNavigationBarContrast">false</item>
     </style>
     <style name="HomeWay">
-        <item name="android:layout_width">88dp</item>
+        <item name="android:layout_width">104dp</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:minHeight">48dp</item>
         <item name="android:gravity">center_horizontal</item>
@@ -34,10 +34,21 @@
         <item name="android:duplicateParentState">true</item>
         <item name="android:importantForAccessibility">no</item>
     </style>
+    <!-- The words of a way stay readable over the shards that fly behind them. -->
+    <style name="HomeWayWords">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">3dp</item>
+        <item name="android:background">@drawable/home_words</item>
+        <item name="android:gravity">center_horizontal</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:paddingHorizontal">7dp</item>
+        <item name="android:paddingVertical">3dp</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
     <style name="HomeWayName">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">4dp</item>
         <item name="android:textColor">#FBEFE2</item>
         <item name="android:textSize">14sp</item>
         <item name="android:includeFontPadding">false</item>
@@ -45,9 +56,8 @@
     </style>
     <style name="HomeWayMark" parent="HomeWayName">
         <item name="android:layout_marginTop">2dp</item>
-        <item name="android:textColor">#FFD27A</item>
+        <item name="android:textColor">#D9EBE1</item>
         <item name="android:textSize">13sp</item>
-        <item name="android:visibility">gone</item>
     </style>
     <style name="HomeNav">
         <item name="android:layout_width">0dp</item>
@@ -77,14 +87,5 @@
         <item name="android:fontFamily">@font/be_vietnam_semibold</item>
         <item name="android:clickable">true</item>
         <item name="android:focusable">true</item>
-    </style>
-    <style name="ConsoleLink" parent="Widget.Material3.Button.TonalButton">
-        <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:minHeight">56dp</item>
-        <item name="android:gravity">start|center_vertical</item>
-        <item name="android:textColor">@color/text_primary</item>
-        <item name="backgroundTint">@color/primary_container</item>
-        <item name="cornerRadius">14dp</item>
     </style>
 </resources>

@@ -126,6 +126,7 @@ internal fun failed(id: String?, e: Exception, code: FailureCode = EXECUTION_FAI
         is Refusal -> CommandResponse.failure(id, e.code, e.message.orEmpty(), about("argument", e.argument))
         is IllegalArgumentException -> CommandResponse.failure(id, PRECONDITION_FAILED, "Invalid argument or current state mismatch" +
             (e.message?.takeUnless { it == "Failed requirement." }?.let { ": $it" } ?: ""))
-        else -> CommandResponse.failure(id, code, message)
+        // The kinds of exception only: a message can hold a path or an address.
+        else -> CommandResponse.failure(id, code, message, about("cause", generateSequence<Throwable>(e) { it.cause }.take(6).joinToString(" < ") { it.javaClass.simpleName }))
     }
 }

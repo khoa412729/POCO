@@ -1,57 +1,120 @@
 package com.mobilemcp.pro.home
 
 import com.google.gson.JsonObject
+import com.mobilemcp.pro.service.EmbeddedRdc
+import com.mobilemcp.pro.service.LiveWork
+import com.mobilemcp.pro.service.NativeCapabilities
+import com.mobilemcp.pro.service.NativeJobEngine
 import com.mobilemcp.pro.service.Overall
 import com.mobilemcp.pro.service.Part
 import com.mobilemcp.pro.service.PartState
 import com.mobilemcp.pro.service.Readiness
+import com.mobilemcp.pro.service.Where
+import com.mobilemcp.pro.service.Work
+import com.mobilemcp.pro.service.WorkWords
 
 /** What the owner can do from the home screen. */
 internal enum class Act(val label: String) {
-    RECONNECT("Kết nối lại"), TERMINAL("Mở Terminal"), UPDATES("Kiểm tra cập nhật"), STOP_JOB("Dừng việc"), STEPS("Xem các bước"),
+    RECONNECT("Kết nối lại"), TERMINAL("Mở Terminal"), UPDATES("Cập nhật ứng dụng"), STOP_JOB("Dừng lại"), STEPS("Xem các bước"), WORK("Xem chi tiết"),
     ACCESSIBILITY("Bật Trợ năng"), WIRELESS("Mở phần ADB"), REMOTE_ON("Bật lại"), PAIR("Liên kết"),
     START_DEBIAN("Bật Debian"), RECHECK("Kiểm tra lại"), BACK("Quay lại")
 }
 
-/** One job as the home screen needs it, read from its receipt. */
-internal class JobLine(private val r: JsonObject) {
+/** One job as the owner reads it, from its receipt. [app] is the name of the app it works in. */
+internal class JobLine(private val r: JsonObject, val app: String? = null) {
     private fun word(k: String) = r[k]?.takeIf { it.isJsonPrimitive }?.asString
     private fun number(k: String) = r[k]?.takeIf { it.isJsonPrimitive }?.asLong ?: 0L
     val id = word("job_id").orEmpty(); val state = word("state").orEmpty(); val sender = word("sender")
     val total = maxOf(1, number("total").toInt()); val done = number("next_step").toInt().coerceIn(0, total)
-    val updated = number("updated_ms"); val elapsed = number("elapsed_ms")
-    val named = word("title"); val title = named ?: "Việc $total bước"
+    val updated = number("updated_ms"); val elapsed = number("elapsed_ms"); val created = number("created_ms").takeIf { it > 0 } ?: updated
+    val named = word("title"); val title = named ?: ("Tiến trình $total bước" + (app?.let { " trong $it" } ?: ""))
     val running get() = state == "RUNNING"; val finished get() = state == "DONE"
+    /** What the step under way does. */
+    val action = WorkWords.step(word("active_action"))
+    val where: String get() = "Bước ${minOf(done + 1, total)} trong $total" + (if (running && action != null) ": " + action.replaceFirstChar(Char::lowercase) else "")
     val result: String get() = when (state) {
-        "RUNNING" -> "Bước ${minOf(done + 1, total)} trong $total." + (sender?.let { " $it gửi việc này." } ?: "")
+        "RUNNING" -> "$where." + (sender?.let { " Do $it gửi." } ?: "")
         "DONE" -> (if (total > 1) "Xong cả $total bước" else "Xong") + (if (elapsed > 0) " sau ${span(elapsed)}." else ".")
         "OUTCOME_UNCERTAIN" -> "Chưa rõ kết quả ở bước ${minOf(done + 1, total)} trong $total. Hãy xem lại trước khi cho chạy tiếp."
         "CANCELLED" -> "Đã dừng ở bước ${minOf(done + 1, total)} trong $total."
         else -> "Không xong ở bước ${minOf(done + 1, total)} trong $total."
-    } + (if (named == null && !running) " AI không gửi tên cho việc này." else "")
+    }
     companion object {
+        /** How often something repeats: "24 giờ". */
+        fun period(ms: Long) = (ms / 60_000).let { if (it < 60) "$it phút" else if (it % 1440 == 0L && it > 1440) "${it / 1440} ngày" else "${it / 60} giờ" }
         fun span(ms: Long): String { val s = (ms + 500) / 1000; return if (s < 1) "chưa tới 1 giây" else if (s < 60) "$s giây" else "${s / 60} phút" + (if (s % 60 > 0) " ${s % 60} giây" else "") }
     }
+}
+
+/** One thing under way, ready to be shown: a job, or a piece of work that is not a job. */
+internal class Doing(val title: String, val about: String, val since: Long, val where: Where, val job: JobLine? = null, val afar: Boolean = false, val waiting: Boolean = false, val times: Int = 1) {
+    val way: Way? get() = WAYS[where]
+    companion object {
+        private val WAYS = mapOf(Where.SCREEN to Way.SCREEN, Where.SHELL to Way.ADB, Where.DEBIAN to Way.DEBIAN)
+        /** An assistant left open in Debian that has started nothing is there, but is not at work. */
+        private val ASSISTANTS = setOf("Claude Code", "Codex")
+        fun of(jobs: List<JobLine>, work: List<Work>): List<Doing> =
+            jobs.filter { it.running }.map { Doing(it.title, it.result, it.created, Where.SCREEN, it) } + work.map { w ->
+                val waiting = w.where == Where.DEBIAN && w.title in ASSISTANTS && w.doing == null
+                Doing(w.title, (WorkWords.tools(w.names)?.let { "$it · " } ?: "") + w.where.label + (w.from?.let { " · gửi $it" } ?: "") + (if (w.times > 1) " · lần ${w.times}" else "") + (w.doing?.let { " · đang " + it.replaceFirstChar(Char::lowercase) } ?: if (waiting) " · đang mở, chưa chạy lệnh nào" else ""),
+                    w.since, w.where, afar = w.from != null, waiting = waiting)
+            }
+    }
+}
+
+/** One thing that is over. */
+internal class Past(val title: String, val result: String, val at: Long, val fine: Boolean, val where: Where, val job: JobLine? = null) {
+    companion object {
+        fun of(jobs: List<JobLine>, work: List<Work>): List<Past> = (jobs.filter { !it.running }.map { Past(it.title, it.result, it.updated, it.finished, Where.SCREEN, it) } +
+            work.map { Past(it.title, (WorkWords.tools(it.names)?.let { t -> "$t · " } ?: "") + it.where.label + (it.from?.let { f -> " · gửi $f" } ?: "") + (if (it.times > 1) " · ${it.times} lần" else "") + (if (it.fine) "" else " · không xong"), it.until, it.fine, it.where) }).sortedByDescending { it.at }
+        fun ago(at: Long, now: Long = System.currentTimeMillis()): String {
+            val s = (now - at) / 1000; val day = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.ROOT)
+            return when { s < 60 -> "vừa xong"; s < 3600 -> "${s / 60} phút trước"; day.format(at) == day.format(now) -> java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(at); else -> java.text.SimpleDateFormat("dd/MM", java.util.Locale.ROOT).format(at) }
+        }
+    }
+}
+
+/** Everything the screens show, read at one moment so they never disagree. */
+internal class Snapshot(val state: HomeState, val jobs: List<JobLine>, all: List<Doing>, val past: List<Past>, val total: Int = jobs.size) {
+    val doing = all.filter { !it.waiting }; val waiting = all.filter { it.waiting }
+    companion object {
+        /** Reads the whole state of the phone once. It touches files and the system, so never on the screen's own thread. */
+        fun read(app: android.content.Context): Snapshot {
+            val state = HomeState(Readiness.now(app))
+            val listed = runCatching { NativeJobEngine.get(app).list(NativeCapabilities.objectOf("limit" to 12)) }.getOrNull()
+            val jobs = listed?.getAsJsonArray("items")?.map { it.asJsonObject }?.map { r -> JobLine(r, r.word("app").takeIf { it.isNotEmpty() }?.let { LiveWork.app(app, it) }) }?.filter { it.state != "UNREADABLE" }.orEmpty()
+            val work = runCatching { LiveWork.all(EmbeddedRdc.remoteWork()) }.getOrDefault(emptyList())
+            return Snapshot(state, jobs, Doing.of(jobs, work), Past.of(jobs, LiveWork.recent()), listed?.get("total")?.asInt ?: jobs.size)
+        }
+    }
+    fun used(w: Way) = if (w == Way.REMOTE) doing.any { it.afar } else doing.any { it.way == w }
+    /** One line for the places that have only one: the notification, the strip under a page. */
+    val line: String get() = doing.firstOrNull()?.let { it.title + (if (doing.size > 1) " và ${doing.size - 1} tiến trình nữa" else "") } ?: "Không có gì đang chạy"
 }
 
 internal class HomeText(val title: String, val sub: String, val first: Act?, val second: Act? = null)
 
 /** Words for what [Readiness] measured. It concludes nothing of its own. */
 internal class HomeState(private val ready: Readiness) {
-    private fun part(w: Way): Part = ready.parts.getValue(when (w) { Way.REMOTE -> "remote_access"; Way.SCREEN -> "screen"; Way.ADB -> "adb"; Way.DEBIAN -> "debian" })
+    fun part(w: Way): Part = ready.parts.getValue(when (w) { Way.REMOTE -> "remote_access"; Way.SCREEN -> "screen"; Way.ADB -> "adb"; Way.DEBIAN -> "debian" })
     val overall: Overall = ready.overall.state
     val stopped get() = overall == Overall.STOPPED || overall == Overall.SHUTTING_DOWN
-    private fun absent(w: Way) = part(w).code == "NOT_CONFIGURED"
+    fun absent(w: Way) = part(w).code == "NOT_CONFIGURED"
     fun off(w: Way) = part(w).state in setOf(PartState.OFF, PartState.NEEDS_OWNER, PartState.FAILED) && !absent(w)
-    /** The word under a way that does not work now; empty when it does. */
+    fun starting(w: Way) = part(w).state == PartState.STARTING
+    /** The word for a way that does not work now; empty when it does. */
     fun mark(w: Way) = when {
         absent(w) -> "Chưa cài"
         part(w).state == PartState.STARTING -> "Đang nối"
         part(w).state == PartState.FAILED -> "Bị lỗi"
+        w == Way.REMOTE && part(w).state == PartState.NEEDS_OWNER -> "Chưa nối"
+        part(w).code == "ADB_CONNECT_REQUIRED" -> "Chưa ghép"
         off(w) -> "Đang tắt"
         else -> ""
     }
-    private fun why(w: Way): String {
+    /** The word under every way, always: how it is, or that something is using it now. */
+    fun word(w: Way, used: Boolean) = if (stopped) "Đã ngắt" else mark(w).ifEmpty { if (used) "Đang chạy" else "Sẵn sàng" }
+    fun why(w: Way): String {
         val p = part(w)
         if (p.state == PartState.STARTING) return "Đường này đang nối, chờ một lát."
         return when (w) {
@@ -67,7 +130,7 @@ internal class HomeState(private val ready: Readiness) {
             Way.DEBIAN -> if (absent(w)) "Máy này chưa cài Debian." else if (p.state == PartState.OFF) "Debian đang tắt." else "Debian không khởi động được."
         }
     }
-    private fun works(w: Way) = when (w) {
+    fun works(w: Way) = when (w) {
         Way.REMOTE -> "Claude và ChatGPT gửi lệnh vào máy qua đường này."
         Way.SCREEN -> "AI đọc nội dung màn hình rồi chạm và gõ thay bạn."
         Way.ADB -> "Nhờ đường này AI chạy được lệnh shell và mở ứng dụng ở màn hình nền."
@@ -77,27 +140,54 @@ internal class HomeState(private val ready: Readiness) {
         Way.REMOTE -> if (part(w).state == PartState.NEEDS_OWNER) Act.PAIR else Act.REMOTE_ON
         Way.SCREEN -> Act.ACCESSIBILITY; Way.ADB -> Act.WIRELESS; Way.DEBIAN -> if (absent(w)) Act.PAIR else Act.START_DEBIAN
     }
-    fun way(w: Way, note: String? = null): HomeText = if (off(w) || mark(w).isNotEmpty()) HomeText(if (mark(w).isEmpty()) NAMES.getValue(w) else NAMES.getValue(w) + " " + mark(w).replaceFirstChar(Char::lowercase),
+    /** The way and what is wrong with it. The screen way is off when its permission is, not when the screen is dark. */
+    private fun named(w: Way) = (if (w == Way.SCREEN && off(w)) "Trợ năng" else NAMES.getValue(w)) + mark(w).let { if (it.isEmpty()) "" else " " + it.replaceFirstChar(Char::lowercase) }
+    fun way(w: Way, note: String? = null): HomeText = if (mark(w).isNotEmpty()) HomeText(named(w),
             note ?: why(w), if (part(w).state == PartState.STARTING) Act.RECHECK else fix(w), Act.BACK)
         else HomeText(NAMES.getValue(w), note ?: works(w), if (w == Way.DEBIAN) Act.TERMINAL else Act.RECHECK, Act.BACK)
 
-    fun home(running: JobLine?, note: String? = null): HomeText {
-        val closed = Way.values().filter { off(it) }
+    fun home(doing: List<Doing> = emptyList(), note: String? = null): HomeText {
+        val closed = Way.values().filter { off(it) }; val first = doing.firstOrNull()
         return when {
             overall == Overall.SHUTTING_DOWN -> HomeText("Đang ngắt", "Đang đóng các đường vào máy.", null)
             overall == Overall.STOPPED -> HomeText("Đã ngắt", note ?: "AI không vào được máy này nữa. Kết nối lại lúc nào cũng được.", Act.RECONNECT)
-            running != null -> HomeText(running.named ?: "Đang làm", running.result, Act.STOP_JOB, Act.STEPS)
-            overall == Overall.STARTING -> HomeText("Đang nối", note ?: "Đang mở các đường vào máy.", Act.TERMINAL, Act.UPDATES)
-            overall == Overall.RECONNECTING -> HomeText("Đang nối lại", note ?: "Mạng vừa đổi. App đang tự nối lại, bạn không cần làm gì.", Act.TERMINAL, Act.UPDATES)
+            first?.job != null -> HomeText(first.title, first.about, Act.STOP_JOB, Act.STEPS)
+            first != null -> HomeText(first.title, note ?: first.about, Act.WORK)
+            overall == Overall.STARTING -> HomeText("Đang nối", note ?: "Đang mở các đường vào máy.", null)
+            overall == Overall.RECONNECTING -> HomeText("Đang nối lại", note ?: "Mạng vừa đổi. App đang tự nối lại, bạn không cần làm gì.", null)
             closed.isNotEmpty() -> {
-                val owner = closed.firstOrNull { part(it).state == PartState.NEEDS_OWNER }; val w = owner ?: closed.first(); val left = Way.values().size - closed.size
-                HomeText(if (owner != null) "Cần bạn" else if (closed.size == 1) "Thiếu " + NAMES.getValue(w) else "Thiếu ${closed.size} đường",
-                    note ?: (why(w) + (if (closed.size == 1) " Ba đường còn lại vẫn thông." else if (left > 0) " Còn $left đường thông." else "")), fix(w), Act.UPDATES)
+                // What the owner alone can put right comes first; the second button puts the next thing right.
+                val order = closed.sortedBy { part(it).state != PartState.NEEDS_OWNER }; val w = order.first(); val rest = order.drop(1)
+                fun list(of: List<Way>) = of.map { NAMES.getValue(it) }.let { n -> if (n.size < 2) n.joinToString() else n.dropLast(1).joinToString() + " và " + n.last() }
+                HomeText(named(w), note ?: (why(w) + (if (rest.isEmpty()) " Các đường khác vẫn dùng được." else " ${list(rest)} cũng chưa dùng được.")), fix(w), rest.firstOrNull()?.let { fix(it) })
             }
-            overall == Overall.WORKING -> HomeText("Đang làm", note ?: "AI đang chạy lệnh trên máy này. Bạn cứ dùng máy bình thường.", Act.TERMINAL, Act.UPDATES)
-            overall == Overall.READY -> HomeText("Sẵn sàng", note ?: ((if (absent(Way.DEBIAN)) "AI vào được máy qua ba đường." else "AI vào được máy qua cả bốn đường.") + " Chưa có việc nào đang chạy."), Act.TERMINAL, Act.UPDATES)
-            else -> HomeText("Đang nối", note ?: "Có đường chưa nối xong.", Act.TERMINAL, Act.UPDATES)
+            overall == Overall.WORKING -> HomeText("Đang làm", note ?: "AI đang chạy lệnh trên máy này. Bạn cứ dùng máy bình thường.", Act.WORK)
+            overall == Overall.READY -> HomeText("Sẵn sàng", note ?: (if (absent(Way.DEBIAN)) "AI vào được máy qua ba đường." else "AI vào được máy qua cả bốn đường."), if (absent(Way.DEBIAN)) Act.UPDATES else Act.TERMINAL, if (absent(Way.DEBIAN)) null else Act.UPDATES)
+            else -> HomeText("Đang nối", note ?: "Có đường chưa nối xong.", null)
         }
     }
     companion object { val NAMES = mapOf(Way.REMOTE to "Từ xa", Way.SCREEN to "Màn hình", Way.ADB to "ADB", Way.DEBIAN to "Debian") }
+}
+
+/** Why something the owner asked for was not done, in one or two plain sentences. */
+internal object Failed {
+    private val byCode = mapOf(
+        "PERMISSION_REQUIRED" to "Android chưa cho app quyền này. Mở Cài đặt để cấp.", "ACCESSIBILITY_DISABLED" to "Trợ năng đang tắt.", "ACCESSIBILITY_UNBOUND" to "Android chưa nối Trợ năng với app.",
+        "BUSY" to "Máy đang bận tiến trình khác. Thử lại sau ít giây.", "EXPIRED_BEFORE_START" to "Máy đang bận tiến trình khác. Thử lại sau ít giây.", "EXPIRED_DURING_EXECUTION" to "Chờ quá lâu mà không có trả lời.",
+        "ADB_NOT_CONNECTED" to "ADB chưa nối.", "WIFI_UNAVAILABLE" to "Máy chưa vào Wi-Fi.", "PAIRING_UNAVAILABLE" to "Android chưa mở mã ghép nối.", "APP_NOT_LAUNCHABLE" to "Ứng dụng này không mở được.",
+        "VM_START_FAILED" to "Debian chưa khởi động được.", "VM_OPEN_FAILED" to "Chưa mở được Terminal.", "INSTALL_FAILED" to "Android không cài được bản này.", "INSTALL_CANCELLED" to "Lần cài đã bị huỷ.",
+        "STATE_MISMATCH" to "Thứ này vừa thay đổi. Mở lại trang rồi thử lại.")
+    fun words(code: String?, behind: String): String {
+        fun has(vararg w: String) = w.any { it.lowercase() in behind.lowercase() }
+        return "Chưa làm được. " + when {
+            has("UnknownHost", "Unable to resolve host", "ENETUNREACH", "NoRouteToHost") -> "Máy đang không có mạng."
+            has("rate limit", " 403") -> "GitHub đang giới hạn số lần hỏi. Thử lại sau ít phút."
+            has(" 404") -> "Không tìm thấy trang này."
+            has("SocketTimeout", "timed out") -> "Chờ quá lâu mà không có trả lời."
+            has("ConnectException", "SocketException", "SSLException", "SSLHandshake") -> "Máy chủ không trả lời."
+            has("No APK") -> "Nguồn này không có tệp APK."
+            code == "OUTCOME_UNCERTAIN" -> return "App không chắc đã xong chưa. Xem lại kết quả trước khi thử lại."
+            else -> byCode[code] ?: ("Mã lỗi: " + (code ?: behind.substringBefore(' ').ifEmpty { "không rõ" }) + ".")
+        }
+    }
 }

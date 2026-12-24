@@ -159,8 +159,10 @@ class OutcomeWordsTest {
             assertFalse("$name fails without a code", Regex("""\bfail\(\s*(?:"|if)""").containsMatchIn(text))
         }
     }
-    @Test fun screensStillShowWhatDebianReported() =
-        assertFalse("cap(\"computing\"" in SourceScan.source("OperationsActivity.kt"))
+    @Test fun screensStillShowWhatDebianReported() {
+        for (screen in listOf("ToolsPage.kt", "WirelessPage.kt", "JobsPage.kt")) assertFalse("cap(\"computing\"" in SourceScan.source(screen))
+        assertTrue("debian(\"action\" to \"probe\")" in SourceScan.source("ToolsPage.kt"))
+    }
     @Test fun onlyOnePlaceChoosesTheWord() {
         val capabilities = SourceScan.source("NativeCapabilities.kt")
         assertFalse("installExecutionStatus" in capabilities)

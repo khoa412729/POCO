@@ -14,45 +14,70 @@ import android.os.Looper
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
-import com.mobilemcp.pro.R
 import java.io.ByteArrayOutputStream
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread
 
+/** What the owner can have struck, and how long it goes on ringing. Each pair is a folder of sounds in assets/feel. */
+internal enum class Tone(val label: String, val about: String) {
+    PEARL("Xà cừ", "Thép ngân rền, bên trên là mảnh xà cừ va nhau."), TITAN("Titan", "Thép nặng, gõ sâu rồi ngân rền."),
+    PLASMA("Plasma", "Kim loại chạy bằng điện, vọng qua hai tai."), ORBIT("Quỹ đạo", "Vòng thép giữa khoảng không, trong và xa.")
+}
+internal enum class Ringing(val label: String) { SHORT("Ngân vừa"), LONG("Ngân dài"), LONGEST("Rất dài") }
+
 /**
- * What a touch sounds and feels like: struck steel with shell on top, and a matching pulse.
- * The sounds follow the media volume, so the owner hears them with the ringer on vibrate; the speaker button silences them.
+ * What a touch sounds and feels like: struck metal of the owner's choice, and a matching pulse.
+ * The sounds follow the media volume, so the owner hears them with the ringer on vibrate; the speaker button changes or silences them.
  */
 internal class HomeFeel(private val context: Context) {
     private class Voice(val track: AudioTrack, val name: String) { var fade: VolumeShaper? = null }
     private val main = Handler(Looper.getMainLooper())
-    private val voices = ConcurrentHashMap<Int, Voice>()
+    private val voices = ConcurrentHashMap<String, Voice>()
     private val prefs = context.getSharedPreferences("home", Context.MODE_PRIVATE)
     private val vibrator = context.getSystemService(Vibrator::class.java)
     @Volatile private var generation = 0
     private var ticks = 0
+    /** A sound asked for before it was unpacked; it plays as soon as it is ready. */
+    @Volatile private var wanted: Pair<String, Int>? = null
     var sound: Boolean
         get() = prefs.getBoolean("sound", true)
-        set(value) { prefs.edit().putBoolean("sound", value).apply(); if (value) open() else close() }
+        set(value) { prefs.edit().putBoolean("sound", value).apply(); if (value) open() else close(true) }
+    val tone get() = Tone.values().firstOrNull { it.name == prefs.getString("tone", null) } ?: Tone.PEARL
+    val ringing get() = Ringing.values().firstOrNull { it.name == prefs.getString("ringing", null) } ?: Ringing.LONG
+
+    /** Changes the metal or its ringing and lets the owner hear it at once. */
+    fun choose(tone: Tone = this.tone, ringing: Ringing = this.ringing) {
+        val same = sound && tone == this.tone && ringing == this.ringing && voices.isNotEmpty()
+        prefs.edit().putBoolean("sound", true).putString("tone", tone.name).putString("ringing", ringing.name).apply()
+        if (same) return play("ring", 1)
+        close(true); wanted = "ring" to 1; pulse("ring"); open()
+    }
 
     /** Unpacks the sounds beside the screen, the ones a finger can reach first at the front. */
     fun open() {
         if (!sound || voices.isNotEmpty()) return
-        val mine = ++generation
+        val mine = ++generation; val folder = folder(tone, ringing); val first = wanted
+        val all = SOUNDS.flatMap { (name, n) -> List(n) { name to it } }.sortedBy { it != first }
         thread(name = "home-sounds", priority = Thread.MIN_PRIORITY + 1) {
-            for ((name, list) in SOUNDS) for (id in list) {
+            for (key in all) {
                 if (generation != mine) return@thread
-                val voice = runCatching { Voice(track(unpack(id)), name) }.onFailure { android.util.Log.w("POCOHome", "Sound: " + it.javaClass.simpleName) }.getOrNull() ?: continue
-                synchronized(this) { if (generation == mine) voices[id] = voice else voice.track.release() }
+                val (name, k) = key
+                val voice = runCatching { Voice(track(unpack("$folder/${name}_$k.ogg")), name) }.onFailure { android.util.Log.w("POCOHome", "Sound: " + it.javaClass.simpleName) }.getOrNull() ?: continue
+                synchronized(this) { if (generation == mine) voices["${name}_$k"] = voice else voice.track.release() }
+                if (key == wanted) main.post { if (key == wanted) { wanted = null; play(name, k, false) } }
             }
         }
     }
-    fun close() { synchronized(this) { generation++; voices.values.forEach { it.track.release() }; voices.clear() } }
+    /** [gently] lets what is still ringing fade out instead of cutting it. */
+    fun close(gently: Boolean = false) {
+        val old = synchronized(this) { generation++; wanted = null; voices.values.toList().also { voices.clear() } }
+        for (v in old) if (gently && v.track.playState == AudioTrack.PLAYSTATE_PLAYING) { hush(v); main.postDelayed({ v.track.release() }, 340) } else v.track.release()
+    }
 
-    fun play(name: String, k: Int = 0) {
-        pulse(name); if (!sound) return
-        val list = SOUNDS.getValue(name); val id = if (name == "tick") list[ticks++ % list.size] else list[k.coerceIn(0, list.lastIndex)]
-        val voice = voices[id] ?: return
+    fun play(name: String, k: Int = 0, felt: Boolean = true) {
+        if (felt) pulse(name); if (!sound) return
+        val n = SOUNDS.getValue(name); val voice = voices[name + "_" + if (name == "tick") ticks++ % n else k.coerceIn(0, n - 1)] ?: return
         runCatching {
             // A hand on the bell: a stop silences everything, a new ring takes over from the last.
             for (other in voices.values) if (other !== voice && other.track.playState == AudioTrack.PLAYSTATE_PLAYING && (name == "off" || name == "stop" || other.name == name && name != "step")) hush(other)
@@ -82,10 +107,10 @@ internal class HomeFeel(private val context: Context) {
             .setChannelMask(if (p.channels == 1) AudioFormat.CHANNEL_OUT_MONO else AudioFormat.CHANNEL_OUT_STEREO).build())
         .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(p.bytes.size).build().also { it.write(p.bytes, 0, p.bytes.size) }
 
-    private fun unpack(id: Int): Pcm {
+    private fun unpack(file: String): Pcm {
         val source = MediaExtractor(); var codec: MediaCodec? = null
         try {
-            context.resources.openRawResourceFd(id).use { source.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+            context.assets.openFd(file).use { source.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
             val format = source.getTrackFormat(0); source.selectTrack(0)
             val c = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!); codec = c
             c.configure(format, null, null, 0); c.start()
@@ -105,13 +130,9 @@ internal class HomeFeel(private val context: Context) {
     }
 
     companion object {
-        private val SOUNDS = linkedMapOf(
-            "ring" to intArrayOf(R.raw.feel_ring_0, R.raw.feel_ring_1, R.raw.feel_ring_2, R.raw.feel_ring_3),
-            "press" to intArrayOf(R.raw.feel_press_0), "glide" to intArrayOf(R.raw.feel_glide_0),
-            "drawer" to intArrayOf(R.raw.feel_drawer_0, R.raw.feel_drawer_1), "tick" to intArrayOf(R.raw.feel_tick_0, R.raw.feel_tick_1),
-            "step" to intArrayOf(R.raw.feel_step_0, R.raw.feel_step_1, R.raw.feel_step_2, R.raw.feel_step_3, R.raw.feel_step_4, R.raw.feel_step_5),
-            "off" to intArrayOf(R.raw.feel_off_0), "on" to intArrayOf(R.raw.feel_on_0), "need" to intArrayOf(R.raw.feel_need_0),
-            "stop" to intArrayOf(R.raw.feel_stop_0), "done" to intArrayOf(R.raw.feel_done_0))
+        /** Every sound and its number of variants, the ones a finger can reach first at the front. */
+        val SOUNDS = linkedMapOf("ring" to 4, "press" to 1, "glide" to 1, "drawer" to 2, "tick" to 2, "step" to 6, "off" to 1, "on" to 1, "need" to 1, "stop" to 1, "done" to 1)
+        fun folder(tone: Tone, ringing: Ringing) = "feel/${tone.name.lowercase(Locale.ROOT)}/${ringing.name.lowercase(Locale.ROOT)}"
         /** Milliseconds on and off in turn, with the strength of each. */
         private val PULSES: Map<String, Pair<LongArray, IntArray>> = mapOf(
             "tick" to (longArrayOf(10) to intArrayOf(150)), "glide" to (longArrayOf(6) to intArrayOf(70)),

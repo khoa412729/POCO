@@ -84,7 +84,6 @@ class ConnectionForegroundService : Service() {
             }
         }
 
-        internal fun summary(c: Context): Pair<String,String> = Readiness.now(c).let { it.overall.title to it.detail }
 
         internal fun resumeIfEnabled(context: Context, source: String) {
             if (state == "STARTING" || state == "RUNNING" || state == "SHUTTING_DOWN") return
@@ -172,28 +171,40 @@ class ConnectionForegroundService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val (title, detail) = summary(this)
+        val (words, doing) = told
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle(getString(R.string.app_name) + " · " + title)
-            .setContentText(detail)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(detail))
+            .setContentTitle(words.first)
+            .setContentText(words.second)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(words.second))
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setSmallIcon(android.R.drawable.ic_menu_share)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Disconnect & Exit", stopIntent)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Ngắt kết nối", stopIntent)
+        // Something is running: how long it has been, and for a job how many of its steps are done.
+        if (doing != null) builder.setSubText("Đang chạy").setUsesChronometer(true).setShowWhen(true).setWhen(doing.since)
+        else builder.setShowWhen(false)
+        doing?.job?.let { builder.setProgress(it.total, it.done, false) }
         if (!RuntimeHealth.accessibilityEnabled(this) && state!="SHUTTING_DOWN") {
             val settings=PendingIntent.getActivity(this,2,
                 Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            builder.addAction(android.R.drawable.ic_menu_preferences,"Enable Accessibility",settings)
+            builder.addAction(android.R.drawable.ic_menu_preferences,"Bật Trợ năng",settings)
         }
         return builder.build()
 
     }
 
-    private var lastNotification: Pair<String,String>? = null
+    /** What the notification says, read beside the main thread, and the work it is about. */
+    @Volatile private var told: Pair<Pair<String,String>, com.mobilemcp.pro.home.Doing?> = ("Đang nối" to "Đang mở các đường vào máy.") to null
+    private fun tell() {
+        val shot = com.mobilemcp.pro.home.Snapshot.read(this); val doing = shot.doing.firstOrNull(); val more = shot.doing.size - 1
+        val words = shot.state.home(shot.doing)
+        told = (words.title to (if (doing == null && !shot.state.stopped) "Không có gì đang chạy. " else "") + words.sub + (if (doing != null && more > 0) " Cùng lúc còn $more tiến trình nữa." else "")) to doing
+    }
+    private var reading = false
+    private var lastNotification: String? = null
     private var observingGuest = false
     private var lastGuestProbe = 0L
     private val refreshNotification = object : Runnable {
@@ -203,10 +214,19 @@ class ConnectionForegroundService : Service() {
                 stopSelf()
                 return
             }
-            val snapshot = summary(this@ConnectionForegroundService)
-            if (snapshot != lastNotification) {
-                lastNotification = snapshot
-                getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID,notification())
+            if (!reading) {
+                reading = true
+                Thread({
+                    try { tell() } catch (e: Exception) { android.util.Log.w("POCOServer", "Notification: " + e.javaClass.simpleName) }
+                    main.post {
+                        reading = false
+                        val key = told.let { (words, doing) -> "$words|${doing?.since}|${doing?.job?.done}" }
+                        if (key != lastNotification && state != "STOPPED") {
+                            lastNotification = key
+                            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID,notification())
+                        }
+                    }
+                },"poco-notification").start()
             }
             val now = android.os.SystemClock.elapsedRealtime()
             if (state != "SHUTTING_DOWN" && !observingGuest && now-lastGuestProbe >= 10000 &&
@@ -226,6 +246,7 @@ class ConnectionForegroundService : Service() {
         if (state == "SHUTTING_DOWN") return
         preferences(this).edit().putBoolean(STOPPED,true).commit()
         state = "SHUTTING_DOWN"
+        told = ("Đang ngắt" to "Đang đóng các đường vào máy.") to null
         ++generation
         main.removeCallbacksAndMessages(null)
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID,notification())

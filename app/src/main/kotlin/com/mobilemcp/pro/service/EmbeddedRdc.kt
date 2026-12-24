@@ -52,6 +52,9 @@ internal object EmbeddedRdc {
         "peer_relay" to PeerRelay.status(c),
         "last_remote_shutdown" to shutdownReceipt(c))
 
+    /** What clients far away have running here now. */
+    fun remoteWork(): List<Work> = if (phase == "connected") payload?.remoteWork().orEmpty() else emptyList()
+
     // The existing guest observation loop also completes a receipt whose
     // recorded child exited after shutdown or during the first boot probe.
     fun observeShutdownReceipt(c:Context) {

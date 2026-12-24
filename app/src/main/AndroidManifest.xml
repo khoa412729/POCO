@@ -54,11 +54,7 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
-        <activity android:name=".SettingsActivity" android:exported="false" />
-        <activity android:name=".OperationsActivity" android:exported="false" />
-        <activity android:name=".WirelessAdbActivity" android:exported="false" />
         <activity android:name=".ApkInstallerActivity" android:exported="false" />
-        <activity android:name=".VirtualInputLabActivity" android:exported="false" android:resizeableActivity="true" />
         <activity android:name=".TestActivity" android:exported="false" />
         <activity android:name=".NativeInputTestActivity" android:exported="false" android:process=":input_lab" />
 

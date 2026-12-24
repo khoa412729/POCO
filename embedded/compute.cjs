@@ -274,7 +274,7 @@ async function migrateDirect(p) {
     return {...result,transport:'avf',port:22};
   } finally {c.end();}
 }
-async function perform(p,stream=false,wake) {
+async function perform(p,stream=false,wake,work) {
   if(p.action==='identity')return provision();
   if(p.action==='configure')return configure(p);
   if(p.action==='migrate-direct')return await migrateDirect(p);
@@ -297,7 +297,10 @@ async function perform(p,stream=false,wake) {
   try{
     if(p.action==='probe'){
       const direct=JSON.parse(fs.readFileSync(profile)).transport==='avf';
-      return await run(c,'id -un; uname -m; cat /proc/sys/kernel/random/boot_id; systemctl is-active '+(direct?'ssh.service':'nova-debian-bridge.service'));
+      const seen=await run(c,'id -un; uname -m; cat /proc/sys/kernel/random/boot_id; systemctl is-active '+(direct?'ssh.service':'nova-debian-bridge.service'));
+      // For the owner's screen: names of the programs at work in the guest, without their arguments.
+      if(work&&seen.exit_code===0)await run(c,work.LIST).then(r=>{seen.work=work.guest(r.stdout);}).catch(()=>{});
+      return seen;
     }
     if(p.action==='exercise')return await exercise(c);
     if(['put','get'].includes(p.action))return await transfer(c,p.action,p.local,p.remote);

@@ -19,9 +19,12 @@ internal enum class Way(val x: Float, val y: Float, val sx: Float, val sy: Float
 
 internal enum class Kind { SPHERE, EMBLEM, GLYPH, DUST }
 
+/** The signs the shards can form: the four ways first, in their order, then the pages. */
+internal enum class Sign { REMOTE, SCREEN, ADB, DEBIAN, JOBS, TOOLS, SETTINGS, APPS, FILES }
+
 /** What the shards should form: the sphere, an emblem with one petal per step, the sign of one way, or a heap of dust. */
 internal data class Shape(val kind: Kind, val way: Way? = null, val petals: Int = 1, val done: Int = 0,
-    val current: Int = -1, val broken: Boolean = false, val small: Boolean = false)
+    val current: Int = -1, val broken: Boolean = false, val small: Boolean = false, val page: Sign? = null)
 
 /** The same numbers every time, so a stone or an emblem never changes between two looks. */
 internal class Seeded(private var s: Int) {
@@ -70,6 +73,7 @@ internal class PearlScene {
         /** A quad is four corners of five numbers: x, y, u, v and the colour. */
         const val STRIDE = 20
         const val GROUND_H = 680f
+        private val SIDES = arrayOf(Triple(-1500f, 0f, 3f), Triple(1f, 1900f, 4f))
         const val FLAT = 9f
         private val JADE = ramp(64, floatArrayOf(0f, 1f, 26f, 19f), floatArrayOf(0.2f, 2f, 64f, 45f), floatArrayOf(0.42f, 3f, 116f, 78f),
             floatArrayOf(0.66f, 22f, 174f, 116f), floatArrayOf(0.85f, 122f, 230f, 180f), floatArrayOf(1f, 226f, 255f, 238f))
@@ -96,11 +100,14 @@ internal class PearlScene {
     var shape = Shape(Kind.SPHERE)
     /** Ways that do not work now. Their side of the sphere breaks off as gold. */
     val off = BooleanArray(Way.values().size)
-    var busy = false
+    /** Ways something is using now. Their streams run fast. */
+    val atWork = BooleanArray(Way.values().size)
     /** Points of each sign, as x, y pairs around the middle. */
     var glyphs: Array<FloatArray> = emptyArray()
     /** Where the finished emblem flies to, from the middle. */
     var homeX = -146f; var homeY = 436f
+    /** Where the sign of an open page stands, from the middle, and its size. */
+    var signX = 130f; var signY = -140f; var signSize = 0.34f
     var touchX = 0f; var touchY = 0f; var touching = false; var dragging = false
     var lightToX = -0.35f; var lightToY = -0.5f
     /** Seconds since the running step began; only used to gather its shards. */
@@ -169,7 +176,7 @@ internal class PearlScene {
         }
         vy *= 0.95f.pow(dt); vp *= 0.92f.pow(dt)
         val damp = 0.85f.pow(dt); val lf = if (f.kind == Kind.EMBLEM) leaf(max(1, f.petals)) else null
-        val share = 0.9f * (1 - exp(-stepSeconds / 1.6f)); val glyph = f.way?.let { glyphs.getOrNull(it.ordinal) }?.takeIf { it.isNotEmpty() }
+        val share = 0.9f * (1 - exp(-stepSeconds / 1.6f)); val glyph = (f.page?.ordinal ?: f.way?.ordinal)?.let { glyphs.getOrNull(it) }?.takeIf { it.isNotEmpty() }
         val gone = f.way != null && off[f.way.ordinal]
         for (i in 0 until N) {
             var px: Float; var py: Float; var pz: Float; var na: Float; var nb: Float; var nc: Float; var size = 1f; var gold = 0f
@@ -184,6 +191,7 @@ internal class PearlScene {
                     px = glyph[p] + (qi - 0.5f) * 5; py = glyph[p + 1] + (ri - 0.5f) * 5; pz = (oi - 0.5f) * 20
                     na = px / 210 + (u - 0.5f) * 0.5f; nb = py / 210 + (qi - 0.5f) * 0.5f; nc = -1f; size = 0.86f
                     if (gone) { gold = 1f; py += max(0f, sin(t * 0.9f + px * 0.05f)) * 5 * oi }
+                    if (f.page != null) { px = px * signSize + signX; py = py * signSize + signY; pz *= signSize; size = signSize * 1.15f }
                 }
                 lf != null -> {
                     val s = if (f.small) 26f else 128f; val e0 = lf.p[i]; val e1 = lf.r[i]; val ex = lf.x[i]; val ey = lf.y[i]
@@ -263,6 +271,8 @@ internal class PearlScene {
             val v = min(if (j < 3) 0.56f else 0.9f, 0.25f + 0.085f * sin(s * 2.4f + j * 1.9f) + 0.18f * hit + 0.4f * h2 * h2 * h2 * hit) +
                 (if (glint >= 0) 0.2f * max(0f, 1 - abs(glint * 5 - j) * 1.1f) else 0f)
             band(tiers[j], tiers[j + 1], s, jade(v))
+            // A window wider than the stone sees its outermost sides go on.
+            if (j == n - 2 && s % 4 == 0) { val edge = tiers[j + 1][s * 2]; val out = if (s == 0) 1900f else -1500f; quad(edge, -900f, out, -900f, out, 3000f, edge, 3000f, jade(v)) }
         }
         // The far side slides against the near side, which is what makes the stone deep.
         for (j in 0..DEEP.size) for (s in 0 until 8) {
@@ -286,10 +296,13 @@ internal class PearlScene {
         used = 0; val f = shape; val dust = f.kind == Kind.DUST; val focus = f.way; val lost = focus != null && off[focus.ordinal]
         stone()
         val gx = -30 + lx * 10; val gy = -30 + ly * 8; val base = pack(4f, 46f, 34f, 0.97f)
-        quad(-900f, -900f, 1300f, -900f, 1300f, gy, -900f, gy, pack(3f, 38f, 28f, 0.82f))
+        quad(-900f, -900f, 1900f, -900f, 1900f, gy, -900f, gy, pack(3f, 38f, 28f, 0.82f))
         box2(gx, gy, W + 60, GROUND_H, 0xFFFFFFFF.toInt())
-        quad(-900f, gy + GROUND_H, 1300f, gy + GROUND_H, 1300f, 3000f, -900f, 3000f, base)
+        // Beyond the picture its edge goes on, so the dark at the foot reaches the sides of a wider window.
+        for ((x0, x1, u) in SIDES) { val n = used * STRIDE; val white = 0xFFFFFFFF.toInt(); val l = if (x0 < 0) x0 else gx + W + 60; val r = if (x0 < 0) gx else x1; corner(n, l, gy, u, 3f, white); corner(n + 5, r, gy, u, 3f, white); corner(n + 10, r, gy + GROUND_H, u, 4f, white); corner(n + 15, l, gy + GROUND_H, u, 4f, white); used++ }
+        quad(-1500f, gy + GROUND_H, 1900f, gy + GROUND_H, 1900f, 3000f, -1500f, 3000f, base)
         val broken = f.kind == Kind.SPHERE && off.any { it }
+        if (f.page != null) { shards(false, true); return }
         glow(CX, CY, 190f, 10f, 170f, 110f, (if (dust) 0.03f else 0.3f + 0.05f * sin(t * 1.3f)) * (if (broken || lost) 0.7f else 1.5f), true)
         val warn = 0.62f + 0.14f * sin(t * 2.2f)
         if (lost) glow(CX, CY, 170f, 196f, 22f, 44f, warn, false)
@@ -302,10 +315,10 @@ internal class PearlScene {
     /** Pearl flowing along a way; gold that falls short where the way is closed. */
     private fun stream(w: Way) {
         val out = off[w.ordinal]; val ex = CX - w.x; val ey = CY - w.y; val l = hypot(ex, ey); val ux = ex / l; val uy = ey / l
-        val from = if (ey > 0) 58f else 34f; val len = l - from - R + 6; val bow = if (w == Way.REMOTE || w == Way.DEBIAN) 7f else -7f; val pace = if (out) 0.1f else if (busy) 0.55f else 0.2f
+        val from = if (ey > 0) 58f else 34f; val len = l - from - R + 6; val bow = if (w == Way.REMOTE || w == Way.DEBIAN) 7f else -7f; val pace = if (out) 0.1f else if (atWork[w.ordinal]) 0.75f else 0.16f
         for (e in 0 until 11) {
             val u = (e / 11f + t * pace) % 1f; val h = if (out) u * 0.5f else u; val bend = sin(h * TAU / 2) * bow
-            val px = w.x + ux * (from + h * len) - uy * bend; val py = w.y + uy * (from + h * len) + ux * bend + (if (out) u * u * 34 else 0f); val s = 1.5f + 1.4f * sin(e * 5.1f + 1)
+            val px = w.x + ux * (from + h * len) - uy * bend; val py = w.y + uy * (from + h * len) + ux * bend + (if (out) u * u * 34 else 0f); val s = (1.5f + 1.4f * sin(e * 5.1f + 1)) * (if (atWork[w.ordinal]) 1.7f else 1f)
             val v = (if (out) GOLD else PEARL)[((e * 9 + (t * 14).toInt()) and 63) * 16 + 13]; val al = sin(u * TAU / 2) * 0.95f
             quad(px - s, py, px, py - s, px + s, py, px, py + s, pack((v and 255).toFloat(), (v shr 8 and 255).toFloat(), (v shr 16 and 255).toFloat(), al))
         }

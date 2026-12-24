@@ -14,11 +14,14 @@ const home = process.env.HOME;
 if(isMainThread && process.env.DC_REMOTE_DEVICE==='true' &&
     process.argv[1]?.endsWith('/@wonderwhy-er/desktop-commander/dist/index.js')) {
   process.chdir(home);
-  // The existing stdio executor owns its child processes. Expose only
-  // their count to the app's unified status; no command or output is saved.
+  // The existing stdio executor owns its child processes. Expose to the app's
+  // status how many there are, and for the owner's screen which programs they
+  // run, where, and since when; no argument, command line or output is saved.
   const cp = require('node:child_process');
+  const {started} = require('./work.cjs');
   const work = path.join(home,'.nova-rdc-work');
   const active = new Set();
+  const labels = new WeakMap();
   const identities = new WeakMap();
   const bootId=(()=>{try{return fs.readFileSync('/proc/sys/kernel/random/boot_id','utf8').trim()}catch{return null}})();
   const startTicks=pid=>{try{
@@ -27,12 +30,15 @@ if(isMainThread && process.env.DC_REMOTE_DEVICE==='true' &&
   }catch{return null}};
   const workerStart=startTicks(process.pid);
   const update=()=>{try{const tmp=work+'.'+process.pid;
-    fs.writeFileSync(tmp,JSON.stringify({pid:process.pid,active:active.size}),{mode:0o600});fs.renameSync(tmp,work);
+    fs.writeFileSync(tmp,JSON.stringify({pid:process.pid,active:active.size,
+      items:[...active].slice(-20).map(child=>labels.get(child)).filter(Boolean)}),{mode:0o600});fs.renameSync(tmp,work);
   }catch{}};
   update();
   const spawn=cp.spawn;
   cp.spawn=function(...args){
     const child=spawn.apply(this,args);
+    let label={names:[],place:'phone'};try{label=started(args[0],args[1]);}catch{}
+    labels.set(child,{names:label.names,place:label.place,since:Date.now()});
     active.add(child);identities.set(child,startTicks(child.pid));update();
     const done=()=>{active.delete(child);update();};
     child.once('exit',done);child.once('error',done);

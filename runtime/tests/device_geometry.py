@@ -55,7 +55,7 @@ def verify(serial, width, height):
 
             wait_for("Trang chủ", "Cài đặt")
             call("click", {**params, "text": "Cài đặt"})
-            wait_for("Workspace", "Device & tools")
+            wait_for("Quyền Android", "Công cụ")
             page = read(page_size=1)
             assert page["has_more"] and page["next_offset"] == 1
             next_page = read(page_snapshot=page["snapshot"], page_offset=1)
@@ -67,10 +67,10 @@ def verify(serial, width, height):
             print("Verified page continuity", display.did, width, height, flush=True)
 
             # Start polling as soon as navigation is dispatched.
-            call("click", {**params, "text": "Device & tools"})
-            wait_for("Embedded shell", "‹  Home")
-            call("click", {**params, "text": "‹  Home"})
-            wait_for("Workspace", "Device & tools")
+            call("click", {**params, "text": "Công cụ"})
+            wait_for("Ứng dụng và tệp", "Cài đặt")
+            call("click", {**params, "text": "Cài đặt"})
+            wait_for("Quyền Android", "Công cụ")
             response = session.response("open-fixture", params)
             assert response["status"] == "DISPATCHED"
             wait_for("POCO TEST LAB")

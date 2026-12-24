@@ -150,14 +150,14 @@ internal object NativePackageInstall {
                 if(action!=null){
                     // The notification opens Android's actual confirmation. It does not accept it.
                     val manager=c.getSystemService(NotificationManager::class.java)
-                    manager.createNotificationChannel(NotificationChannel(CHANNEL,"APK installation",NotificationManager.IMPORTANCE_HIGH))
+                    manager.createNotificationChannel(NotificationChannel(CHANNEL,"Cài ứng dụng",NotificationManager.IMPORTANCE_HIGH))
                     val pi=PendingIntent.getActivity(c,id,action.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
                     val notification=Notification.Builder(c,CHANNEL)
                         .setSmallIcon(android.R.drawable.stat_sys_download_done)
-                        .setContentTitle("Confirm APK installation")
+                        .setContentTitle("Xác nhận cài ứng dụng")
                         .setContentText(record.get("package").asString)
                         .setContentIntent(pi).setAutoCancel(true)
-                        .addAction(Notification.Action.Builder(null,"Open Android installer",pi).build()).build()
+                        .addAction(Notification.Action.Builder(null,"Mở trình cài",pi).build()).build()
                     try{manager.notify(id,notification)}catch(_:SecurityException){}
                     record.addProperty("confirmation_notification_enabled",manager.areNotificationsEnabled())
                     save(c,id,record)

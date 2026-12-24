@@ -12,20 +12,21 @@ Sharp PNG creation, resize and JPEG readback passed on 129. On 130 the Android A
 
 ## Use the Android app
 
-The home screen shows, in Vietnamese, whether the AI can reach the phone and which of the four ways in (remote, screen, ADB, Debian) is closed, the job that is running with its steps, and the latest jobs. **Ngắt** disconnects and **Kết nối lại** connects again. **Việc** opens the job history, **Công cụ** the device tools and **Cài đặt** the permissions, shared folder, log and diagnostics together with the **Workspace** links below. The speaker button silences the sounds; vibration follows the phone's own touch setting. Touching the app's name shows the frames drawn each second. A client can pass `title` and `sender` with `job_run` so that the owner sees a name instead of a step count.
+The home screen shows, in Vietnamese, whether the AI can reach the phone and which of the four ways in (remote, screen, ADB, Debian) is closed, the job that is running with its steps, and the latest jobs. **Ngắt** disconnects and **Kết nối lại** connects again. **Tiến trình** lists what runs now with its step, sender and elapsed time, what waits in the background, the four ways in and what ran before. **Công cụ** holds the connections, tracked apps and shared files. **Cài đặt** holds Android's permissions, the sound and the licences. While something runs, every other page shows it in a strip above the tabs, and the notification shows it outside the app. The speaker button chooses among four metals and three lengths of ringing, plays them, or silences the sounds; vibration follows the phone's own touch setting. Touching the app's name shows the frames drawn each second. A client can pass `title` and `sender` with `job_run` so that the owner sees a name instead of a step count.
 
 The existing package and update identity are preserved.
 
 | Task | Where to go |
 | --- | --- |
-| Find a project, track its releases, inspect updates or check an installation | **Apps & updates** |
-| Review a job's steps and observed results or cancel running work | **Job history & receipts** |
-| Verify a file, read image text or exchange files with an Android folder | **Files & text recognition** |
-| Inspect device connectivity, media, notifications, shell availability and the native catalog | **Device & tools** |
+| See what runs now, stop it, or review the steps of an earlier job | **Tiến trình** |
+| Link the remote account, connect ADB, start Debian or open its Terminal | **Công cụ → Kết nối** |
+| Find a project, track its releases, install an update | **Công cụ → Ứng dụng và cập nhật** |
+| Read text in an image, send, verify, delete or exchange files with an Android folder | **Công cụ → Tệp** |
+| Allow Accessibility, notification reading or a shared folder, and choose the sound | **Cài đặt** |
 
-The home screen shows service status and distinguishes an enabled accessibility service from an active connection and an available window. The paired listener can enumerate apps, run native capabilities and retrieve job receipts during a binding gap. Window actions distinguish a disabled setting from an enabled service waiting for Android to reconnect. When a job needs a UI observation, it can wait within the original step budget. Status and cancellation stay available.
+The app distinguishes an enabled accessibility service from an active connection and an available window. The paired listener can enumerate apps, run native capabilities and retrieve job receipts during a binding gap. Window actions distinguish a disabled setting from an enabled service waiting for Android to reconnect. When a job needs a UI observation, it can wait within the original step budget. Status and cancellation stay available.
 
-Enable **Resume paired server after reconnect or update** to resume an already paired listener after unlock on boot, an app update or Accessibility reconnect. **Stop** pauses it across lifecycle events while retaining the preference. **Start Server** clears that pause. Disabling automatic resume leaves the current session running.
+Opening the app connects it and lets it resume after unlock on boot, an app update or an Accessibility reconnect. **Ngắt** pauses that until **Kết nối lại** or the next time the app is opened.
 
 ## Choose a runtime
 
@@ -39,11 +40,11 @@ node "$POCO" exec 'python3 --version && git --version'
 node "$POCO" pty 'bash -i'
 ```
 
-**Device & tools → Remote Desktop Commander** controls the app's remote client. **Debian · Linux Terminal** controls VM startup and provides an SSH check. Use the POCO Debian guest for the migrated workspace, typed plans, models and Android builds. The old POCO Termux enrollment is historical.
+**Công cụ → Từ xa (Desktop Commander)** turns the remote client on and off and links its account. **Công cụ → Debian** starts the VM, opens Terminal and tests the SSH connection. Use the POCO Debian guest for the migrated workspace, typed plans, models and Android builds. The old POCO Termux enrollment is historical.
 
 ## Connectivity on POCO
 
-**Device & tools → Kết nối nền** shows native ADB, Embedded Shell and related connectivity state. The remote process indicator is local evidence. A successful command from ChatGPT verifies the cloud connection. **Wireless ADB → Tự kết nối** controls preparation of the shell and restoration after boot or a Wi-Fi return. Android controls network trust and pairing.
+**Tiến trình → Đường vào máy** shows the state of the four ways in: remote, screen, ADB and Debian. The remote process indicator is local evidence. A successful command from ChatGPT verifies the cloud connection. **Công cụ → ADB không dây → Tự nối lại** controls preparation of the shell and restoration after boot or a Wi-Fi return. Android controls network trust and pairing.
 
 The former Termux connectivity controls are historical. The current lifecycle is managed by POCO; the Android OS retains control of permissions and wireless trust.
 
