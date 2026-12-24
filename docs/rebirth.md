@@ -6,6 +6,8 @@ The phone runs AI Connector 5.3.2-poco/133 from [eb3c83e](https://github.com/kho
 
 Two ways in were added on 24 December, both in Debian and without a new app version: [Claude Remote Control](../embedded/README.md#claude-remote-control) as a service, and the [POCO rescue](https://github.com/khoa412729/POCO/actions/workflows/poco-rescue.yml) button. Desktop Commander stays, as the way in that survives a stopped Debian. The deployed runtime has the new `poco_connect.py`. Evidence: [phase 3 result](audits/2026-12-24-POCO-Phase-3-Remote-Access-Survey.md#result).
 
+Commands in Debian can run as [jobs](../embedded/README.md#jobs-that-outlive-a-connection) since the afternoon of 24 December, and Debian notes at its start which ones a stop cut off. `main` holds 5.3.3-poco/134, not installed, in which every `exec` from Android is such a job. Evidence and what is left: [phase 4 result](audits/2026-12-24-POCO-Phase-4-Persistent-Execution-Survey.md#result).
+
 **Open**
 
 Phase 3 is done: on 24 December the owner's own use from the Claude app with Desktop Commander switched off, a Debian restart and a Wi-Fi change all worked. Nothing waits for the owner: on 24 December the owner settled the runner's name (it stays), the old APKs and the research models ([items C to F](audits/2026-12-24-POCO-Phase-1-C-to-F.md)). The owner directed on 21 December that an issue that has not recurred for a while moves to monitoring instead of further fixing.
