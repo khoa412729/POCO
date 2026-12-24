@@ -96,9 +96,11 @@ def test_ui(serial,embedded=False):
                 # Only the home screen and a lab screen containing test text.
                 z.check()
                 Path(screen_dir,"home.png").write_bytes(vb.png(z.frame()[1]))
-            for label,expected in [("Tiến trình","Đường vào máy"),("Công cụ","Ứng dụng và tệp"),("Cài đặt","Quyền Android")]:
+            for label,expected in [("Tiến trình","Đang chạy"),("Công cụ","Ứng dụng và tệp"),("Cài đặt","Quyền Android")]:
                 tap(label)
-                visible(expected)
+                # Running work pushes the lists down at any moment: the title and the first section must be there, not still.
+                wait(lambda nodes:any(n["view_id"].endswith("/pageTitle") and n["text"]==label for n in nodes)
+                     and any(n["text"]==expected for n in nodes),of=lambda n:False)
                 print(label,"visible",flush=True)
             tap("Trang chủ")
             response=session.response("open-fixture",params)
