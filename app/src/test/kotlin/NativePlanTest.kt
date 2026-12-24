@@ -154,6 +154,8 @@ class NativePlanTest {
         assertEquals("Step 2 of 3 (click) was not sent: 4 matches for its target, one is needed",words("""{"matches":4}"""))
         assertEquals("Step 2 of 3 (click) was not sent: its target is on screen but does not take this action",words("""{"matches":1}"""))
         assertEquals("Step 2 of 3 (click) was not sent: the app's window could not be read",words("{}"))
+        assertEquals("Step 2 of 3 (click) was not sent: the app's window could not be read (No isolated display session)",words("""{"unread":"No isolated display session"}"""))
+        assertEquals("Step 2 of 3 (click) was sent, but the app's window could not be read (Screen is off)",words("""{"phase":"AWAITING_POST","unread":"Screen is off"}"""))
         assertEquals("Step 2 of 3 (click) was sent, but the expected result was not on screen in time",words("""{"phase":"AWAITING_POST","matches":0}"""))
         assertEquals("Step 2 of 3 (click) was sent, but the expected result matched 2 places, one is needed",words("""{"phase":"AWAITING_POST","matches":2}"""))
         assertEquals("Step 2 of 3 (assert) stopped: the expected result was not on screen in time",words("""{"active_action":"assert","matches":0}"""))

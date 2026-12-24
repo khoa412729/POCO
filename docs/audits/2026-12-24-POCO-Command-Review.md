@@ -10,7 +10,7 @@ Not run, on purpose: sending a message or a reply (stopped by the owner), copyin
 
 ## What was wrong, and what 5.3.4 does
 
-What can be tested without a phone had a failing test before its fix. What only Android can show (the shared folder, `display_id`, song titles, the two controls on the app page, the picture itself) was checked on a running system.
+What can be tested without a phone had a failing test before its fix. What only Android can show (the shared folder, `display_id`, song titles, the two controls on the app page, the picture itself) is checked on a running system. In an Android 14 emulator the turned photo, the unknown transfer, the network errors, the daily switch and **Bỏ theo dõi** worked. The rest waits for the phone.
 
 **Working on the screen**
 
@@ -18,7 +18,7 @@ What can be tested without a phone had a failing test before its fix. What only 
 | --- | --- |
 | A step on the words in a row found nothing, because only the row takes a press | The innermost box around the words is pressed, in chains and in the short commands |
 | A field could not be found by its hint once it held text | It can |
-| A chain that stopped said only `DEADLINE` | It says at which step, whether that was sent, and how many places matched |
+| A chain that stopped said only `DEADLINE` | It says at which step, whether that was sent, and how many places matched or why the window could not be read |
 | Chains knew `open`, `click`, `set_text` and `assert` | Also `long_click`, `scroll_forward`, `scroll_backward` and `back` |
 | `double_tap_xy` pressed for 320 ms twice, which no app takes for a double tap | 75 ms |
 | On a hidden display, selecting text opened Android's own small windows, and from then on nothing could be read | The window with the input focus is read |

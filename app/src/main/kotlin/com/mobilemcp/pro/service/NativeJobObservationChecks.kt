@@ -56,13 +56,14 @@ internal fun jobStopWords(r: JsonObject): String {
     if(reason!="DEADLINE") return "$at stopped: "+(jobStr(r,"detail") ?: reason)
     val n=r.get("matches")?.asInt
     val sent=jobStr(r,"phase")=="AWAITING_POST"
+    val unread="the app's window could not be read"+jobStr(r,"unread")?.let { " ($it)" }.orEmpty()
     if(sent || kind=="assert" || kind.startsWith("scroll_")) return at+(if(sent) " was sent, but " else " stopped: ")+when {
-        n==null -> "the app's window could not be read"
+        n==null -> unread
         n>1 -> "the expected result matched $n places, one is needed"
         else -> "the expected result was not on screen in time"
     }
     return "$at was not sent: "+when(n) {
-        null -> "the app's window could not be read"
+        null -> unread
         0 -> "no match for its target on screen"
         1 -> "its target is on screen but does not take this action"
         else -> "$n matches for its target, one is needed"

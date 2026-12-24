@@ -55,9 +55,9 @@ internal class NativeJobEngine private constructor(
     private val gson = Gson()
     private class Stop(val code: String, val detail: String? = null): RuntimeException(code)
     private data class Found(val frame: JsonObject, val node: JsonObject)
-    /** [matches] is how many places the last read screen offered for what the step was looking for. */
+    /** [matches] is how many places the last read screen offered for what the step was looking for, [unread] why there was none to read. */
     private data class Stats(var observations: Int = 0, var eventWakes: Int = 0, var staleRetries: Int = 0,
-                             var matches: Int? = null, var scrolls: Int = 0)
+                             var matches: Int? = null, var unread: String? = null, var scrolls: Int = 0)
 
     private fun obj(vararg entries: Pair<String, Any?>): JsonObject =
         gson.toJsonTree(entries.toMap()).asJsonObject
@@ -137,7 +137,7 @@ internal class NativeJobEngine private constructor(
         val reply=observe(params,ui)
         stats.observations++
         val frame=reply.data
-        if(!reply.success || frame==null) return null
+        if(!reply.success || frame==null) { stats.unread=reply.error; return null }
         val combined=frame.deepCopy()
         var page:JsonObject=frame
         while(jobBool(page,"has_more")==true){
@@ -156,7 +156,7 @@ internal class NativeJobEngine private constructor(
     /** Looks until [step] is satisfied, waking on every change of the app's window. */
     private fun <T: Any> looking(id: String, sel: JsonObject, deadline: Long, stats: Stats, before: String? = null, step: (JsonObject) -> T?): T {
         val pkg=jobPackageName(sel)
-        stats.matches=null
+        stats.matches=null; stats.unread=null
         events.watch(pkg)
         try {
             while(true) {
@@ -303,7 +303,7 @@ internal class NativeJobEngine private constructor(
             r.addProperty("reason",reason)
             (e as? Stop)?.detail?.let { r.addProperty("detail",it.take(200)) }
             stepStats?.takeIf { it.staleRetries > 0 }?.let { r.addProperty("stale_retries",it.staleRetries) }
-            stepStats?.matches?.let { r.addProperty("matches",it) }
+            stepStats?.matches?.let { r.addProperty("matches",it) } ?: stepStats?.unread?.let { r.addProperty("unread",it.take(200)) }
             r.addProperty("message",jobStopWords(r))
         } finally {
             synchronized(monitor) {
