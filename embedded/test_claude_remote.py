@@ -1,7 +1,6 @@
-"""The wrapper around Claude Remote Control, with a stand-in server."""
+"""The wrapper around Claude Remote Control, with a stand-in server and network."""
 import importlib.machinery
 import importlib.util
-import os
 import signal
 import subprocess
 import sys
@@ -10,59 +9,68 @@ from pathlib import Path
 from unittest.mock import patch
 
 SCRIPT = Path(__file__).resolve().parent / "guest-system/claude-remote/poco-claude-remote"
-LOST = "[2026-12-24T07:11:00.000Z] Reconnecting · retrying in 30.0s · disconnected {}"
 
-# Prints the given lines, then runs until SIGTERM. A second SIGTERM would be an abrupt stop.
+# Runs until SIGTERM and says how many it got. A second one could cut a clean stop short.
 SERVER = """
 import signal, sys, time
 terms = []
 signal.signal(signal.SIGTERM, lambda *_: terms.append(1))
-print(*sys.argv[1:], sep="\\n", flush=True)
-end = time.monotonic() + 1.5
+print("ready", flush=True)
+end = time.monotonic() + 1
 while not terms and time.monotonic() < end: time.sleep(.01)
 time.sleep(.2)
 print("terms", len(terms), flush=True)
 sys.exit(0 if terms else 4)
 """
 
+# The wrapper in its own process, with a network that answers in turn; the last answer stays.
+WRAPPER = f"""
+import importlib.machinery, importlib.util, sys
+loader = importlib.machinery.SourceFileLoader("wrapper", {str(SCRIPT)!r})
+wrapper = importlib.util.module_from_spec(importlib.util.spec_from_loader("wrapper", loader))
+loader.exec_module(wrapper)
+answers = [a == "1" for a in sys.argv[1]]
+wrapper.reachable = lambda: answers.pop(0) if len(answers) > 1 else answers[0]
+wrapper.CHECK_EVERY, wrapper.STOP_AFTER = .02, .2
+raise SystemExit(wrapper.main([sys.executable, "-c", {SERVER!r}]))
+"""
+
 
 class WrapperTest(unittest.TestCase):
-    def start(self, *lines):
-        return subprocess.Popen([sys.executable, str(SCRIPT), sys.executable, "-c", SERVER, *lines],
-                                stdout=subprocess.PIPE, text=True, env=dict(os.environ, POCO_REMOTE_HOST="localhost"))
+    def start(self, network):
+        return subprocess.Popen([sys.executable, "-B", "-c", WRAPPER, network], stdout=subprocess.PIPE, text=True)
 
-    def finish(self, *lines):
-        p = self.start(*lines)
+    def finish(self, network):
+        p = self.start(network)
         out = p.communicate(timeout=10)[0]
         return p.returncode, out
 
     def test_a_long_loss_stops_the_server_cleanly_and_once(self):
-        code, out = self.finish(LOST.format("6m 40s"), LOST.format("7m 10s"), LOST.format("7m 40s"))
-        self.assertEqual(code, 0)
-        self.assertIn("terms 1", out)
-        self.assertIn("disconnected 6m 40s", out)
+        self.assertEqual(self.finish("10"), (0, "ready\nterms 1\n"))
 
-    def test_a_short_loss_is_left_to_the_server(self):
-        code, out = self.finish(LOST.format("0s"), LOST.format("6m 59s"), "[x] Connected · y")
-        self.assertEqual(code, 4)
-        self.assertIn("terms 0", out)
+    def test_short_losses_are_left_to_the_server(self):
+        self.assertEqual(self.finish("1" + "0001" * 20), (4, "ready\nterms 0\n"))
+
+    def test_the_servers_own_exit_is_passed_on(self):
+        self.assertEqual(self.finish("1"), (4, "ready\nterms 0\n"))
 
     def test_systemds_stop_reaches_the_server_once(self):
-        p = self.start("ready")
+        p = self.start("1")
         self.assertEqual(p.stdout.readline(), "ready\n")
         p.send_signal(signal.SIGTERM)
-        self.assertIn("terms 1", p.communicate(timeout=10)[0])
-        self.assertEqual(p.returncode, 0)
+        self.assertEqual((p.communicate(timeout=10)[0], p.returncode), ("terms 1\n", 0))
 
     def test_it_waits_for_a_network_before_starting(self):
         loader = importlib.machinery.SourceFileLoader("wrapper", str(SCRIPT))
         wrapper = importlib.util.module_from_spec(importlib.util.spec_from_loader("wrapper", loader))
-        loader.exec_module(wrapper)
-        answers = [OSError(), OSError(), []]
-        with patch.object(wrapper.socket, "getaddrinfo", side_effect=answers) as asked, \
-                patch.object(wrapper.time, "sleep") as slept:
-            wrapper.wait_for_network()
-        self.assertEqual((asked.call_count, slept.call_count), (3, 2))
+        with patch.object(sys, "dont_write_bytecode", True):
+            loader.exec_module(wrapper)
+        with patch.object(wrapper, "reachable", side_effect=[False, False, True]), \
+                patch.object(wrapper.time, "sleep") as slept, patch.object(wrapper.signal, "signal"), \
+                patch.object(wrapper.threading, "Thread"), patch.object(wrapper.subprocess, "Popen") as server:
+            server.side_effect = lambda *a, **k: self.assertEqual(slept.call_count, 2) or server.return_value
+            wrapper.main(["server"])
+        self.assertEqual(server.call_count, 1)
 
 
 if __name__ == "__main__":

@@ -5,32 +5,43 @@ After 10 minutes without a connection the server gives up and forgets the
 sessions it served: the next start opens a second, empty POCO in the owner's
 app. A clean stop keeps them for about four hours. So stop it cleanly before
 that, and start it only once there is a network again.
+
+The server writes to the journal itself: into a pipe it redraws a screen every second.
 """
-import os
-import re
 import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
 
-HOST = os.environ.get("POCO_REMOTE_HOST", "api.anthropic.com")
-LOST = re.compile(r"Reconnecting .*disconnected (\d+)m")
-GIVE_UP_AFTER = 7  # minutes
+HOST = "api.anthropic.com"
+CHECK_EVERY = 60  # seconds
+STOP_AFTER = 7 * 60
 
 
-def wait_for_network():
+def reachable():
+    try:
+        socket.create_connection((HOST, 443), timeout=10).close()
+        return True
+    except OSError:
+        return False
+
+
+def watch(stop):
+    seen = time.monotonic()
     while True:
-        try:
-            return socket.getaddrinfo(HOST, 443)
-        except OSError:
-            time.sleep(30)
+        time.sleep(CHECK_EVERY)
+        if reachable():
+            seen = time.monotonic()
+        elif time.monotonic() - seen >= STOP_AFTER:
+            return stop()
 
 
 def main(command):
-    wait_for_network()
-    server = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                              stderr=subprocess.STDOUT, text=True, errors="replace")
+    while not reachable():
+        time.sleep(30)
+    server = subprocess.Popen(command, stdin=subprocess.DEVNULL)
     stopped = False
 
     def stop(*_):
@@ -41,11 +52,7 @@ def main(command):
             server.terminate()
 
     signal.signal(signal.SIGTERM, stop)
-    for line in server.stdout:
-        print(line, end="", flush=True)
-        lost = LOST.search(line)
-        if lost and int(lost[1]) >= GIVE_UP_AFTER:
-            stop()
+    threading.Thread(target=watch, args=(stop,), daemon=True).start()
     return server.wait()
 
 
