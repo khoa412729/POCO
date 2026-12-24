@@ -48,7 +48,9 @@ def test_ui(serial,embedded=False):
     with Session() as session:
         call=session.call
         host=call("ui-current")["package"]
-        assert host!=PKG
+        # On a locked phone the lock screen has the focus while the main screen keeps its app.
+        main=vb.activities(serial).get(0)
+        assert PKG not in (host,main)
         with factory(serial,PKG) as z:
             print("display",z.did,"embedded",embedded,flush=True)
             params={"display_id":z.did,"package":PKG}
@@ -127,7 +129,7 @@ def test_ui(serial,embedded=False):
                 Path(screen_dir,"lab.jpg").write_bytes(raw)
             call("set-text",{**params,"text":""})
             wait(lambda ns:any(n.get("editable") and (n["showing_hint"] or not n["text"]) for n in ns))
-            assert z.check().get(0)==host
+            assert z.check().get(0)==main
             print("verified observations",observations,"temporary unavailability",unavailable,flush=True)
         assert call("ui-current")["package"]==host
         print("foreground unchanged",flush=True)

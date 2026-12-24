@@ -8,7 +8,9 @@ def verify(serial, width, height):
     with Session() as session:
         call = session.call
         host = call("ui-current")["package"]
-        assert host != PKG
+        # On a locked phone the lock screen has the focus while the main screen keeps its app.
+        main = vb.activities(serial).get(0)
+        assert PKG not in (host, main)
         with vb.VirtualSession(serial, PKG, width=width, height=height) as display:
             params = {"package": PKG, "display_id": display.did, "include_text": True}
             checked = unavailable = 0
@@ -74,7 +76,7 @@ def verify(serial, width, height):
             response = session.response("open-fixture", params)
             assert response["status"] == "DISPATCHED"
             wait_for("POCO TEST LAB")
-            assert display.check().get(0) == host
+            assert display.check().get(0) == main
             print("Verified transition samples", checked, "temporary unavailability", unavailable)
         assert call("ui-current")["package"] == host
         assert params["display_id"] not in vb.displays(serial)
