@@ -11,7 +11,8 @@ ConditionPathExists=/home/droid/.local/bin/claude
 [Service]
 User=droid
 # A plain start brings back the sessions of the last four hours.
-ExecStart=/bin/sh -c 'cd "$HOME/AI-Workspace/Repositories/POCO-main" && PATH="$HOME/.local/bin:$PATH" exec /usr/local/lib/poco/poco-claude-remote claude remote-control --name POCO'
+# New sessions start in Auto, the owner's choice; Manual asks before nearly every command.
+ExecStart=/bin/sh -c 'cd "$HOME/AI-Workspace/Repositories/POCO-main" && PATH="$HOME/.local/bin:$PATH" exec /usr/local/lib/poco/poco-claude-remote claude remote-control --name POCO --permission-mode auto'
 Restart=always
 RestartSec=30s
 # The wrapper passes one stop signal on. Without a network a clean stop takes 10 s.
