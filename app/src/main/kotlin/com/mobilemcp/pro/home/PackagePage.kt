@@ -54,7 +54,7 @@ internal abstract class PackagePage(host: Host) : Page(host) {
             } else put(kit.pills(kit.pill(if (r.word("state") == "SAME_VERSION") "Cài lại" else "Cài vào máy", main = true) { install(name, pkg, label, passing) }, kit.pill("Để sau") { host.close(); if (passing) kotlin.concurrent.thread { quiet(c.applicationContext, "file_remove", "name" to name) } }), 16)
         }
     }
-    private fun install(name: String, pkg: String, label: String, passing: Boolean) { host.close(); host.feel.play("press"); host.run("Đang cài $label…", {
+    protected fun install(name: String, pkg: String, label: String, passing: Boolean) { host.close(); host.feel.play("press"); host.run("Đang cài $label…", {
         val args = arrayOf<Pair<String, Any?>>("name" to name, "sha256" to cap("file_info", "name" to name).word("sha256"), "package" to pkg)
         val sent = if (name.endsWith(".apk", true)) report("apk_install", *args) else report("apk_install_archive", *args)
         for (part in sent.rows("files")) if (!part.yes("reused")) quiet(c.applicationContext, "file_remove", "name" to part.word("name"))

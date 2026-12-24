@@ -109,6 +109,12 @@ class OwnerToolsTest {
         assertEquals("Thiếu một phần của gói cài.", installWhy("INSTALL_FAILED_MISSING_SPLIT: Missing split")); assertEquals("Android không cài được bản này.", installWhy(null))
     }
 
+    @Test fun anAppNotYetInThePhoneIsStillInstalledWhenTheOwnerAsks() {
+        fun file(json: String) = firstInstall(JsonParser.parseString(json).asJsonObject)
+        assertEquals("a.apk", file("""{"state":"NOT_VISIBLE_OR_NOT_INSTALLED","name":"a.apk"}"""))
+        assertNull(file("""{"state":"SAME_VERSION","name":"a.apk"}""")); assertNull(file("""{"state":"OLDER_VERSION","name":"a.apk"}""")); assertNull(file("""{"state":"NOT_VISIBLE_OR_NOT_INSTALLED"}"""))
+    }
+
     // Versions and sources.
     @Test fun theChosenFileIsFoundAgainInTheNextVersion() {
         val p = Regex(assetPattern("App-v1.2.3-arm64-v8a(beta).apk")); assertTrue(p.containsMatchIn("App-v1.10-arm64-v8a(beta).apk")); assertFalse(p.containsMatchIn("App-v1.10-x86.apk")); assertFalse(p.containsMatchIn("Other-App-v1.2-arm64-v8a(beta).apk"))

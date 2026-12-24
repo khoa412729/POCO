@@ -10,6 +10,7 @@ import com.mobilemcp.pro.R
 import com.mobilemcp.pro.service.LiveWork
 import com.mobilemcp.pro.service.NativeCapabilities
 import com.mobilemcp.pro.service.assetPattern
+import com.mobilemcp.pro.service.firstInstall
 import com.mobilemcp.pro.service.sourceLink
 
 /** Apps this phone keeps up to date by itself, those with a new version first. */
@@ -105,6 +106,7 @@ internal class AppsPage(host: Host) : PackagePage(host) {
     }) { (r, done) -> when {
         done != null -> { if (done.word("install_state") == "SUCCESS") found.remove(a.pkg); ended(a.name, done) }
         r.word("state") == "MULTIPLE_MATCHES" -> files(a.name, r) { name -> change(a.plan, "asset_regex" to assetPattern(name)); update(a) }
+        firstInstall(r) != null -> install(firstInstall(r)!!, a.pkg, a.name, passing = !r.yes("reused"))
         else -> { host.feel.play("need"); host.say(a.name + ": " + none(r)) }
     } } }
     /** Why there was nothing to install. */

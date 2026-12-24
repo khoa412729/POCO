@@ -32,6 +32,9 @@ internal fun sourceLink(text: String): String? {
     return if (Regex("[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+/.+").matches(t)) "https://$t" else null
 }
 
+/** The downloaded file of an app that is not in the phone yet. An update by itself installs only over an older version. */
+internal fun firstInstall(update: JsonObject): String? = update["name"]?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { update["state"]?.asString == "NOT_VISIBLE_OR_NOT_INSTALLED" }
+
 /** The versions a source offers, newest first. */
 internal fun releaseRows(kind: String, data: JsonElement): List<JsonObject> {
     fun text(o: JsonObject, k: String) = o[k]?.takeUnless { it.isJsonNull }?.asString
