@@ -1,4 +1,4 @@
-"""Verify a lab job and the text of the lab screenshot via the actual Android console."""
+"""Verify a lab job and the text of the lab screenshot on the app's own screens."""
 from pathlib import Path
 import sys
 import time
@@ -44,40 +44,50 @@ def check_console(call, display, name, job_id, digest):
         raise AssertionError("Missing console control " + label)
 
     def tap(label):
-        frame, node = wait(label)
+        frame, text = wait(label)
+        # A row is touched through its words: act on the smallest control around them.
+        x, y = text["bounds"][:2]
+        around = [n for n in frame["nodes"] if n.get("clickable") and n.get("enabled")
+                  and n["bounds"][0] <= x < n["bounds"][2] and n["bounds"][1] <= y < n["bounds"][3]]
+        node = min(around, key=lambda n: (n["bounds"][2] - n["bounds"][0]) * (n["bounds"][3] - n["bounds"][1]))
         call("act", {**params, "snapshot": frame["snapshot"], "node": node["id"],
                      "action": "click", "effect": "navigate"})
 
-    def filtered(section, initial, value):
-        tap(section)
-        frame, _ = wait(initial)
-        field, = [n for n in frame["nodes"] if n.get("editable") and n.get("enabled")]
-        call("act", {**params, "snapshot": frame["snapshot"], "node": field["id"],
-                     "action": "set_text", "effect": "edit", "text": value})
-        if section.startswith("Job"):
-            wait(value)
-        else:
-            wait("Read image text")
+    def words(*markers, timeout=15):
+        """The screen says every one of these, ignoring case."""
+        end = time.monotonic() + timeout
+        text = ""
+        while time.monotonic() < end:
+            try:
+                frame = call("observe", {**params, "include_text": True})
+                text = " ".join(n["text"] for n in frame["nodes"]).casefold()
+                if all(marker.casefold() in text for marker in markers):
+                    return
+            except RuntimeError as exc:
+                if "unavailable" not in str(exc).lower():
+                    raise
+            time.sleep(0.2)
+        raise AssertionError("Expected result missing from screen")
 
-    def dialog(*markers):
-        frame, _ = wait("Close", timeout=15)
-        text = " ".join(n["text"] for n in frame["nodes"]).casefold()
-        assert all(marker.casefold() in text for marker in markers), "Expected result missing from dialog"
-        tap("Close")
-
-    tap("Cài đặt")
-    filtered("Job history & receipts", "Job history", job_id)
-    tap("Step receipts")
-    dialog("Job details", job_id, "Done", "Post observed   true")
-    print("Filtered job details and postcondition visible")
-    tap("‹  Home")
-    filtered("Files & text recognition", "Files & OCR", name)
-    tap("Verify checksum")
-    dialog(name, digest)
+    tap("Tiến trình")
+    frame, _ = wait("Tiến trình nhiều bước")
+    field, = [n for n in frame["nodes"] if n.get("editable") and n.get("enabled")]
+    call("act", {**params, "snapshot": frame["snapshot"], "node": field["id"],
+                 "action": "set_text", "effect": "edit", "text": job_id})
+    words("Xong cả")
+    print("The job is found by its number and shown as finished")
+    tap("Công cụ")
+    tap("Tệp")
+    tap(name)
+    tap("Kiểm mã SHA-256")
+    words(name, digest)
+    tap("Đóng")
     print("Displayed checksum matches original image")
-    tap("Read image text")
-    dialog("Recognized text", "POCO", "TEST")
-    print("Filtered image and recognized lab text visible")
+    tap(name)
+    tap("Đọc chữ trong ảnh")
+    words("POCO", "TEST")
+    tap("Đóng")
+    print("Recognized lab text visible")
 
 
 def run(serial, lab, job_id):

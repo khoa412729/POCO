@@ -36,7 +36,7 @@ async function main(){
     return ['background_requested','guest_service_active'].includes(state.launch)||state.exit_code===0;
   };
   // Never wake for a status query, and never replay an admitted operation.
-  const r=await require('./compute/compute.cjs').perform(p,stream,!api&&p.action!=='probe'?wake:null);
+  const r=await require('./compute/compute.cjs').perform(p,stream,!api&&p.action!=='probe'?wake:null,api?require('./work.cjs'):null);
   if(stream){process.exitCode=r.exit_code??1;return;}
   return r;
 }

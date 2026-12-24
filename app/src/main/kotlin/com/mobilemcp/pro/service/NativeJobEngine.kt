@@ -181,6 +181,10 @@ internal class NativeJobEngine private constructor(
                 "total" to steps.size,"next_step" to 0,"created_ms" to System.currentTimeMillis())
             // Said by the client, for the owner's eyes only: a short name for the job and who sent it.
             for(key in listOf("title","sender"))jobStr(p,key)?.trim()?.takeIf { it.isNotEmpty() }?.let { fresh.addProperty(key,it.take(80)) }
+            steps.firstNotNullOfOrNull { s -> listOf(s,s.get("target"),s.get("post")).filterIsInstance<JsonObject>().firstNotNullOfOrNull { jobStr(it,"package") } }
+                ?.let { fresh.addProperty("app",it) }
+            // What each step is, for the owner's list of steps: the action and its app, never what is typed.
+            fresh.add("plan",JsonArray().apply { for(s in steps)add(obj("action" to jobStr(s,"action"),"package" to jobStr(s,"package"))) })
             fresh.add("receipts",JsonArray())
             write(id,fresh); active.add(id); fresh
         }
@@ -194,7 +198,7 @@ internal class NativeJobEngine private constructor(
                 val until=stepDeadline(deadline,s)
                 val stats=Stats(); val t=SystemClock.elapsedRealtime(); stepStats=stats
                 check(id,until)
-                r.addProperty("phase","PREPARED"); r.addProperty("active_step",i);save(id,r)
+                r.addProperty("phase","PREPARED"); r.addProperty("active_step",i);r.addProperty("active_action",kind);save(id,r)
                 // A pre-dispatch rejection of a target that moved after its observation
                 // (e.g. an opening transition) is re-observed within the step deadline.
                 while(kind!="assert") {
@@ -248,7 +252,7 @@ internal class NativeJobEngine private constructor(
                     "dispatch_ack" to (kind!="assert"),"elapsed_ms" to (SystemClock.elapsedRealtime()-t),
                     "observations" to stats.observations,"event_wakes" to stats.eventWakes,
                     "stale_retries" to stats.staleRetries))
-                r.addProperty("next_step",i+1);r.remove("active_step");r.addProperty("phase","VERIFIED")
+                r.addProperty("next_step",i+1);r.remove("active_step");r.remove("active_action");r.addProperty("phase","VERIFIED")
                 if(i==steps.lastIndex)r.addProperty("state","DONE")
                 save(id,r)
                 dispatched=false
@@ -283,7 +287,7 @@ internal class NativeJobEngine private constructor(
             runCatching {
                 val receipt = status(id)
                 JsonObject().apply {
-                    for (key in listOf("job_id","state","phase","next_step","total","reason","cancel_requested","updated_ms","elapsed_ms","title","sender"))
+                    for (key in listOf("job_id","state","phase","next_step","total","reason","cancel_requested","created_ms","updated_ms","elapsed_ms","title","sender","app","active_action"))
                         receipt.get(key)?.let { add(key,it) }
                 }
             }.getOrElse { obj("job_id" to id, "state" to "UNREADABLE") }

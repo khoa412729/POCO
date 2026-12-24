@@ -56,7 +56,7 @@ test('worker reports running child count and clears it on exit',t=>{
     'const cp=require("node:child_process"),fs=require("node:fs"),a=require("node:assert/strict");',
     'const state=()=>JSON.parse(fs.readFileSync(process.env.HOME+"/.nova-rdc-work"));',
     'const p=cp.spawn(process.execPath,["-e","setTimeout(()=>{},150)"]);',
-    'a.equal(state().active,1);p.on("close",()=>{a.equal(state().active,0);console.log("WORK_COUNT_OK")});'
+    'a.equal(state().active,1);a.deepEqual(state().items[0].names,["node"]);a.equal(JSON.stringify(state()).includes("setTimeout"),false);p.on("close",()=>{a.equal(state().active,0);console.log("WORK_COUNT_OK")});'
   ].join('\n'),'/payload/node_modules/@wonderwhy-er/desktop-commander/dist/index.js'],
     {cwd:__dirname,env:{...process.env,HOME:home,DC_REMOTE_DEVICE:'true'},encoding:'utf8'});
   assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/WORK_COUNT_OK/);
@@ -153,4 +153,20 @@ test('preloaded worker threads inherit the private mask without taking over RDC'
   assert.equal(child.status, 0, child.stderr);
   assert.deepEqual(JSON.parse(child.stdout), [0o077, 0o077]);
   assert.deepEqual(fs.readdirSync(home), []);
+});
+
+test('the owner sees program names and places, never arguments',()=>{
+  const {read,started,guest}=require('./work.cjs');
+  const phone='node "$POCO" exec "cd ~/x && TOKEN=abc git push -u origin private && gh pr create --title hello" </dev/null';
+  assert.deepEqual(read(phone),{names:['git push','gh pr'],place:'debian'});
+  assert.deepEqual(read('node "$POCO_TERMINAL" -c "dumpsys battery; pm path com.x" </dev/null'),{names:['dumpsys battery','pm path'],place:'shell'});
+  assert.deepEqual(started('/system/bin/sh',['-c','sudo timeout 60 python3 -u tests/device_ui.py --key hunter']),{names:['device_ui.py'],place:'phone'});
+  assert.deepEqual(read('cat <<EOF > /tmp/x\npassword hunter\nEOF\nls'),{names:['cat','ls'],place:'phone'});
+  assert.deepEqual(read('sleep 20'),{names:['sleep'],place:'phone'});
+  assert.deepEqual(guest([
+    ' 1 0 90000 init.scope /sbin/init',' 60 1 80000 agent.service python3 agent.py',
+    ' 100 1 3600 session-4.scope claude --resume secret',' 101 100 20 session-4.scope /bin/bash -c git push',' 102 101 19 session-4.scope git push origin private',
+    ' 200 1 9000 actions.runner.x.service /home/u/bin/Runner.Listener run',' 201 200 300 actions.runner.x.service /home/u/bin/Runner.Worker spawn',
+    ' 202 201 200 actions.runner.x.service /usr/bin/java -Xmx org.gradle.Daemon',' 300 50 5 session-9.scope python3 -c secret'].join('\n')),
+    [{name:'claude',seconds:3600,doing:'git push'},{name:'Runner.Worker',seconds:300,doing:'java'},{name:'python3',seconds:5}]);
 });

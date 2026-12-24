@@ -1,18 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">AI Connector</string>
-    <string name="accessibility_service_description">Permits your authenticated local client to observe and interact with app windows, enter text, perform gestures and capture supported screenshots. Disable accessibility or stop the local server to revoke access.</string>
-    <string name="status_disconnected">Disconnected</string>
-    <string name="status_waiting">Waiting for connection...</string>
-    <string name="status_connected">Connected</string>
-    <string name="btn_start_server">Start Server</string>
-    <string name="btn_stop_server">Stop Server</string>
-    <string name="btn_open_accessibility">Open Accessibility Settings</string>
-    <string name="label_port">Port</string>
-    <string name="label_ip_address">Device IP</string>
-    <string name="label_connections">Active Connections</string>
-    <string name="notification_channel_name">MCP Server</string>
-    <string name="notification_channel_description">Shows when MCP server is running</string>
-    <string name="notification_title">AI Connector is running</string>
-    <string name="notification_text">WebSocket server active on port %d</string>
+    <string name="accessibility_service_description">Cho phép AI bạn đã kết nối đọc nội dung màn hình, nhập chữ, chạm, vuốt và chụp màn hình thay bạn. Tắt Trợ năng hoặc bấm Ngắt trong app để thu lại quyền này.</string>
+    <string name="notification_channel_name">Đang chạy</string>
+    <string name="notification_channel_description">Cho biết AI đang làm gì trên máy này</string>
 </resources>

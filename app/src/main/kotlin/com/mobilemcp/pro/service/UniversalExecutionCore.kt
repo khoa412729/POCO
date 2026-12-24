@@ -31,7 +31,12 @@ internal fun AccessibilityRuntime.rootFor(pkg:String,display:Int):Node? {
 // The paired application owns command execution. A job may pin one UI operation
 // to a particular binding, never the whole plan or its durable receipt.
 internal fun Context.routeCommand(r:CommandRequest, jobBinding:AccessibilityRuntime? = null):CommandResponse =
-    RequestDeadline.run(r.expiresAtMs) { executeCommand(r,jobBinding) }
+    RequestDeadline.run(r.expiresAtMs) {
+        // A job's own steps are told by the job.
+        val seen=if(jobBinding==null)LiveWork.begin(this,r) else null
+        var fine=false
+        try { executeCommand(r,jobBinding).also { fine=it.success } } finally { LiveWork.end(seen,fine) }
+    }
 
 private fun Context.executeCommand(r:CommandRequest, jobBinding:AccessibilityRuntime?):CommandResponse {
     val p=r.params?:JsonObject()

@@ -79,22 +79,18 @@ def test_ui(serial,embedded=False):
             def tap(label):
                 f=visible(label)
                 return call("click",{**params,"text":label})
-            # The former console is one step in, behind the home screen's last tab.
-            tap("Cài đặt")
-            home=visible("Workspace")
+            visible("Trang chủ")
             assert call("ui-current")["package"]==host
-            print("workspace visible",flush=True)
+            print("home visible",flush=True)
             if (screen_dir := os.getenv("POCO_SCREEN_DIR") or os.getenv("NOVA_SCREEN_DIR")):
-                # Only the console overview and a lab screen containing test text.
+                # Only the home screen and a lab screen containing test text.
                 z.check()
                 Path(screen_dir,"home.png").write_bytes(vb.png(z.frame()[1]))
-            for label,expected in [("Job history & receipts","Step receipts"),("Apps & updates","App sources"),
-                                   ("Files & text recognition","Private file bridge"),("Device & tools","Embedded shell")]:
+            for label,expected in [("Tiến trình","Đường vào máy"),("Công cụ","Ứng dụng và tệp"),("Cài đặt","Quyền Android")]:
                 tap(label)
                 visible(expected)
                 print(label,"visible",flush=True)
-                tap("‹  Home")
-                visible("Workspace")
+            tap("Trang chủ")
             response=session.response("open-fixture",params)
             assert response["status"]=="DISPATCHED"
             visible("POCO TEST LAB")

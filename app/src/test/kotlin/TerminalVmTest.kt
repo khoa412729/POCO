@@ -380,6 +380,6 @@ ActivityTaskSupervisor state:
 
     @Test fun ownerReadsWhyTheSessionWasKept() {
         assertTrue(VmStartup.openMessage("terminal_on_background_display").contains("giữ nguyên phiên"))
-        assertTrue(VmStartup.openMessage("IllegalStateException").endsWith("IllegalStateException"))
+        assertTrue(VmStartup.openMessage("IllegalStateException").contains("IllegalStateException"))
     }
 }

@@ -33,6 +33,8 @@ internal class TerminalTransport(private val context:Context) {
         private val inputWorker=Executors.newSingleThreadExecutor()
         fun start(argv:List<String>) {
             workers.execute{
+                var fine=false
+                val seen=com.mobilemcp.pro.service.LiveWork.begin("Chạy lệnh shell",com.mobilemcp.pro.service.Where.SHELL)
                 try{
                     if(closed)return@execute
                     val p=EmbeddedShell.spawn(context,argv,mergeError=false,rows=rows,cols=cols)
@@ -55,10 +57,12 @@ internal class TerminalTransport(private val context:Context) {
                     val err=p.stderr?.let{pump(it,"stderr")}
                     val exit=p.waitFor()
                     out.get();err?.get()
+                    fine=exit==0
                     send(conn,"exit","code" to exit)
                 }catch(e:Exception){
                     if(!closed)send(conn,"error","message" to (e.message?:e.javaClass.simpleName))
                 }finally{
+                    com.mobilemcp.pro.service.LiveWork.end(seen,fine)
                     sessions.remove(conn,this)
                     close()
                 }

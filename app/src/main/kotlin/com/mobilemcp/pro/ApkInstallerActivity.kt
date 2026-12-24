@@ -19,7 +19,7 @@ class ApkInstallerActivity : AppCompatActivity() {
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 })
             } catch (e: Exception) {
-                Toast.makeText(this, "Cannot open Android installer: " + e.javaClass.simpleName, Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Không mở được trình cài của Android: " + e.javaClass.simpleName, Toast.LENGTH_LONG).show()
             }
         }
         finish()
@@ -31,7 +31,7 @@ class ApkInstallerActivity : AppCompatActivity() {
             try {
                 picker.launch(arrayOf(apkMime, "application/octet-stream"))
             } catch (e: Exception) {
-                Toast.makeText(this, "Cannot open file picker: " + e.javaClass.simpleName, Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Không mở được bộ chọn tệp: " + e.javaClass.simpleName, Toast.LENGTH_LONG).show()
                 finish()
             }
         }

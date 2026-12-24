@@ -149,8 +149,8 @@ internal object VmStartup {
         "vm_starting" -> "Debian đang khởi động. Hãy thử lại sau ít giây."
         "vm_stopping" -> "Debian đang tắt. Hãy thử lại khi đã tắt hẳn."
         "vm_running" -> "Debian đang chạy nhưng không có cửa sổ Terminal để hiện."
-        "vm_state_unknown" -> "Không đọc được trạng thái Debian từ Android (cần Embedded Shell). AI Connector không mở Terminal để tránh khởi động trùng."
-        else -> "Không thực hiện được: $result"
+        "vm_state_unknown" -> "Không đọc được trạng thái Debian từ Android (cần ADB). AI Connector không mở Terminal để tránh khởi động trùng."
+        else -> "Chưa mở được Terminal. Mã lỗi: $result."
     }
 
     /** Null when Android's state cannot be read: never a reason to start. */
@@ -291,6 +291,14 @@ internal object VmStartup {
         if (result?.get("exit_code")?.asInt == 0) syncedAdbEndpoint = endpoint
     }
 
+    private fun noteWork(probe: JsonObject) {
+        val now=System.currentTimeMillis()
+        runCatching { probe.getAsJsonArray("work")?.map { it.asJsonObject }?.map {
+            Work(WorkWords.programs(listOf(it["name"].asString)),Where.DEBIAN,now-it["seconds"].asLong*1000,
+                doing=it["doing"]?.asString?.let { name -> WorkWords.programs(listOf(name)) })
+        } }.getOrNull()?.let { LiveWork.guestSeen(it) }
+    }
+
     @Synchronized fun observe(c: Context) {
         if (!ConnectionForegroundService.policy(c).allowed) return
         EmbeddedRdc.observeShutdownReceipt(c)
@@ -303,6 +311,7 @@ internal object VmStartup {
             val error=result.get("error")?.asString
             if(result.get("exit_code")?.asInt==0) {
                 stage="ready"
+                noteWork(result)
                 // SSH can answer before Terminal finds the guest's service. Follow the last
                 // launch through its window; only SSH after the window ends its backoff.
                 val now=android.os.SystemClock.elapsedRealtime()

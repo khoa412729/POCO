@@ -46,6 +46,8 @@ internal class PearlView(context: Context, attrs: AttributeSet? = null) : GLSurf
     }
     /** Pixels per scene unit, and where the scene's corner stands. */
     private var scale = 1f; private var left = 0f; private var top = 0f
+    /** Where the picture is on its way to; it glides there so nothing jumps when the room changes. */
+    private var goal: FloatArray? = null
     private var place = 0; private var last = 0L; private var frames = 0; private var since = 0L
     private var downX = 0f; private var downY = 0f; private var lastX = 0f; private var lastY = 0f; private var moved = false; private var rolled = 0f
     var onCore: () -> Unit = {}
@@ -61,14 +63,20 @@ internal class PearlView(context: Context, attrs: AttributeSet? = null) : GLSurf
         preserveEGLContextOnPause = true
         setRenderer(this)
         renderMode = if (still) RENDERMODE_WHEN_DIRTY else RENDERMODE_CONTINUOUSLY
-        val signs = Way.values().map { sign(it) }.toTypedArray()
+        val signs = Sign.values().map { sign(it) }.toTypedArray()
         change { glyphs = signs }
     }
 
     /** All changes reach the scene on its own thread. */
     fun change(what: PearlScene.() -> Unit) { queueEvent { scene.what(); if (still) scene.move(1f, true) }; requestRender() }
 
-    fun arrange(scale: Float, left: Float, top: Float) { queueEvent { this.scale = scale; this.left = left; this.top = top }; requestRender() }
+    fun arrange(scale: Float, left: Float, top: Float) {
+        queueEvent { if (still || goal == null) { this.scale = scale; this.left = left; this.top = top }; goal = floatArrayOf(scale, left, top) }; requestRender()
+    }
+    private fun glide(dt: Float) {
+        val to = goal ?: return; val ease = min(1f, 0.16f * dt)
+        scale += (to[0] - scale) * ease; left += (to[1] - left) * ease; top += (to[2] - top) * ease
+    }
 
     override fun onResume() {
         super.onResume(); last = 0
@@ -148,7 +156,7 @@ internal class PearlView(context: Context, attrs: AttributeSet? = null) : GLSurf
 
     override fun onDrawFrame(gl: GL10?) {
         val now = System.nanoTime(); val gap = if (last == 0L) 8.3f else (now - last) / 1e6f; last = now
-        if (still) scene.move(1f, true) else scene.move(min(2.5f, gap / 16.67f))
+        if (still) scene.move(1f, true) else min(2.5f, gap / 16.67f).let { scene.move(it); glide(it) }
         scene.draw()
         buffer.clear(); buffer.put(scene.data, 0, scene.used * PearlScene.STRIDE); buffer.flip()
         val w = max(1, width).toFloat(); val h = max(1, height).toFloat()
@@ -197,10 +205,10 @@ internal class PearlView(context: Context, attrs: AttributeSet? = null) : GLSurf
     }
 
     /** The dots of one sign, in scene units around the middle, in a random order that never changes. */
-    private fun sign(way: Way): FloatArray {
+    private fun sign(which: Sign): FloatArray {
         val image = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888); val g = Canvas(image); g.scale(4f, 4f)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = if (way == Way.DEBIAN) 3f else 2.3f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
-        g.drawPath(PathParser.createPathFromPathData(SIGNS.getValue(way)), paint)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = if (which == Sign.DEBIAN) 3f else 2.3f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+        g.drawPath(PathParser.createPathFromPathData(SIGNS.getValue(which)), paint)
         val dots = ArrayList<Int>(); for (i in 0 until 96 * 96) if (Color.alpha(image.getPixel(i % 96, i / 96)) > 128) dots += i
         image.recycle(); dots.shuffle(kotlin.random.Random(3))
         return FloatArray(dots.size * 2) { i -> val d = dots[i / 2]; ((if (i % 2 == 0) d % 96 else d / 96) - 48) * 2.75f }
@@ -221,9 +229,14 @@ internal class PearlView(context: Context, attrs: AttributeSet? = null) : GLSurf
 
     companion object {
         val SIGNS = mapOf(
-            Way.REMOTE to "M7,18a4.5,4.5 0,0 1,-0.6,-8.96 6,6 0,0 1,11.5,1.2A3.9,3.9 0,0 1,17.5,18z",
-            Way.SCREEN to "M8.5,3h7A1.5,1.5 0,0 1,17,4.5v15a1.5,1.5 0,0 1,-1.5,1.5h-7A1.5,1.5 0,0 1,7,19.5v-15A1.5,1.5 0,0 1,8.5,3zM10.8,18.2h2.4",
-            Way.ADB to "M5,4h14v6.5H5zM5,13.5h14V20H5zM8.5,7.25h0.01M8.5,16.75h0.01",
-            Way.DEBIAN to "M4,6l6,6 -6,6M12.5,18.5H20")
+            Sign.REMOTE to "M7,18a4.5,4.5 0,0 1,-0.6,-8.96 6,6 0,0 1,11.5,1.2A3.9,3.9 0,0 1,17.5,18z",
+            Sign.SCREEN to "M8.5,3h7A1.5,1.5 0,0 1,17,4.5v15a1.5,1.5 0,0 1,-1.5,1.5h-7A1.5,1.5 0,0 1,7,19.5v-15A1.5,1.5 0,0 1,8.5,3zM10.8,18.2h2.4",
+            Sign.ADB to "M5,4h14v6.5H5zM5,13.5h14V20H5zM8.5,7.25h0.01M8.5,16.75h0.01",
+            Sign.DEBIAN to "M4,6l6,6 -6,6M12.5,18.5H20",
+            Sign.JOBS to "M12,3l2.4,6.6L21,12l-6.6,2.4L12,21l-2.4,-6.6L3,12l6.6,-2.4z",
+            Sign.TOOLS to "M4,4h6v6H4zM14,4h6v6h-6zM4,14h6v6H4zM14,14h6v6h-6z",
+            Sign.SETTINGS to "M4,8h10M18,8h2M4,16h2M10,16h10M16,6v4M8,14v4",
+            Sign.APPS to "M4.5,4.5h6v6h-6zM4.5,13.5h6v6h-6zM13.5,13.5h6v6h-6zM17,3.5v7M13.8,7.5l3.2,3.2 3.2,-3.2",
+            Sign.FILES to "M4,6.5a1.5,1.5 0,0 1,1.5,-1.5H10l2,2.5h6.5A1.5,1.5 0,0 1,20,9v8.5a1.5,1.5 0,0 1,-1.5,1.5h-13A1.5,1.5 0,0 1,4,17.5z")
     }
 }
