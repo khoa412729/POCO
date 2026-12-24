@@ -9,8 +9,8 @@ internal enum class Where(val label: String) {
     SCREEN("Trên màn hình"), SHELL("Shell qua ADB"), DEBIAN("Trong Debian"), PHONE("Trong app"), NETWORK("Qua mạng")
 }
 
-/** One thing this phone is doing or has done, in the owner's words. [doing] is what it is busy with right now. */
-internal class Work(val title: String, val where: Where, @Volatile var since: Long, val from: String? = null, val doing: String? = null) {
+/** One thing this phone is doing or has done, in the owner's words. [doing] is what it is busy with right now, [names] the programs behind the words. */
+internal class Work(val title: String, val where: Where, @Volatile var since: Long, val from: String? = null, val doing: String? = null, val names: List<String> = emptyList()) {
     @Volatile var until = 0L
     @Volatile var fine = true
     @Volatile var times = 1
@@ -38,10 +38,10 @@ internal object LiveWork {
     fun begin(title: String, where: Where) = Work(title, where, System.currentTimeMillis()).also { synchronized(this) { current.add(it) } }
 
     /** The same thing done again and again stays one line: its last run, and how many there were. */
-    fun end(w: Work?, fine: Boolean, now: Long = System.currentTimeMillis()) = synchronized(this) {
-        if (w == null || !current.remove(w)) return@synchronized
+    fun end(w: Work?, fine: Boolean, now: Long = System.currentTimeMillis()) = synchronized(this) { if (w != null && current.remove(w)) over(w, fine, now) }
+    private fun over(w: Work, fine: Boolean, now: Long) {
         val same = past.firstOrNull { it.title == w.title && it.where == w.where && w.since - it.until < SAME_MS }
-        if (same == null) { w.until = now; w.fine = fine; past.addFirst(w); while (past.size > KEPT) past.removeLast(); return@synchronized }
+        if (same == null) { w.until = now; w.fine = fine; past.addFirst(w); while (past.size > KEPT) past.removeLast(); return }
         same.since = w.since; same.until = now; same.fine = fine; same.times++; past.remove(same); past.addFirst(same)
     }
 
@@ -57,11 +57,17 @@ internal object LiveWork {
     fun guest(now: Long = System.currentTimeMillis()) = guest.takeIf { now - it.first < 30_000 }?.second.orEmpty()
 
     /** Everything but the jobs: commands to the phone, what came in from afar, and Debian's own programs. */
-    fun all(remote: List<Work>, now: Long = System.currentTimeMillis()): List<Work> = join(now(now), remote, guest(now))
+    fun all(remote: List<Work>, now: Long = System.currentTimeMillis()): List<Work> { remoteSeen(remote, now); return join(now(now), remote, guest(now)) }
+    private var afar = emptyList<Work>()
+    /** What came in from afar and is no longer there has ended. How it ended is known only to who sent it. */
+    internal fun remoteSeen(remote: List<Work>, now: Long) = synchronized(this) {
+        for (w in afar) if (remote.none { it.since == w.since && it.names == w.names }) over(w, true, now)
+        afar = remote
+    }
     internal fun join(here: List<Work>, remote: List<Work>, guest: List<Work>): List<Work> {
         // One command from afar shows up three times: as its own process, as the shell it opened and in Debian's list.
         val shell = remote.any { it.where == Where.SHELL }; val inside = remote.filter { it.where == Where.DEBIAN }
-        return here.filter { !(shell && it.where == Where.SHELL) } + remote + guest.filter { g -> inside.none { it.title == g.title || g.title.removePrefix("Chạy ") in it.title.removePrefix("Chạy ").split(", ") } }
+        return here.filter { !(shell && it.where == Where.SHELL) } + remote + guest.filter { g -> inside.none { it.title == g.title || g.names.any { n -> n in it.names } } }
     }
 
     fun app(c: Context, pkg: String): String = names.getOrPut(pkg) {
@@ -79,13 +85,26 @@ internal object WorkWords {
     val STEPS = mapOf("open" to "Mở ứng dụng", "click" to "Chạm", "set_text" to "Gõ chữ", "assert" to "Kiểm tra màn hình")
     private val PROGRAMS = mapOf("claude" to "Claude Code", "codex" to "Codex", "Runner.Worker" to "GitHub dựng app")
 
-    fun step(action: String?) = action?.let { STEPS[it] ?: it }
-    /** A program by its own name: "Chạy git push", or a name the owner knows. */
-    fun programs(names: List<String>): String = when {
-        names.isEmpty() -> "Chạy lệnh"
-        names == listOf("sleep") -> "Đang chờ (sleep)"
-        else -> names.singleOrNull()?.let { PROGRAMS[it] } ?: ("Chạy " + names.joinToString(", "))
+    /** What a program is for. The owner reads this first and its name after it. */
+    private val MEANS = HashMap<String, String>().apply {
+        fun say(means: String, vararg names: String) = names.forEach { this[it] = means }
+        say("Dựng ứng dụng", "gradle", "gradlew"); say("Đẩy mã lên GitHub", "git push"); say("Tải mã từ GitHub", "git pull", "git fetch", "git clone"); say("Lưu thay đổi mã", "git commit"); say("Làm việc với mã nguồn", "git"); say("Làm việc với GitHub", "gh")
+        say("Cài hoặc chạy gói Node", "npm", "npx", "pnpm", "yarn"); say("Cài gói Python", "pip", "pip3", "uv"); say("Cài phần mềm Debian", "apt", "apt-get", "dpkg"); say("Biên dịch chương trình", "cargo", "rustc", "make", "ninja", "cmake", "go")
+        say("Chép tệp", "rsync", "scp"); say("Tải từ mạng", "curl", "wget"); say("Xử lý âm thanh hoặc video", "ffmpeg"); say("Đọc chữ trong ảnh", "tesseract"); say("Nén hoặc giải nén tệp", "tar", "zip", "unzip", "gzip", "xz")
+        say("Gửi lệnh ADB", "adb"); say("Vào máy qua SSH", "ssh"); say("Quản lý dịch vụ Debian", "systemctl"); say("Chờ", "sleep")
+        say("Cài ứng dụng", "pm install", "adb install"); say("Mở màn hình ứng dụng", "am start"); say("Đổi cài đặt Android", "settings put"); say("Xem tình trạng Android", "dumpsys", "getprop", "settings", "logcat", "pm"); say("Chạm hoặc gõ", "input"); say("Chụp màn hình", "screencap")
+        say("Sắp xếp tệp", "cp", "mv", "rm", "mkdir", "touch", "chmod", "ln"); say(LOOK, "ls", "cat", "head", "tail", "grep", "rg", "find", "sed", "awk", "wc", "stat", "du", "jq", "diff", "sort", "uniq", "sha256sum"); say("Xem tình trạng máy", "ps", "top", "free", "uptime", "df", "uname")
     }
+    private const val LOOK = "Xem tệp"
+    private fun means(name: String) = MEANS[name] ?: MEANS[name.substringBefore(' ')]
+
+    fun step(action: String?) = action?.let { STEPS[it] ?: it }
+    /** Programs in the owner's words: what they are for, else their own names. Reading files along the way is not what a command is about. */
+    fun programs(names: List<String>): String = names.singleOrNull()?.let { PROGRAMS[it] } ?: names.mapNotNull(::means).let { m -> m.firstOrNull { it != LOOK } ?: m.firstOrNull().takeIf { m.size == names.size } }
+        ?: if (names.isEmpty()) "Chạy lệnh" else "Chạy " + names.joinToString(", ")
+    /** The programs' own names, where the words above do not already say them. */
+    fun tools(names: List<String>): String? = names.joinToString(", ").takeIf { it.isNotEmpty() && names.none { n -> n in PROGRAMS } && it !in programs(names) }
+    fun work(names: List<String>, where: Where, since: Long, from: String? = null, doing: String? = null) = Work(programs(names), where, since, from, doing?.let { programs(listOf(it)) }, names)
 
     fun of(command: String, p: JsonObject, app: (String) -> String): Pair<String, Where>? {
         fun text(k: String) = p[k]?.takeIf { it.isJsonPrimitive }?.asString

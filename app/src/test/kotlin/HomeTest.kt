@@ -59,16 +59,24 @@ class HomeTest {
         // What is typed never reaches the screen, and a question about the state is not work.
         assertEquals("Gõ chữ trong Messenger" to Where.SCREEN, told("ui_act", """{"action":"set_text","text":"mật khẩu","package":"com.facebook.orca"}"""))
         assertNull(told("status")); assertNull(told("capability", """{"op":"catalog"}""")); assertNull(told("capability", """{"op":"computing"}"""))
-        assertEquals("Chạy git push, gh pr", WorkWords.programs(listOf("git push", "gh pr"))); assertEquals("Claude Code", WorkWords.programs(listOf("claude")))
+        assertEquals("Đẩy mã lên GitHub", WorkWords.programs(listOf("cat", "git push", "gh pr"))); assertEquals("Chạy foo, bar.py", WorkWords.programs(listOf("foo", "bar.py"))); assertEquals("Xem tệp", WorkWords.programs(listOf("ls", "cat")))
+        assertEquals("git push, gh pr", WorkWords.tools(listOf("git push", "gh pr"))); assertNull(WorkWords.tools(listOf("foo"))); assertNull(WorkWords.tools(listOf("claude")))
+       ; assertEquals("Claude Code", WorkWords.programs(listOf("claude")))
     }
     @Test fun oneCommandFromAfarIsShownOnce() {
-        val here = Work("Chạy lệnh shell", Where.SHELL, 5); val afar = Work("Chạy dumpsys", Where.SHELL, 4, "từ xa"); val push = Work("Chạy git push", Where.DEBIAN, 3, "từ xa")
-        val guest = listOf(Work("Chạy git push", Where.DEBIAN, 3), Work("Claude Code", Where.DEBIAN, 1), Work("GitHub dựng app", Where.DEBIAN, 2, doing = "Chạy java"))
-        assertEquals(listOf("Chạy dumpsys", "Chạy git push", "Claude Code", "GitHub dựng app"), LiveWork.join(listOf(here), listOf(afar, push), guest).map { it.title })
+        val here = Work("Chạy lệnh shell", Where.SHELL, 5); val afar = Work("Chạy dumpsys", Where.SHELL, 4, "từ xa"); val push = WorkWords.work(listOf("git push", "gh pr"), Where.DEBIAN, 3, "từ xa")
+        val guest = listOf(WorkWords.work(listOf("gh pr"), Where.DEBIAN, 3), Work("Claude Code", Where.DEBIAN, 1), WorkWords.work(listOf("Runner.Worker"), Where.DEBIAN, 2, doing = "gradle"))
+        assertEquals(listOf("Chạy dumpsys", "Đẩy mã lên GitHub", "Claude Code", "GitHub dựng app"), LiveWork.join(listOf(here), listOf(afar, push), guest).map { it.title })
         val now = Snapshot(state(well), emptyList(), Doing.of(emptyList(), LiveWork.join(emptyList(), listOf(push), guest)), emptyList())
-        assertEquals(listOf("Chạy git push", "GitHub dựng app"), now.doing.map { it.title }); assertEquals(listOf("Claude Code"), now.waiting.map { it.title })
-        assertEquals("Trong Debian · gửi từ xa", now.doing[0].about); assertEquals("Trong Debian · đang chạy java", now.doing[1].about)
-        assertEquals("Chạy git push và 1 tiến trình nữa", now.line); assertTrue(now.used(Way.REMOTE) && now.used(Way.DEBIAN) && !now.used(Way.SCREEN))
+        assertEquals(listOf("Đẩy mã lên GitHub", "GitHub dựng app"), now.doing.map { it.title }); assertEquals(listOf("Claude Code"), now.waiting.map { it.title })
+        assertEquals("git push, gh pr · Trong Debian · gửi từ xa", now.doing[0].about); assertEquals("Trong Debian · đang dựng ứng dụng", now.doing[1].about)
+        assertEquals("Đẩy mã lên GitHub và 1 tiến trình nữa", now.line); assertTrue(now.used(Way.REMOTE) && now.used(Way.DEBIAN) && !now.used(Way.SCREEN))
+    }
+    @Test fun aCommandFromAfarIsRememberedWhenItEnds() {
+        val push = WorkWords.work(listOf("git push"), Where.DEBIAN, 1_000, "từ xa")
+        LiveWork.remoteSeen(listOf(push), 2_000); LiveWork.remoteSeen(emptyList(), 5_000)
+        val past = Past.of(emptyList(), LiveWork.recent(20_000)).first { it.title == "Đẩy mã lên GitHub" }
+        assertEquals("git push · Trong Debian · gửi từ xa", past.result); assertEquals(5_000L, past.at)
     }
     @Test fun aRepeatedCommandStaysOneLine() {
         repeat(3) { LiveWork.end(LiveWork.begin("Thử nhiều lần", Where.PHONE), it != 1) }

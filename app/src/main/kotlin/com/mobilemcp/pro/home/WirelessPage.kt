@@ -41,11 +41,11 @@ internal class WirelessPage(host: Host) : Page(host) {
                 })
             }
         }
-        first.fill(byHand) {
-            addView(kit.section("Ghép lần đầu"))
+        first.fill("$byHand|$up") {
+            addView(kit.section(if (up) "Ghép lại" else "Ghép lần đầu"))
             plate {
-                put(kit.row(R.drawable.ic_bell, "Ghép bằng thông báo", "Trong Gỡ lỗi không dây, chọn Ghép nối thiết bị bằng mã ghép nối, rồi nhập 6 số vào thông báo của app."))
-                put(kit.under(kit.pill("Bắt đầu ghép", main = true) { notice() }, kit.pill(if (byHand) "Ẩn nhập tay" else "Nhập tay") { byHand = !byHand; host.feel.play("tick"); show(now, seen) }))
+                put(kit.row(R.drawable.ic_bell, "Ghép bằng thông báo", (if (up) "Chỉ cần khi Android đã quên app này. " else "") + "Trong Gỡ lỗi không dây, chọn Ghép nối thiết bị bằng mã ghép nối, rồi nhập 6 số vào thông báo của app."))
+                put(kit.under(kit.pill(if (up) "Ghép lại" else "Bắt đầu ghép", main = !up) { notice() }, kit.pill(if (byHand) "Ẩn nhập tay" else "Nhập tay") { byHand = !byHand; host.feel.play("tick"); show(now, seen) }))
             }
             if (byHand) {
                 addView(kit.section("Ghép bằng địa chỉ")); put(kit.word("Android hiện địa chỉ và mã này trong hộp Ghép nối thiết bị.", 15f, kit.regular, Ink.SOFT))

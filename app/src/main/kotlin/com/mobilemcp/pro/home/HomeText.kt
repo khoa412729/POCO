@@ -56,7 +56,7 @@ internal class Doing(val title: String, val about: String, val since: Long, val 
         fun of(jobs: List<JobLine>, work: List<Work>): List<Doing> =
             jobs.filter { it.running }.map { Doing(it.title, it.result, it.created, Where.SCREEN, it) } + work.map { w ->
                 val waiting = w.where == Where.DEBIAN && w.title in ASSISTANTS && w.doing == null
-                Doing(w.title, w.where.label + (w.from?.let { " · gửi $it" } ?: "") + (if (w.times > 1) " · lần ${w.times}" else "") + (w.doing?.let { " · đang " + it.replaceFirstChar(Char::lowercase) } ?: if (waiting) " · đang mở, chưa chạy lệnh nào" else ""),
+                Doing(w.title, (WorkWords.tools(w.names)?.let { "$it · " } ?: "") + w.where.label + (w.from?.let { " · gửi $it" } ?: "") + (if (w.times > 1) " · lần ${w.times}" else "") + (w.doing?.let { " · đang " + it.replaceFirstChar(Char::lowercase) } ?: if (waiting) " · đang mở, chưa chạy lệnh nào" else ""),
                     w.since, w.where, afar = w.from != null, waiting = waiting)
             }
     }
@@ -66,7 +66,7 @@ internal class Doing(val title: String, val about: String, val since: Long, val 
 internal class Past(val title: String, val result: String, val at: Long, val fine: Boolean, val where: Where, val job: JobLine? = null) {
     companion object {
         fun of(jobs: List<JobLine>, work: List<Work>): List<Past> = (jobs.filter { !it.running }.map { Past(it.title, it.result, it.updated, it.finished, Where.SCREEN, it) } +
-            work.map { Past(it.title, it.where.label + (if (it.times > 1) " · ${it.times} lần" else "") + (if (it.fine) "" else " · không xong"), it.until, it.fine, it.where) }).sortedByDescending { it.at }
+            work.map { Past(it.title, (WorkWords.tools(it.names)?.let { t -> "$t · " } ?: "") + it.where.label + (it.from?.let { f -> " · gửi $f" } ?: "") + (if (it.times > 1) " · ${it.times} lần" else "") + (if (it.fine) "" else " · không xong"), it.until, it.fine, it.where) }).sortedByDescending { it.at }
         fun ago(at: Long, now: Long = System.currentTimeMillis()): String {
             val s = (now - at) / 1000; val day = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.ROOT)
             return when { s < 60 -> "vừa xong"; s < 3600 -> "${s / 60} phút trước"; day.format(at) == day.format(now) -> java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(at); else -> java.text.SimpleDateFormat("dd/MM", java.util.Locale.ROOT).format(at) }

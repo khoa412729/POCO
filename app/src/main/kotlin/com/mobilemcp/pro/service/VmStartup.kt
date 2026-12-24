@@ -294,8 +294,7 @@ internal object VmStartup {
     private fun noteWork(probe: JsonObject) {
         val now=System.currentTimeMillis()
         runCatching { probe.getAsJsonArray("work")?.map { it.asJsonObject }?.map {
-            Work(WorkWords.programs(listOf(it["name"].asString)),Where.DEBIAN,now-it["seconds"].asLong*1000,
-                doing=it["doing"]?.asString?.let { name -> WorkWords.programs(listOf(name)) })
+            WorkWords.work(listOf(it["name"].asString),Where.DEBIAN,now-it["seconds"].asLong*1000,doing=it["doing"]?.asString)
         } }.getOrNull()?.let { LiveWork.guestSeen(it) }
     }
 

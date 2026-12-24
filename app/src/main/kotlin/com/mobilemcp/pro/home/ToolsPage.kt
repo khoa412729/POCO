@@ -37,7 +37,7 @@ internal class ToolsPage(host: Host) : Page(host) {
             plate {
                 if (s.stopped) { put(kit.row(R.drawable.home_power, "Đã ngắt kết nối", "AI không vào được máy này nữa.", Look.OFF)); put(kit.under(kit.pill(Act.RECONNECT.label, main = true) { host.act(Act.RECONNECT) })) }
                 if (here) {
-                    put(kit.toggle(R.drawable.home_remote, "Từ xa (Desktop Commander)", about(Way.REMOTE), status?.yes("enabled") == true, look(Way.REMOTE)) { on ->
+                    put(kit.toggle(R.drawable.home_remote, "Từ xa", "Desktop Commander. " + about(Way.REMOTE).replace("Chưa liên kết Desktop Commander, nên", "Chưa liên kết, nên"), status?.yes("enabled") == true, look(Way.REMOTE)) { on ->
                         host.feel.play(if (on) "on" else "off"); host.run(if (on) "Đang bật đường từ xa…" else "Đang tắt đường từ xa…", { debian("action" to if (on) "start" else "stop") }) {}
                     })
                     if (unlinked) put(kit.under(kit.pill("Liên kết tài khoản", main = true) { link() }))

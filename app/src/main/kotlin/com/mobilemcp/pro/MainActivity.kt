@@ -144,7 +144,7 @@ internal class MainActivity : AppCompatActivity(), Host {
         // The words come first; the stone lives in the room they leave.
         for (v in listOf(ui.root, ui.stage, ui.panel, ui.pageHead)) v.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob -> if (r - l != or - ol || b - t != ob - ot || t != ot) ui.root.post { recents(); arrange() } }
         ui.headline.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or, _ -> if (r - l != or - ol) ui.headline.post { ui.headline.text.toString().takeIf { it.isNotEmpty() }?.let { headline(it) } } }
-        for (v in listOf(ui.name, ui.pageTitle)) v.fontVariationSettings = "'wght' 700, 'wdth' 120"
+        for (v in listOf(ui.name, ui.pageTitle)) v.fontVariationSettings = "'wght' 700"
         onBackPressedDispatcher.addCallback(this, back)
         go(Place.of(savedInstanceState?.getString("page") ?: intent.getStringExtra("page")), first = true)
         // Opening the app connects. A screen rebuilt after a turn or a theme change leaves things as the owner left them.
@@ -152,7 +152,7 @@ internal class MainActivity : AppCompatActivity(), Host {
     }
     override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putString("page", place.name) }
     override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent); intent.getStringExtra("page")?.let { go(Place.of(it)) }
+        super.onNewIntent(intent); intent.getStringExtra("page")?.let { if (!prefs.getString("token", null).isNullOrEmpty()) sheet?.dismiss(); go(Place.of(it)) }
         if (ConnectionForegroundService.state == "STOPPED") connect()
     }
     private fun connect() { ConnectionForegroundService.open(this); if (prefs.getString("token", null).isNullOrEmpty()) askToken() }
@@ -170,7 +170,7 @@ internal class MainActivity : AppCompatActivity(), Host {
             for ((way, view) in ways) {
                 val x = left + way.x * scale - dp(52); val y = top + way.y * scale - dp(24)
                 if (moves && view.isVisible && view.translationX != 0f) view.animate().translationX(x).translationY(y).setDuration(300).start() else { view.translationX = x; view.translationY = y }
-                view.isVisible = ui.home.isVisible
+                view.isVisible = ui.home.isVisible && ui.panel.height > 0 // Before the first look at the state their place is not known.
             }
         }
         val signX = (w - bars.right - dp(60) - left) / scale - PearlScene.CX; val signY = (ui.header.bottom + dp(40) - above) / scale - PearlScene.CY; val signSize = dp(0.36f) / scale
@@ -237,10 +237,10 @@ internal class MainActivity : AppCompatActivity(), Host {
 
     /** One line, as large as the room beside the page's sign lets it be. */
     private fun title(words: String) {
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = ResourcesCompat.getFont(this@MainActivity, R.font.anybody); fontVariationSettings = "'wght' 750, 'wdth' 125" }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = ResourcesCompat.getFont(this@MainActivity, R.font.noto_serif_display); fontVariationSettings = "'wght' 650" }
         val room = resources.displayMetrics.widthPixels - dp(138)
-        val size = listOf(32f, 28f, 25f, 22f, 19f).firstOrNull { paint.textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, it, resources.displayMetrics); paint.measureText(words) <= room } ?: 19f
-        ui.pageTitle.text = words; ui.pageTitle.textSize = size; ui.pageTitle.fontVariationSettings = "'wght' 750, 'wdth' 125"
+        val size = listOf(38f, 34f, 30f, 26f, 22f).firstOrNull { paint.textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, it, resources.displayMetrics); paint.measureText(words) <= room } ?: 22f
+        ui.pageTitle.text = words; ui.pageTitle.textSize = size; ui.pageTitle.fontVariationSettings = "'wght' 650"
     }
 
     override fun onStart() {
@@ -352,9 +352,13 @@ internal class MainActivity : AppCompatActivity(), Host {
     private fun strip() {
         val shot = now; val first = shot?.doing?.firstOrNull()?.takeIf { place != Place.HOME && place != Place.JOBS }
         ui.strip.isVisible = first != null; ui.navJobs.text = if (shot != null && shot.doing.isNotEmpty()) "Tiến trình · ${shot.doing.size}" else "Tiến trình"
-        if (!fresh(ui.strip, first?.let { shot.line + it.since } ?: "-") || first == null) return
+        if (!fresh(ui.strip, first?.let { shot.line + it.since + it.about } ?: "-") || first == null) return
         ui.strip.addView(Well(this, first.where.icon, Look.RUN), LinearLayout.LayoutParams(kit.dp(32), kit.dp(32)).apply { marginEnd = kit.dp(12) })
-        ui.strip.addView(kit.word("Đang chạy: " + shot.line, 15.5f, kit.bold).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
+        ui.strip.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            for ((words, size, face) in listOf(Triple("Đang chạy: " + first.title, 15.5f, kit.bold), Triple(if (shot.doing.size > 1) "và ${shot.doing.size - 1} tiến trình nữa" else first.about, 13.5f, kit.regular)))
+                addView(kit.word(words, size, face, if (face == kit.bold) Ink.LIGHT else Ink.SOFT).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+        }, LinearLayout.LayoutParams(0, -2, 1f))
         ui.strip.addView(since(first.since, 15f), LinearLayout.LayoutParams(-2, -2).apply { marginStart = kit.dp(10) })
     }
     /** The last few things that ended, as many as leave the stone its room. */
@@ -375,13 +379,13 @@ internal class MainActivity : AppCompatActivity(), Host {
         val first = ui.headline.text.isEmpty(); ui.headline.text = title; if (room <= 0) return
         keys[ui.headline] = key
         val (size, wide, lines) = widths.getOrPut(key) {
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG); paint.typeface = ResourcesCompat.getFont(this, R.font.anybody)
-            fun fits(sp: Float, w: Int): Boolean { paint.textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, sp, resources.displayMetrics); paint.fontVariationSettings = "'wght' 750, 'wdth' $w"; return paint.measureText(title) <= room - 2 }
-            val sp = listOf(42f, 34f, 28f).firstOrNull { fits(it, 84) } ?: return@getOrPut Triple(26f, 88, 2)
-            var lo = 84; var hi = 140; while (lo < hi) { val mid = (lo + hi + 1) / 2; if (fits(sp, mid)) lo = mid else hi = mid - 1 }
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG); paint.typeface = ResourcesCompat.getFont(this, R.font.noto_serif_display)
+            fun fits(sp: Float, w: Int): Boolean { paint.textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, sp, resources.displayMetrics); paint.fontVariationSettings = "'wght' 650, 'wdth' $w"; return paint.measureText(title) <= room - 2 }
+            val sp = listOf(50f, 44f, 38f, 33f).firstOrNull { fits(it, 80) } ?: return@getOrPut Triple(30f, 88, 2)
+            var lo = 80; var hi = 100; while (lo < hi) { val mid = (lo + hi + 1) / 2; if (fits(sp, mid)) lo = mid else hi = mid - 1 }
             Triple(sp, lo, 1)
         }
-        ui.headline.textSize = size; ui.headline.maxLines = lines; ui.headline.fontVariationSettings = "'wght' 750, 'wdth' $wide"
+        ui.headline.textSize = size; ui.headline.maxLines = lines; ui.headline.fontVariationSettings = "'wght' 650, 'wdth' $wide"
         if (first || same || !moves) return
         ui.headline.pivotX = 0f; ui.headline.scaleX = 0.7f; ui.headline.alpha = 0.2f
         ui.headline.animate().scaleX(1f).alpha(1f).setDuration(320).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
@@ -456,7 +460,7 @@ internal class MainActivity : AppCompatActivity(), Host {
     private fun panel(title: String, about: String? = null) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL; setPadding(kit.dp(20), kit.dp(10), kit.dp(20), kit.dp(32))
         addView(View(context).apply { background = kit.shape(0x66FFF6E9, 2) }, LinearLayout.LayoutParams(kit.dp(36), kit.dp(4)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = kit.dp(12) })
-        addView(kit.word(title, 21f, kit.bold).apply { ViewCompat.setAccessibilityHeading(this, true) })
+        addView(kit.word(title, 26f, R.font.noto_serif_display).apply { fontVariationSettings = "'wght' 650"; includeFontPadding = false; ViewCompat.setAccessibilityHeading(this, true) })
         if (about != null) addView(kit.word(about, 15.5f, kit.regular, Ink.SOFT).apply { setPadding(0, kit.dp(4), 0, 0); setLineSpacing(dp(2), 1f) })
         addView(kit.gap(16))
     }
@@ -496,7 +500,7 @@ internal class MainActivity : AppCompatActivity(), Host {
     }
     private fun stepRows(list: LinearLayout, job: JobLine, did: Did) {
         list.removeAllViews(); val wide = LinearLayout.LayoutParams(-1, -2)
-        list.addView(StepsBar(this).apply { show(job.total, job.done, job.running) }, wide); list.addView(kit.word(job.result, 16f, kit.medium).apply { setPadding(0, kit.dp(12), 0, kit.dp(12)) })
+        list.addView(StepsBar(this).apply { show(job.total, job.done, job.running) }, wide); list.addView(kit.word(if (job.running) job.where + "." else job.result, 16f, kit.medium).apply { setPadding(0, kit.dp(12), 0, kit.dp(12)) })
         list.addView(kit.plate().apply {
             for (i in 0 until job.total) {
                 val done = did.took[i]; val passed = done != null || i < job.done; val here = !passed && i == job.done; val live = here && job.running

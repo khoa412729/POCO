@@ -109,7 +109,7 @@ internal class NodePayload private constructor(val home: File, val tree: File, v
         val data = JsonParser.parseString(File(home,".nova-rdc-work").readText()).asJsonObject
         if (!File("/proc/"+data["pid"].asInt).exists()) emptyList() else data.getAsJsonArray("items").map { it.asJsonObject }.map { item ->
             val place = when (item["place"].asString) { "debian" -> Where.DEBIAN; "shell" -> Where.SHELL; else -> Where.PHONE }
-            Work(WorkWords.programs(item.getAsJsonArray("names").map { it.asString }), place, item["since"].asLong, "từ xa")
+            WorkWords.work(item.getAsJsonArray("names").map { it.asString }, place, item["since"].asLong, "từ xa")
         }
     }.getOrDefault(emptyList())
     /** Ask the verified local stdio worker to drain before its parent CLI exits. */

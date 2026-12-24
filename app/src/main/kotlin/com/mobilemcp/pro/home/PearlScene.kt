@@ -73,6 +73,7 @@ internal class PearlScene {
         /** A quad is four corners of five numbers: x, y, u, v and the colour. */
         const val STRIDE = 20
         const val GROUND_H = 680f
+        private val SIDES = arrayOf(Triple(-1500f, 0f, 3f), Triple(1f, 1900f, 4f))
         const val FLAT = 9f
         private val JADE = ramp(64, floatArrayOf(0f, 1f, 26f, 19f), floatArrayOf(0.2f, 2f, 64f, 45f), floatArrayOf(0.42f, 3f, 116f, 78f),
             floatArrayOf(0.66f, 22f, 174f, 116f), floatArrayOf(0.85f, 122f, 230f, 180f), floatArrayOf(1f, 226f, 255f, 238f))
@@ -297,6 +298,8 @@ internal class PearlScene {
         val gx = -30 + lx * 10; val gy = -30 + ly * 8; val base = pack(4f, 46f, 34f, 0.97f)
         quad(-900f, -900f, 1900f, -900f, 1900f, gy, -900f, gy, pack(3f, 38f, 28f, 0.82f))
         box2(gx, gy, W + 60, GROUND_H, 0xFFFFFFFF.toInt())
+        // Beyond the picture its edge goes on, so the dark at the foot reaches the sides of a wider window.
+        for ((x0, x1, u) in SIDES) { val n = used * STRIDE; val white = 0xFFFFFFFF.toInt(); val l = if (x0 < 0) x0 else gx + W + 60; val r = if (x0 < 0) gx else x1; corner(n, l, gy, u, 3f, white); corner(n + 5, r, gy, u, 3f, white); corner(n + 10, r, gy + GROUND_H, u, 4f, white); corner(n + 15, l, gy + GROUND_H, u, 4f, white); used++ }
         quad(-1500f, gy + GROUND_H, 1900f, gy + GROUND_H, 1900f, 3000f, -1500f, 3000f, base)
         val broken = f.kind == Kind.SPHERE && off.any { it }
         if (f.page != null) { shards(false, true); return }

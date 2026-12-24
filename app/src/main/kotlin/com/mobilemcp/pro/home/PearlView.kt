@@ -194,6 +194,8 @@ internal class PearlView(context: Context, attrs: AttributeSet? = null) : GLSurf
             for (c in 0 until 5) { val b = c / 5f * TAU + rnd.next(); val l = z * (0.5f + rnd.next()); if (c == 0) path.moveTo(x + cos(b) * l, y + sin(b) * l) else path.lineTo(x + cos(b) * l, y + sin(b) * l) }
             path.close(); g.drawPath(path, paint)
         }
+        // Nothing touches the two edges: they are drawn out to the sides of a wider window.
+        paint.blendMode = android.graphics.BlendMode.CLEAR; for (x in listOf(-31f, PearlScene.W + 26)) g.drawRect(x, -31f, x + 5, 700f, paint); paint.blendMode = null
         paint.color = Color.BLACK
         fun shade(shader: Shader, x: Float, y: Float, r: Float, b: Float) { paint.shader = shader; g.drawRect(x, y, r, b, paint) }
         for (w in Way.values()) shade(RadialGradient(w.x, w.y + 26, 66f, intArrayOf(ink(2, 34, 25, .86f), ink(2, 34, 25, .66f), ink(2, 34, 25, 0f)),
