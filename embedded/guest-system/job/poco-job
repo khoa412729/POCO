@@ -1,0 +1,584 @@
+#!/usr/bin/python3 -IS
+"""Commands in Debian that outlive the connection that started them.
+
+    poco-job run [--title TEXT] [--repeat N] COMMAND   start it, print its id
+    poco-job follow ID    its output until it ends, and its exit code
+    poco-job output ID    what it has printed so far
+    poco-job status ID    one JSON object
+    poco-job list         one JSON object a line, oldest first
+    poco-job stop ID
+
+Each job has a process that watches it and a folder in ~/.local/state/poco-jobs with its
+output and its result. States: running, done, stopped, failed (never started) and cut: it
+ended with no result, because Debian stopped or because something killed it. A cut job is
+never run again by itself, except with --repeat N: up to N more times, at the next start of
+Debian. Records go a week after the job ended.
+
+`serve` is the same over a connection that can drop, for POCO on Android. One line of JSON
+asks for a job by an id of the caller's choice and starts it if there is none. After that
+both sides send frames, and a new connection goes on where the last one stopped:
+    in    i LENGTH, data    input            c   end of input
+          t                 stop it          k   the result has arrived, drop the record
+    out   h JSON            input received   x JSON   the result
+          o|e LENGTH, data  output, errors
+"""
+import argparse
+import datetime
+import json
+import os
+import pwd
+import re
+import select
+import selectors
+import shlex
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import time
+
+ACCOUNT = pwd.getpwuid(os.getuid())
+ROOT = os.path.join(os.environ.get("HOME") or ACCOUNT.pw_dir, ".local/state/poco-jobs")
+KEEP_SECONDS = 7 * 86400
+STOP_SECONDS = 5
+BUFFER = 1 << 20
+CUT_EXIT = 75
+
+
+def place(job, name=""):
+    return os.path.join(ROOT, job, name)
+
+
+def boot():
+    with open("/proc/sys/kernel/random/boot_id") as f:
+        return f.read().strip()
+
+
+def read(path):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def write(path, value):
+    """Whole or not at all, also when Debian is cut off right after."""
+    with open(path + ".new", "w") as f:
+        json.dump(value, f)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(path + ".new", path)
+    folder = os.open(os.path.dirname(path), os.O_RDONLY)
+    os.fsync(folder)
+    os.close(folder)
+
+
+def connect(job, role):
+    """A socket to the job's watcher, or None when nothing watches it any more."""
+    s = socket.socket(socket.AF_UNIX)
+    try:
+        s.connect(place(job, "socket"))
+        s.sendall(role.encode() + b"\n")
+        return s
+    except OSError:
+        s.close()
+        return None
+
+
+def state(job):
+    result = read(place(job, "result.json"))
+    if result:
+        return result
+    watcher = connect(job, "watch")
+    if watcher:
+        watcher.close()
+        return {"state": "running"}
+    # It may have ended between the two looks.
+    result = read(place(job, "result.json"))
+    if result:
+        return result
+    record = read(place(job, "job.json"))
+    if not record:
+        return {"state": "unknown"}
+    return {"state": "cut", "reason": "killed" if record["boot"] == boot() else "debian_stopped"}
+
+
+def jobs():
+    try:
+        names = os.listdir(ROOT)
+    except FileNotFoundError:
+        return []
+    records = [read(place(name, "job.json")) for name in names if not name.startswith(".")]
+    return sorted((r for r in records if r), key=lambda r: r["created"])
+
+
+def forget_old():
+    limit = time.time() - KEEP_SECONDS
+    for record in jobs():
+        if record["created"] < limit:
+            known = state(record["id"])
+            if known["state"] != "running" and known.get("ended", record["created"]) < limit:
+                shutil.rmtree(place(record["id"]), ignore_errors=True)
+
+
+# The watcher: one process per job, in a scope of its own
+
+
+def own_scope(job):
+    """Leave the caller's session or service, so that its end does not end the job.
+    Without sudo the job stays there; a dropped connection still does not end it."""
+    unit = f"poco-job-{job}.scope"
+    call = ["sudo", "-n", "busctl", "call", "org.freedesktop.systemd1", "/org/freedesktop/systemd1",
+            "org.freedesktop.systemd1.Manager", "StartTransientUnit", "ssa(sv)a(sa(sv))", unit, "fail", "4",
+            "PIDs", "au", "1", str(os.getpid()), "Description", "s", "POCO job " + job,
+            "CollectMode", "s", "inactive-or-failed", "TimeoutStopUSec", "t", str(STOP_SECONDS * 10**6), "0"]
+    try:
+        if subprocess.run(call, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10).returncode:
+            return
+    except (OSError, subprocess.TimeoutExpired):
+        return
+    end = time.monotonic() + 2
+    while time.monotonic() < end:
+        with open("/proc/self/cgroup") as f:
+            if unit in f.read():
+                return
+        time.sleep(.005)
+
+
+def start(record, again=False):
+    """Give a command its watcher. A job that exists already is left as it is."""
+    receive, tell = os.pipe()
+    middle = os.fork()
+    if middle:
+        os.close(tell)
+        with os.fdopen(receive, "rb") as f:
+            problem = f.read().decode()
+        os.waitpid(middle, 0)
+        if problem:
+            sys.exit("poco-job: " + problem)
+        return
+    try:
+        os.setsid()
+        if os.fork():
+            os._exit(0)
+        os.close(receive)
+        nothing = os.open(os.devnull, os.O_RDWR)
+        for fd in range(3):
+            os.dup2(nothing, fd)
+        for name in (signal.SIGHUP, signal.SIGINT):
+            signal.signal(name, lambda *_: None)
+        listener = claim(record, again)
+        os.close(tell)
+        if listener:
+            watch(record, listener)
+    except BaseException as e:
+        try:
+            os.write(tell, f"{type(e).__name__}: {e}".encode())
+        except OSError:
+            pass
+    os._exit(0)
+
+
+def claim(record, again):
+    """Take the id: the folder appears whole, with its watcher listening, or it is somebody else's."""
+    own_scope(record["id"])
+    record.update(boot=boot(), runner=os.getpid())
+    listener = socket.socket(socket.AF_UNIX)
+    folder = record["id"] if again else f".{record['id']}.{os.getpid()}"
+    if again:
+        if os.path.exists(place(folder, "socket")):
+            os.unlink(place(folder, "socket"))
+    else:
+        os.makedirs(place(folder))
+        for name in ("stdout", "stderr"):
+            open(place(folder, name), "x").close()
+    listener.bind(place(folder, "socket"))
+    listener.listen(16)
+    write(place(folder, "job.json"), record)
+    if not again:
+        try:
+            os.rename(place(folder), place(record["id"]))
+        except OSError:
+            shutil.rmtree(place(folder))
+            return None
+    return listener
+
+
+def watch(record, listener):
+    folder = place(record["id"])
+    outside, stop_at, stopped = [], None, False
+    signal.signal(signal.SIGTERM, lambda *_: outside.append(1))
+    signal.signal(signal.SIGCHLD, lambda *_: None)
+    wake, wake_up = os.pipe()
+    for fd in (wake, wake_up):
+        os.set_blocking(fd, False)
+    signal.set_wakeup_fd(wake_up, warn_on_full_buffer=False)
+
+    def end(**result):
+        for name in ("stdout", "stderr"):
+            fd = os.open(os.path.join(folder, name), os.O_RDONLY)
+            os.fsync(fd)
+            os.close(fd)
+        write(os.path.join(folder, "result.json"), {**result, "ended": time.time()})
+        os.unlink(os.path.join(folder, "socket"))
+
+    try:
+        child = subprocess.Popen([ACCOUNT.pw_shell or "/bin/sh", "-c", record["command"]], cwd=record["cwd"],
+                                 stdin=subprocess.PIPE if record["input"] else subprocess.DEVNULL,
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0,
+                                 start_new_session=True, umask=record["umask"])
+    except OSError as e:
+        return end(state="failed", error=str(e))
+
+    loop = selectors.DefaultSelector()
+    outputs = {}
+    for name in ("stdout", "stderr"):
+        pipe = getattr(child, name)
+        outputs[pipe] = open(os.path.join(folder, name), "ab", buffering=0)
+        loop.register(pipe, selectors.EVENT_READ)
+    loop.register(wake, selectors.EVENT_READ)
+    loop.register(listener, selectors.EVENT_READ)
+    clients, feeder = {}, None  # what each client sent and nobody has taken yet
+    waiting, received, open_input = bytearray(), 0, child.stdin is not None
+    if child.stdin:
+        os.set_blocking(child.stdin.fileno(), False)
+
+    def leave(client):
+        nonlocal feeder
+        if client is feeder:
+            feeder = None
+        if client in loop.get_map():
+            loop.unregister(client)
+        clients.pop(client, None)
+        client.close()
+
+    def kill(number):
+        pids = []
+        with open("/proc/self/cgroup") as f:
+            group = f.read().strip().split("::")[-1]
+        if group.endswith(f"poco-job-{record['id']}.scope"):
+            with open(f"/sys/fs/cgroup{group}/cgroup.procs") as f:
+                pids = [int(p) for p in f.read().split() if int(p) != os.getpid()]
+        for target, args in [(os.killpg, child.pid), *((os.kill, p) for p in pids)]:
+            try:
+                target(args, number)
+            except (ProcessLookupError, PermissionError):
+                pass
+
+    def take(client):
+        """Use the complete lines and pieces a client has sent."""
+        nonlocal feeder, received, open_input, stop_at, stopped
+        data = clients[client]
+        while client in clients and b"\n" in data:
+            line, _, rest = data.partition(b"\n")
+            if line == b"feed":
+                if feeder:
+                    leave(feeder)  # its connection is gone, or it would not have been replaced
+                feeder = client
+                client.sendall(json.dumps({"stdin": received, "closed": not open_input}).encode() + b"\n")
+            elif line == b"stop":
+                stopped, stop_at = True, time.monotonic() + STOP_SECONDS
+                kill(signal.SIGTERM)
+            elif line == b"c" and client is feeder:
+                open_input = False
+            elif line.startswith(b"i "):
+                size = int(line[2:])
+                if len(rest) < size:
+                    return
+                if client is feeder:
+                    received += size
+                    if open_input:
+                        waiting.extend(rest[:size])
+                rest = rest[size:]
+            data[:] = rest
+
+    while outputs or child.poll() is None:
+        if child.stdin:
+            writing = child.stdin in loop.get_map()
+            if waiting and not writing:
+                loop.register(child.stdin, selectors.EVENT_WRITE)
+            elif writing and not waiting:
+                loop.unregister(child.stdin)
+            if not waiting and not open_input:
+                child.stdin.close()
+                child.stdin = None
+        if feeder:  # no more from the caller than the command takes
+            reading = feeder in loop.get_map()
+            if reading and len(waiting) > BUFFER:
+                loop.unregister(feeder)
+            elif not reading and len(waiting) <= BUFFER:
+                loop.register(feeder, selectors.EVENT_READ)
+        ready = loop.select(None if stop_at is None else max(0, stop_at - time.monotonic()))
+        if outside:
+            os._exit(0)  # Debian is stopping: what the command says now is not its result
+        if stop_at is not None and time.monotonic() >= stop_at:
+            kill(signal.SIGKILL)
+            stop_at = time.monotonic() + STOP_SECONDS
+        for key, _ in ready:
+            source = key.fileobj
+            if source == wake:
+                os.read(wake, 4096)
+            elif source is listener:
+                client = listener.accept()[0]
+                clients[client] = bytearray()
+                loop.register(client, selectors.EVENT_READ)
+            elif source in outputs:
+                data = os.read(source.fileno(), 65536)
+                if data:
+                    outputs[source].write(data)
+                else:
+                    loop.unregister(source)
+                    outputs.pop(source).close()
+                for client in list(clients):
+                    try:
+                        client.send(b".", socket.MSG_DONTWAIT | socket.MSG_NOSIGNAL)
+                    except OSError:
+                        pass  # it still has earlier ones to read, or it is gone
+            elif source is child.stdin:
+                try:
+                    del waiting[:os.write(source.fileno(), waiting[:65536])]
+                except BlockingIOError:
+                    pass
+                except OSError:  # the command takes no more input
+                    waiting.clear()
+                    open_input = False
+            elif source in clients:
+                try:
+                    data = source.recv(65536)
+                except OSError:
+                    data = b""
+                if data:
+                    clients[source] += data
+                    take(source)
+                else:
+                    leave(source)
+
+    code = child.returncode
+    if code and not stopped:
+        time.sleep(.05)  # at a stop systemd signals the command and this process together
+        if outside:
+            os._exit(0)
+    end(state="stopped" if stopped else "done", exit_code=code if code >= 0 else None,
+        signal=signal.Signals(-code).name[3:] if code < 0 else None)
+
+
+# The callers
+
+
+def new(job, command, **more):
+    try:
+        folder = os.getcwd()
+    except FileNotFoundError:
+        sys.exit("poco-job: the current folder is gone")
+    os.makedirs(ROOT, exist_ok=True)
+    forget_old()
+    start({"id": job, "title": None, "command": command, "cwd": folder, "umask": UMASK, "created": time.time(),
+           "runs": 1, "repeat": 0, "input": False, "keep": True,
+           "environment": {k: os.environ[k] for k in ("PATH", "LANG") if k in os.environ}, **more})
+
+
+def rest_of(job, at, emit):
+    """Hand over the output from the given positions on."""
+    for name in at:
+        with open(place(job, name), "rb") as f:
+            f.seek(at[name])
+            while data := f.read(65536):
+                at[name] += len(data)
+                emit(name, data)
+
+
+def follow(job, emit):
+    at = {"stdout": 0, "stderr": 0}
+    watcher = connect(job, "watch")
+    while watcher:
+        rest_of(job, at, emit)
+        try:
+            if not watcher.recv(4096):
+                break
+        except OSError:
+            break
+    rest_of(job, at, emit)
+    return state(job)
+
+
+def to_caller(name, data):
+    stream = sys.stdout.buffer if name == "stdout" else sys.stderr.buffer
+    stream.write(data)
+    stream.flush()
+
+
+def told(value):
+    """Times as text: this is for people and agents."""
+    return {k: datetime.datetime.fromtimestamp(v, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            if k in ("created", "ended") else v for k, v in value.items()}
+
+
+def summary(record):
+    shown = ("id", "title", "command", "cwd", "created", "runs", "repeat")
+    return told({**{k: record[k] for k in shown}, **state(record["id"])})
+
+
+def resume():
+    """At the start of Debian: say what the stop cut off, and run again what was marked for it."""
+    for record in jobs():
+        job = record["id"]
+        if record["boot"] == boot() or state(job)["state"] != "cut" or read(place(job, "result.json")):
+            continue
+        if record["runs"] > record["repeat"]:
+            write(place(job, "result.json"), {"state": "cut", "reason": "debian_stopped", "ended": time.time()})
+            print(job, "was cut off when Debian stopped")
+            continue
+        record["runs"] += 1
+        with open(place(job, "stderr"), "a") as f:
+            f.write(f"[poco-job] Debian stopped; run {record['runs']} starts\n")
+        os.environ.update(record["environment"])
+        start(record, again=True)
+        print(job, f"was cut off when Debian stopped; run {record['runs']} started")
+
+
+def serve():
+    taken = bytearray()
+
+    def more():
+        data = os.read(0, 65536)
+        taken.extend(data)
+        return data
+
+    def line():
+        while b"\n" not in taken:
+            if not more():
+                sys.exit(1)
+        head, _, rest = bytes(taken).partition(b"\n")
+        taken[:] = rest
+        return head
+
+    def send(kind, value):
+        data = memoryview(kind + b" " + json.dumps(value).encode() + b"\n" if isinstance(value, dict)
+                          else kind + b" %d\n" % len(value) + value)
+        while data:
+            data = data[os.write(1, data):]
+
+    request = json.loads(line())
+    job = request["id"]
+    if not re.fullmatch(r"[A-Za-z0-9][\w-]{0,63}", job):
+        sys.exit("poco-job: not a job id")
+    if request.get("start", True) and not os.path.exists(place(job)):
+        new(job, request["command"], title=request.get("title"), input=True, keep=False)
+    at = {"stdout": request.get("out", 0), "stderr": request.get("err", 0)}
+
+    def emit(name, data):
+        send(b"o" if name == "stdout" else b"e", data)
+
+    watcher, hello = connect(job, "feed"), {"stdin": 0, "closed": True}
+    if watcher:
+        first = bytearray()
+        while not first.endswith(b"\n"):
+            data = watcher.recv(1)
+            if not data:
+                break
+            first += data
+        hello = json.loads(first) if first else hello
+    send(b"h", {"v": 1, **hello})
+    up, arrived = bytearray(), False  # frames on their way to the watcher
+
+    def frames():
+        nonlocal arrived
+        while b"\n" in taken:
+            head = taken[:taken.index(b"\n")]
+            size = len(head) + 1 + (int(head[2:]) if head[:2] == b"i " else 0)
+            if len(taken) < size:
+                return
+            if head == b"k":
+                arrived = True
+            elif head == b"t":
+                if stopper := connect(job, "stop"):
+                    stopper.close()
+            else:
+                up.extend(taken[:size])
+            del taken[:size]
+
+    while watcher:
+        rest_of(job, at, emit)
+        frames()
+        readable, writable, _ = select.select([watcher] + [0] * (len(up) <= BUFFER), [watcher] * bool(up), [])
+        try:
+            if writable:
+                del up[:watcher.send(up[:65536], socket.MSG_DONTWAIT | socket.MSG_NOSIGNAL)]
+            if watcher in readable and not watcher.recv(4096):
+                raise ConnectionResetError
+        except BlockingIOError:
+            pass
+        except OSError:
+            up.clear()
+            watcher = connect(job, "watch")  # still there when a newer connection took over the input
+        if 0 in readable and not more():
+            return  # the connection is gone; the job is not
+    if os.path.exists(place(job)):
+        rest_of(job, at, emit)
+    send(b"x", state(job))
+    record = read(place(job, "job.json"))
+    while not arrived:
+        up.clear()
+        frames()
+        if not arrived and not more():
+            return
+    if record and not record["keep"]:
+        shutil.rmtree(place(job), ignore_errors=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="poco-job", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    actions = parser.add_subparsers(dest="action", required=True, metavar="ACTION")
+    run = actions.add_parser("run")
+    run.add_argument("--title")
+    run.add_argument("--repeat", type=int, default=0, metavar="N")
+    run.add_argument("command", nargs=argparse.REMAINDER)
+    for name in ("follow", "output", "status", "stop"):
+        actions.add_parser(name).add_argument("id")
+    for name in ("list", "resume", "serve"):
+        actions.add_parser(name)
+    p = parser.parse_args()
+    if p.action == "serve":
+        return serve()
+    if p.action == "resume":
+        return resume()
+    if p.action == "list":
+        for record in jobs():
+            print(json.dumps(summary(record), ensure_ascii=False))
+        return
+    if p.action == "run":
+        words = p.command[1:] if p.command[:1] == ["--"] else p.command
+        if not words:
+            run.error("no command")
+        job = time.strftime("%m%d-%H%M%S-") + os.urandom(2).hex()
+        new(job, words[0] if len(words) == 1 else shlex.join(words), title=p.title, repeat=p.repeat)
+        print(job)
+        return
+    record = read(place(p.id, "job.json"))
+    if not record:
+        print("poco-job: no job", p.id, file=sys.stderr)
+        return 2
+    if p.action == "status":
+        print(json.dumps(summary(record), ensure_ascii=False))
+    elif p.action == "output":
+        rest_of(p.id, {"stdout": 0, "stderr": 0}, to_caller)
+    elif p.action == "stop":
+        stopper = connect(p.id, "stop")
+        while stopper and stopper.recv(4096):
+            pass
+    else:
+        end = follow(p.id, to_caller)
+        if end["state"] == "cut":
+            print("poco-job: cut off,", "Debian stopped" if end["reason"] == "debian_stopped" else "the job was killed", file=sys.stderr)
+            return CUT_EXIT
+        if end["state"] == "failed":
+            print("poco-job:", end["error"], file=sys.stderr)
+            return 126
+        return end["exit_code"] if end["exit_code"] is not None else 128 + signal.Signals["SIG" + end["signal"]]
+
+
+UMASK = os.umask(0o077)
+if __name__ == "__main__":
+    sys.exit(main())
