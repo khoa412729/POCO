@@ -75,6 +75,8 @@ Several commands worked only for the AI: the app did not show them. The owner as
 
 New for the AI: `apk_versions` lists a source's releases, and `apk_inspect` reads `.apks` and `.xapk`.
 
+**Taken out again in 5.5.0.** The owner asked whether the apps pages had ever been used, and they had not: AI Connector itself is installed from GitHub through ADB, and no app was tracked. On 25 December the owner had them removed for good, with the commands behind them: every `apk_` command except `apk_inspect`, `apk_install`, `apk_install_archive`, `apk_status` and `apk_open_confirmation`, the second and third installers (ADB and the embedded shell), `migrate-direct`, and Debian's `stream_status` and `observe_active_stream`, whose Android half was already gone by 15 December. A package file on the phone is still installed from **Công cụ → Tệp**. What this page says about them describes 5.4.
+
 ## Known limits
 
 - After an app has changed a field silently, the first step still fails or is tried again; the one after it works. On Android 11 and 12 the old behaviour stays.

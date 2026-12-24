@@ -37,8 +37,6 @@ CAPABILITIES={
     'runtime_status': ('observe', {}, {}),
     'sample_ui': ('observe', {'package': 'package', 'mode': 'sample_mode'}, {'package': 'package'}),
     'wait_control': ('observe', {'package': 'package', 'view_id': 'view_id', 'state': 'control_state'}, {'package': 'package', 'view_id': 'view_id'}),
-    'observe_active_stream': ('telemetry', {}, {}),
-    'stream_status': ('telemetry', {}, {}),
 }
 SCHEMA={name:spec[1] for name,spec in CAPABILITIES.items()}
 OUTPUTS={name:spec[2] for name,spec in CAPABILITIES.items()}
@@ -373,10 +371,8 @@ def dispatch(c,op,args):
     if op=="perceive":
         import realtime_runtime as real
         return real.hybrid_perceive(c,args["package"],args["mode"])
-    if op in {"stream_status","observe_active_stream","visual_switch_tab"}:
+    if op=="visual_switch_tab":
         import realtime_runtime as real
-        if op=="stream_status":return real.stream_signal(c("core"))
-        if op=="observe_active_stream":return real.observe_active_stream(c)
         return real.visual_switch_tab(c,args["package"],args["source"],args["target"])
     if op=="edit_focused_text":
         from input_runtime import focused_edit

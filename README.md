@@ -12,7 +12,7 @@ ADB comes back by itself after a phone restart and after a Wi-Fi return ([checke
 
 ## Use the Android app
 
-The home screen shows, in Vietnamese, whether the AI can reach the phone and which of the four ways in (remote, screen, ADB, Debian) is closed, the job that is running with its steps, and the latest jobs. **Ngắt** disconnects and **Kết nối lại** connects again. **Tiến trình** lists what runs now with its step, sender and elapsed time, what waits in the background, the four ways in and what ran before. **Công cụ** holds the connections, tracked apps and shared files. **Cài đặt** holds Android's permissions, the sound and the licences. While something runs, every other page shows it in a strip above the tabs, and the notification shows it outside the app. The speaker button chooses among four metals and three lengths of ringing, plays them, or silences the sounds; vibration follows the phone's own touch setting. Touching the app's name shows the frames drawn each second. A client can pass `title` and `sender` with `job_run` so that the owner sees a name instead of a step count.
+The home screen shows, in Vietnamese, whether the AI can reach the phone and which of the four ways in (remote, screen, ADB, Debian) is closed, the job that is running with its steps, and the latest jobs. **Ngắt** disconnects and **Kết nối lại** connects again. **Tiến trình** lists what runs now with its step, sender and elapsed time, what waits in the background, the four ways in and what ran before. **Công cụ** holds the connections and the files. **Cài đặt** holds Android's permissions, the sound and the licences. While something runs, every other page shows it in a strip above the tabs, and the notification shows it outside the app. The speaker button chooses among four metals and three lengths of ringing, plays them, or silences the sounds; vibration follows the phone's own touch setting. Touching the app's name shows the frames drawn each second. A client can pass `title` and `sender` with `job_run` so that the owner sees a name instead of a step count.
 
 The existing package and update identity are preserved.
 
@@ -21,10 +21,10 @@ The existing package and update identity are preserved.
 | See what runs now with a picture of the hidden screen it works on, stop it, or review the steps of an earlier job | **Tiến trình** |
 | Keep a finished job under a name and run it again without the AI | **Tiến trình**, open the job, then **Lưu để chạy lại** |
 | Read what a command printed in Debian, or stop it | **Tiến trình → Đã chạy trong Debian** |
-| Link the remote account, connect ADB, start Debian or open its Terminal, see whether Claude runs in Debian and restart it | **Công cụ → Kết nối** |
-| Find a project or add it by link, look for new versions once a day, choose a version or file, let an app update itself, export or import the list | **Công cụ → Ứng dụng và cập nhật** |
-| Install an `.apk`, `.apks` or `.xapk` from the phone or from a link | **Công cụ → Cài ứng dụng** |
-| Read text in an image | **Công cụ → Tệp**, or share the image to AI Connector |
+| Link the remote account, connect ADB, start Debian or open its Terminal, see whether Claude and Codex run in Debian and restart them, get a pairing code for Codex, and turn PeerBridge on or off | **Công cụ → Kết nối** |
+| Install an `.apk`, `.apks` or `.xapk` that is already on the phone | **Công cụ → Tệp**, tap the file, then **Cài vào máy** |
+| Clear what has ended | **Tiến trình**, **Xoá hết** beside each list |
+| Read text in an image | **Công cụ → Đọc chữ trong ảnh**, or share the image to AI Connector |
 | Send, verify, delete or exchange files with an Android folder, or copy them to and from Debian | **Công cụ → Tệp** |
 | Allow Accessibility, notification reading or a shared folder, and choose the sound | **Cài đặt** |
 

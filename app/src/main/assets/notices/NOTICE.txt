@@ -15,8 +15,6 @@ Bouncy Castle 1.81 and Java-WebSocket 1.5.6 are covered by the included BouncyCa
 Google ML Kit text recognition 16.0.1
 https://developers.google.com/ml-kit/terms
 
-POCO uses the Obtainium community data endpoint for source discovery. This does not bundle the Obtainium application.
-
 Secondary display backend: scrcpy, Copyright (C) Genymobile, Apache License 2.0. https://github.com/Genymobile/scrcpy . POCO uses the existing focus-isolation modification documented in runtime/scrcpy-focus.patch. No video stream is exported by the Debian startup adapter.
 
 Noto Serif Display, Copyright 2012-2016 Google Inc., and Be Vietnam Pro, Copyright 2021 The Be Vietnam Pro Project Authors, SIL Open Font License 1.1. See NotoSerifDisplay.OFL and BeVietnamPro.OFL. Both are packaged as subsets with Latin and Vietnamese letters.

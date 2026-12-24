@@ -30,11 +30,11 @@ internal class ToolsPage(host: Host) : Page(host) {
                 put(kit.row(R.drawable.ic_search, "Đọc chữ trong ảnh", "Chọn ảnh trong máy, hoặc ở ứng dụng khác bấm Chia sẻ rồi chọn AI Connector") { host.feel.play("press"); host.pick { words(it) } })
             }
         }
-        val vm = status?.getAsJsonObject("terminal"); val usable = vm?.yes("available") == true
+        val vm = status?.getAsJsonObject("terminal"); val usable = vm?.yes("available") == true; val peer = PeerWords(status?.getAsJsonObject("peer_relay"))
         fun look(w: Way) = if (s.stopped || s.absent(w)) Look.OFF else if (s.off(w)) Look.WAIT else if (now.used(w)) Look.RUN else Look.GOOD
         fun about(w: Way) = if (s.stopped) "Đã ngắt" else if (s.off(w) || s.part(w).state == PartState.STARTING) s.why(w) else if (now.used(w)) "Đang chạy: " + (now.doing.firstOrNull { if (w == Way.REMOTE) it.afar else it.way == w }?.title ?: "") else "Sẵn sàng"
         ready = s.part(Way.DEBIAN).state == PartState.READY; val here = status == null || status.yes("packaged"); val unlinked = s.part(Way.REMOTE).state == PartState.NEEDS_OWNER && !s.stopped
-        links.fill(Way.values().joinToString { about(it) + look(it) + s.absent(it) } + "$usable|$ready|$here|$unlinked|${vm?.yes("resume")}|${status?.yes("enabled")}|${s.stopped}|${d?.helpers?.values?.joinToString { "${it.state}${it.since}" }}") {
+        links.fill(Way.values().joinToString { about(it) + look(it) + s.absent(it) } + "$usable|$ready|$here|$unlinked|${vm?.yes("resume")}|${peer.on}${peer.words}|${status?.yes("enabled")}|${s.stopped}|${d?.helpers?.values?.joinToString { "${it.state}${it.since}" }}") {
             addView(kit.section("Kết nối"))
             plate {
                 if (s.stopped) { put(kit.row(R.drawable.home_power, "Đã ngắt kết nối", "AI không vào được máy này nữa.", Look.OFF)); put(kit.under(kit.pill(Act.RECONNECT.label, main = true) { host.act(Act.RECONNECT) })) }
@@ -58,6 +58,7 @@ internal class ToolsPage(host: Host) : Page(host) {
                     put(kit.row(h.icon, "${h.label} trong Debian", seen.state.words + (if (on && seen.since > 0) (if (System.currentTimeMillis() - seen.since < 60_000) ", vừa bật xong" else " từ " + Past.ago(seen.since)) else ""), if (on) Look.GOOD else Look.WAIT))
                     put(kit.under(*listOfNotNull(kit.pill(if (seen.state == HelperHere.OFF) "Bật lên" else "Khởi động lại", main = !on) { revive(h, on) }, if (h == Helper.CODEX && on) kit.pill("Lấy mã ghép") { pair() } else null).toTypedArray()))
                 } }
+                if (!s.stopped && !s.absent(Way.DEBIAN)) put(kit.toggle(R.drawable.ic_net, "PeerBridge", peer.words, peer.on, peer.look) { on -> host.feel.play(if (on) "on" else "off"); host.run(if (on) "Đang bật PeerBridge…" else "Đang tắt PeerBridge…", { debian("action" to "peer_relay", "enabled" to on) }) {} })
             }
         }
     }

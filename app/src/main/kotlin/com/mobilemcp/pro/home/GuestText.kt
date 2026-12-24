@@ -102,3 +102,17 @@ internal fun freeName(name: String, taken: Set<String>): String {
     val dot = name.lastIndexOf('.').takeIf { it > 0 } ?: name.length
     return generateSequence(2) { it + 1 }.map { name.substring(0, dot) + " ($it)" + name.substring(dot) }.first { it !in taken }
 }
+
+/** The owner's own way for another machine on the same Wi-Fi to get into Debian, as the app reports it. */
+internal class PeerWords(seen: JsonObject?) {
+    val on = seen?.yes("enabled") == true
+    private val state = seen?.word("state").orEmpty(); private val port = seen?.word("port").orEmpty()
+    val look = if (!on) Look.OFF else if (state == "running" || state == "external") Look.GOOD else Look.WAIT
+    val words = if (!on) "Đang tắt. Bật lên thì máy khác cùng Wi-Fi vào được Debian" else when (state) {
+        "running" -> "Máy khác cùng Wi-Fi vào được Debian qua cổng $port"
+        "external" -> "Đang chạy bằng bản bạn tự bật, ở cổng $port"
+        "missing" -> "Thiếu tệp peerbridge-relay/relay.cjs nên chưa chạy được"
+        "backoff", "start_failed" -> "Vừa bị tắt giữa chừng, app đang tự bật lại"
+        else -> "Đang bật"
+    }
+}

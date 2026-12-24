@@ -23,12 +23,6 @@ internal class CommandSpec(val via: String, val op: String, val category: String
 internal object CommandCatalog {
     private const val STREAM = "music|ring|alarm|notification"
     private const val KEYS = "back|home|recents|notifications|quick_settings"
-    private const val PARTS = "[{name,sha256}]"
-
-    /** What a tracked update source can hold. `apk_check`, `apk_reconcile` and `apk_update` may override any of them. */
-    val sourceFields = arguments("source? source_type? tag? prerelease:boolean? asset_regex? asset_name? release_title_regex? " +
-        "release_notes_regex? version_regex? repo_metadata:boolean? track_only:boolean? disabled:boolean? auto_update:boolean? " +
-        "backend:stock|adb|embedded|shizuku?")
 
     /** `name`, `name:type`, and a trailing `?` for optional. The default type is string. */
     private fun arguments(text: String): Map<String, String> = text.split(' ').filter { it.isNotEmpty() }.associate {
@@ -137,47 +131,10 @@ internal object CommandCatalog {
         }
         group("capability", "apps", BACKGROUND) {
             act("apk_install", "name:filename sha256:sha256 package user_action:boolean?")
-            act("apk_install_set", "files:$PARTS package user_action:boolean?")
-            for (op in listOf("apk_install_embedded", "apk_install_shizuku", "apk_install_adb")) act(op, "files:$PARTS package")
-            act("apk_install_archive", "name:filename sha256:sha256 package entries:array? backend:stock|adb|embedded|shizuku? user_action:boolean?")
-            act("apk_external_install", "name:filename sha256:sha256 installer_package?")
-            read("apk_external_handlers", "name:filename sha256:sha256")
+            act("apk_install_archive", "name:filename sha256:sha256 package entries:array? user_action:boolean?")
             read("apk_status", "session_id:integer", STATUS)
-            read("apk_sessions", queue = STATUS)
-            read("apk_install_info", queue = STATUS)
-            read("apk_installer_connection", queue = STATUS)
             act("apk_open_confirmation", "session_id:integer")
-            act("apk_cancel_session", "session_id:integer")
             read("apk_inspect", "name:filename")
-            act("apk_unpack", "name:filename sha256:sha256 prefix:filename entries:array?")
-            read("apk_fixture_inspect")
-            val release = "source source_type? tag? package? prerelease:boolean? asset_regex? release_title_regex? " +
-                "release_notes_regex? version_regex? repo_metadata:boolean?"
-            read("apk_release", release)
-            read("apk_versions", "source? source_type? package?")
-            read("apk_select", "$release asset_name?")
-            act("apk_download", "url name:filename sha256? package?")
-            read("apk_source_search", "query")
-            read("apk_community_config", "package")
-        }
-        group("capability", "updates", BACKGROUND) {
-            act("apk_track", "package source", more = sourceFields - "source")
-            act("apk_untrack", "package")
-            read("apk_tracked")
-            read("apk_export_sources")
-            act("apk_import_sources", "name:filename sha256:sha256")
-            // Checks also record what they saw, for apk_update_health.
-            act("apk_check", "package", more = sourceFields)
-            act("apk_check_all")
-            act("apk_prepare", "package asset_name? tag? asset_regex? name:filename?")
-            act("apk_reconcile", "package name:filename? entries:array? user_action:boolean?", more = sourceFields)
-            act("apk_reconcile_all")
-            act("apk_update", "package name:filename? entries:array? user_action:boolean?", more = sourceFields)
-            read("apk_update_health", "package? stale_release_days:integer? stale_version_days:integer? " +
-                "failed_checks_count:integer? filtered_releases_count:integer?")
-            act("apk_schedule", "interval_ms:integer? deep:boolean? auto_update:boolean?")
-            read("apk_schedule_status", queue = STATUS)
-            act("apk_schedule_cancel")
         }
         group("capability", "connection", ADB) {
             read("adb_status", queue = STATUS)
@@ -211,7 +168,6 @@ internal object CommandCatalog {
             read("probe")
             act("identity")
             act("configure", "username port:integer fingerprint")
-            act("migrate-direct", "host?")
             act("exercise")
             for (op in listOf("exec", "exec-android", "exec-android-tcp")) act(op, "command stdin? wait_ms:integer? direct:boolean?")
             act("pty", "command stdin? wait_ms:integer?")

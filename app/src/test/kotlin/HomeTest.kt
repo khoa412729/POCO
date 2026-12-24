@@ -123,15 +123,8 @@ class HomeTest {
         assertEquals("Chưa làm được. Mã lỗi: IllegalStateException.", Failed.words(null, "IllegalStateException something in English"))
     }
 
-    // Every code about an update source, and an app that is already open, reaches the owner as a sentence.
-    @Test fun sourcesAndScreensFailInTheOwnersWords() {
-        assertEquals("Chưa làm được. Nguồn này chưa có bản phát hành nào phù hợp.", Failed.words("NO_RELEASE", "This source has no release"))
-        assertEquals("Chưa làm được. Không tìm thấy trang này.", Failed.words("SOURCE_NOT_FOUND", "gitlab.com has nothing at this address (HTTP 404)"))
-        assertEquals("Chưa làm được. Nguồn này không có ứng dụng cần tìm.", Failed.words("SOURCE_NOT_FOUND", "a.b is not in this repository's index"))
-        assertEquals("Chưa làm được. Nguồn đang giới hạn số lần hỏi. Thử lại sau ít phút.", Failed.words("SOURCE_REFUSED", "api.github.com has reached its rate limit (HTTP 403)"))
-        assertEquals("Chưa làm được. Nguồn này từ chối trả lời. Thử lại sau.", Failed.words("SOURCE_REFUSED", "example.org refused the request (HTTP 403)"))
-        assertEquals("Chưa làm được. Máy đang không có mạng.", Failed.words("NETWORK_UNAVAILABLE", "github.com did not answer (UnknownHostException)"))
-        assertEquals("Chưa làm được. Nguồn này không trả lời. Thử lại sau.", Failed.words("NETWORK_UNAVAILABLE", "github.com did not answer (EOFException)"))
+    // An app that is already open is told to the owner as a sentence.
+    @Test fun anAppAlreadyOpenIsToldInTheOwnersWords() {
         assertEquals("Chưa làm được. Ứng dụng này đang mở trên màn hình của bạn.", Failed.words("APP_ON_MAIN_SCREEN", "x is open on the owner's screen"))
     }
     @Test fun everyStepOfAJobHasAName() {

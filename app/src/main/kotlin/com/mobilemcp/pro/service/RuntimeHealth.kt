@@ -62,8 +62,7 @@ internal object RuntimeHealth {
         addProperty("input_connection", Build.VERSION.SDK_INT >= 33)
         addProperty("window_screenshot", Build.VERSION.SDK_INT >= 34)
         for (field in listOf("observation_paging", "general_ui", "native_jobs", "native_package_install",
-                "application_lifecycle", "device_management", "window_geometry", "verified_edit",
-                "projection_pilots_retired")) addProperty(field, true)
+                "device_management", "window_geometry", "verified_edit")) addProperty(field, true)
         addProperty("ime_search", Build.VERSION.SDK_INT >= 33)
         add("observation_budget",com.google.gson.Gson().toJsonTree(ObservationBudget().fields()))
         runtime?.let {

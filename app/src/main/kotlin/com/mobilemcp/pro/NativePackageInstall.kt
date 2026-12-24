@@ -21,18 +21,6 @@ internal object NativePackageInstall {
     private fun save(c:Context,id:Int,data:JsonObject) {
         check(prefs(c).edit().putString(id.toString(),data.toString()).commit())
     }
-    fun recordBackend(c:Context,r:JsonObject){r.get("session_id")?.let{save(c,it.asInt,r)}}
-    fun info(c:Context)=JsonObject().apply{
-        addProperty("can_request_package_installs",c.packageManager.canRequestPackageInstalls())
-        addProperty("privileged_install_permission",c.checkSelfPermission("android.permission.INSTALL_PACKAGES")==PackageManager.PERMISSION_GRANTED)
-        addProperty("update_without_user_action_permission",c.checkSelfPermission("android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION")==PackageManager.PERMISSION_GRANTED)
-        addProperty("sdk",Build.VERSION.SDK_INT)
-        val dpm=c.getSystemService(android.app.admin.DevicePolicyManager::class.java)
-        addProperty("device_owner",dpm.isDeviceOwnerApp(c.packageName))
-        addProperty("profile_owner",dpm.isProfileOwnerApp(c.packageName))
-        addProperty("admin_active",dpm.isAdminActive(android.content.ComponentName(c,NovaDeviceAdminReceiver::class.java)))
-        addProperty("device_owner_provisioning_allowed",dpm.isProvisioningAllowed(android.app.admin.DevicePolicyManager.ACTION_PROVISION_MANAGED_DEVICE))
-    }
     fun status(c:Context,id:Int):JsonObject{
         val data=prefs(c).getString(id.toString(),null)?:throw com.mobilemcp.pro.service.StateMismatch("session_id","Unknown install session")
         return JsonParser.parseString(data).asJsonObject.apply {
@@ -43,31 +31,6 @@ internal object NativePackageInstall {
             } else { remove("confirmation_available") }
         }
     }
-    fun sessions(c:Context):JsonObject=JsonObject().apply {
-        val rows=com.google.gson.JsonArray()
-        prefs(c).all.keys.mapNotNull{it.toIntOrNull()}.sorted().forEach{id ->
-            try {
-                val rec=status(c,id)
-                rec.addProperty("session_present",c.packageManager.packageInstaller.getSessionInfo(id)!=null)
-                val observed=try {c.packageManager.getPackageInfo(rec.get("package").asString,0).longVersionCode}catch(_:PackageManager.NameNotFoundException){null}
-                rec.addProperty("currently_installed_version_code",observed)
-                rows.add(rec)
-            }catch(_:Exception){}
-        }
-        add("sessions",rows)
-    }
-    fun cancel(c:Context,id:Int):JsonObject {
-        val rec=status(c,id)
-        val session=c.packageManager.packageInstaller.getSessionInfo(id)
-        if(session!=null)c.packageManager.packageInstaller.abandonSession(id)
-        if(rec.get("install_state").asString in setOf("COMMITTED","PENDING_USER_ACTION")){
-            rec.addProperty("install_state","CANCELLED")
-            rec.addProperty("outcome_verified",false)
-            save(c,id,rec)
-        }
-        c.getSystemService(NotificationManager::class.java).cancel(id)
-        return status(c,id)
-    }
     fun openConfirmation(c:Context,id:Int):JsonObject {
         val rec=status(c,id)
         com.mobilemcp.pro.service.needState(rec.get("install_state").asString=="PENDING_USER_ACTION","session_id","This install does not wait for a confirmation")
@@ -77,11 +40,6 @@ internal object NativePackageInstall {
         pi.send()
         return JsonObject().apply{addProperty("session_id",id);addProperty("confirmation_open_requested",true);addProperty("outcome_verified",false)}
     }
-    fun pending(c:Context,pkg:String):JsonObject? = prefs(c).all.values.mapNotNull {
-        try { JsonParser.parseString(it as String).asJsonObject } catch(_:Exception){null}
-    }.firstOrNull { rec -> rec.get("package")?.asString==pkg &&
-        rec.get("install_state")?.asString in setOf("COMMITTED","PENDING_USER_ACTION") &&
-        c.packageManager.packageInstaller.getSessionInfo(rec.get("session_id").asInt)!=null }
     fun install(c:Context,file:File,pkg:String,userAction:Boolean=false):JsonObject = installSet(c,listOf(file),pkg,userAction)
     fun installSet(c:Context,files:List<File>,pkg:String,userAction:Boolean=false):JsonObject {
         require(files.isNotEmpty())

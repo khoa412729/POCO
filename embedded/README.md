@@ -111,11 +111,11 @@ The local build starts Gradle directly in its matching JVM with the existing ins
 
 ### Direct AVF guest SSH (existing guest account)
 
-The existing guest uses private AVF SSH with a pinned host key and account. Use `node "$POCO" probe` to check readiness. The client tries every IPv4 address on an `avf_tap` interface, the saved guest's subnet first, then the remaining taps in order, and looks for the guest only among each tap's own neighbors. Every route still has to present the pinned host key. The historical `migrate-direct` action verifies the enrolled account and pin before changing a forwarded profile. Do not repeat migration for onboarding. Keep the private fallback and existing Android Terminal settings intact.
+The existing guest uses private AVF SSH with a pinned host key and account. Use `node "$POCO" probe` to check readiness. The client tries every IPv4 address on an `avf_tap` interface, the saved guest's subnet first, then the remaining taps in order, and looks for the guest only among each tap's own neighbors. Every route still has to present the pinned host key. Keep the private fallback and existing Android Terminal settings intact.
 
 ### PeerBridge relay
 
-PeerBridge reaches the guest's restricted `peerbridge-sshd.service` through a small Node relay in the app's home, `peerbridge-relay/relay.cjs`, on LAN port 48765. The relay holds no secret. The peer checks the pinned SSH host key end to end. With `node "$POCO" android capability '{"op":"computing","action":"peer_relay","enabled":true}'` POCO keeps it running whenever the app's runtime is attached, including after boot and after an update.
+PeerBridge reaches the guest's restricted `peerbridge-sshd.service` through a small Node relay in the app's home, `peerbridge-relay/relay.cjs`, on LAN port 48765. The relay holds no secret. The peer checks the pinned SSH host key end to end. The owner turns it on or off with **Công cụ → PeerBridge**; the command for it is `node "$POCO" android capability '{"op":"computing","action":"peer_relay","enabled":true}'`. While it is on, POCO keeps it running whenever the app's runtime is attached, including after boot and after an update.
 
 - POCO starts the file only if it exists and nothing listens on the port. It leaves a relay started by hand alone.
 - A relay that exits is restarted after 1, 2, 4 … 60 s. Its output goes to `relay.log`, rotated once past 1 MiB.

@@ -236,7 +236,7 @@ internal object WirelessAdb {
             val output=withConnection(c){m->
                 var attempt=0
                 while(true){
-                    try { return@withConnection AdbPackageInstaller.probeIdentity(m) }
+                    try { return@withConnection AdbShell.identity(m) }
                     catch(e:java.io.EOFException){
                         if(++attempt>=3)throw e
                         result.addProperty("truncated_responses",attempt)

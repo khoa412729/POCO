@@ -16,6 +16,5 @@ internal fun capBoolean(p:JsonObject,k:String):Boolean=given(p,k)?.takeIf{it.isB
 internal fun capName(p:JsonObject,k:String="name")=capString(p,k).takeIf(::capValidFilename).orWrong(k)
 internal fun capDigest(p:JsonObject,k:String="sha256")=capString(p,k).takeIf(sha::matches).orWrong(k)
 internal fun capTransferId(p:JsonObject)=capString(p,"transfer_id").takeIf(capTransferPattern::matches).orWrong("transfer_id")
-internal fun capFiles(p:JsonObject)=runCatching{p.getAsJsonArray("files").map{it.asJsonObject}}.getOrNull().orWrong("files")
 internal fun needArgument(ok:Boolean,k:String){if(!ok)throw InvalidArgument(k)}
 internal fun needState(ok:Boolean,k:String,message:String){if(!ok)throw StateMismatch(k,message)}

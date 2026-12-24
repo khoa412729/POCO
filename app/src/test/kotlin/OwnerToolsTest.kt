@@ -98,6 +98,16 @@ class OwnerToolsTest {
         assertEquals(listOf("poco-claude-remote.service", "poco-codex-remote.service"), Helper.values().map { it.service })
         for (h in Helper.values()) { assertTrue(h.service in h.look); assertEquals("sudo -n systemctl restart ${h.service}", h.restart) }
     }
+    @Test fun peerBridgeSaysWhetherAnotherMachineCanGetIn() {
+        fun told(on: Boolean, state: String) = PeerWords(obj("{\"enabled\":$on,\"state\":\"$state\",\"port\":48765}"))
+        val open = told(true, "running"); assertTrue(open.on); assertEquals(Look.GOOD, open.look); assertEquals("Máy khác cùng Wi-Fi vào được Debian qua cổng 48765", open.words)
+        for (state in listOf("disabled", "running", "stopped")) { val off = told(false, state); assertFalse(off.on); assertEquals(Look.OFF, off.look); assertEquals("Đang tắt. Bật lên thì máy khác cùng Wi-Fi vào được Debian", off.words) }
+        assertEquals("the switch was just turned on", "Đang bật", told(true, "disabled").words); assertEquals("Đang bật", told(true, "stopped").words)
+        assertEquals("Đang chạy bằng bản bạn tự bật, ở cổng 48765", told(true, "external").words); assertEquals(Look.GOOD, told(true, "external").look)
+        assertEquals("Thiếu tệp peerbridge-relay/relay.cjs nên chưa chạy được", told(true, "missing").words); assertEquals(Look.WAIT, told(true, "missing").look)
+        for (state in listOf("backoff", "start_failed")) assertEquals("Vừa bị tắt giữa chừng, app đang tự bật lại", told(true, state).words)
+        assertFalse("nothing is known yet", PeerWords(null).on)
+    }
     @Test fun aPairingCodeIsReadFromTheLastLine() {
         val code = Guest.pairing("note\n{\"pairingCode\":\"${"1".repeat(78)}\",\"manualPairingCode\":\"ABCD-E12F\",\"environmentId\":\"x\",\"expiresAt\":1798130760}\n")
         assertEquals("ABCD-E12F", code.first); assertEquals(1_798_130_760_000L, code.second)
@@ -140,22 +150,6 @@ class OwnerToolsTest {
         assertEquals("Android chưa cho app này cài ứng dụng.", installWhy("Android installation source permission required"))
         assertEquals("Máy không đủ chỗ trống.", installWhy("INSTALL_FAILED_INSUFFICIENT_STORAGE")); assertEquals("Gói này không hợp với máy.", installWhy("INSTALL_FAILED_NO_MATCHING_ABIS: Failed to extract"))
         assertEquals("Thiếu một phần của gói cài.", installWhy("INSTALL_FAILED_MISSING_SPLIT: Missing split")); assertEquals("Android không cài được bản này.", installWhy(null))
-    }
-
-    // Versions and sources.
-    @Test fun everySourceListsItsVersionsTheSameWay() {
-        fun tags(kind: String, json: String) = releaseRows(kind, JsonParser.parseString(json)).map { it["tag"].asString + (if (it["prerelease"]?.asBoolean == true) "*" else "") }
-        assertEquals(listOf("v2*", "v1"), tags("github", """[{"tag_name":"v3","draft":true},{"tag_name":"v2","prerelease":true,"published_at":"2026-01-02T00:00:00Z"},{"tag_name":"v1","prerelease":false}]"""))
-        assertEquals(listOf("v2"), tags("gitlab", """[{"tag_name":"v2","released_at":"2026-01-02T00:00:00Z","upcoming_release":false}]"""))
-        assertEquals(listOf("2.0", "1.9"), tags("fdroid", """{"packageName":"a.b","suggestedVersionCode":20,"packages":[{"versionName":"1.9","versionCode":19},{"versionName":"2.0","versionCode":20}]}"""))
-        assertEquals("2026-01-02T00:00:00Z", releaseRows("gitlab", JsonParser.parseString("""[{"tag_name":"v2","released_at":"2026-01-02T00:00:00Z"}]"""))[0]["published_at"].asString)
-    }
-    @Test fun aDailyUpdateDownloadsOnlyWhatIsNew() {
-        fun settled(s: String) = settled(obj(s))
-        assertTrue(settled("""{"state":"SAME_VERSION"}""")); assertTrue(settled("""{"state":"NOT_VISIBLE_OR_NOT_INSTALLED"}""")); assertTrue(settled("""{"state":"TRACK_ONLY"}"""))
-        assertTrue(settled("""{"state":"APK_INSPECTION_REQUIRED","latest_version_normalized":"1.2","installed_version_normalized":"1.2"}"""))
-        assertFalse(settled("""{"state":"APK_INSPECTION_REQUIRED","latest_version_normalized":"1.3","installed_version_normalized":"1.2"}""")); assertFalse(settled("""{"state":"UPDATE_AVAILABLE"}"""))
-        assertFalse(settled("""{"state":"APK_INSPECTION_REQUIRED","latest_version_normalized":null,"installed_version_normalized":null}"""))
     }
 
     // The hidden screen.

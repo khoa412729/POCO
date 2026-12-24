@@ -50,8 +50,6 @@ internal fun capabilityOutcome(op: String, args: JsonObject, data: JsonObject): 
         failure(ADB_NOT_CONNECTED, "ADB is not connected: " + (data.word("last_error") ?: "no answer"))
     op == "connectivity" -> if (args.word("action") == "restore") restoreOutcome(data) else completed
     op == "computing" -> computingOutcome(args, data)
-    // The session was asked to end, and it did.
-    op == "apk_cancel_session" && data.word("install_state") == "CANCELLED" -> completed
     else -> {
         val state = data.word("install_state")
         val status = installExecutionStatus(state, data.get("outcome_verified")?.takeUnless { it.isJsonNull }?.asBoolean)

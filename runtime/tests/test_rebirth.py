@@ -89,7 +89,7 @@ class RebirthTests(unittest.TestCase):
     def test_dispatch_is_recorded_without_claiming_an_outcome(self):
         plan=[step("tap","dispatch_control",package="test.app",view_id="test.app:id/ok",label="OK",effect="navigate",confirmed=False)]
         d,p=ur.create_checkpoint(plan)
-        with patch.object(ur.rr,"production_status",return_value={"verified":True,"live_projection":False}):
+        with patch.object(ur.rr,"production_status",return_value={"verified":True}):
             d,_=ur.advance(lambda *a:{"package":"test.app"},plan,d,p,
                            dispatch=lambda *_:{"dispatch_verified":True,"outcome_verified":False})
         self.assertEqual(d["results"][0]["status"],"DISPATCHED")

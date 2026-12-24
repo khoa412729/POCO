@@ -72,7 +72,7 @@ internal object EmbeddedShell {
                 val authority=c.packageName+".embedded_shell"
                 WirelessAdb.withConnection(c){m->
                     val command="CLASSPATH='$apk' nohup /system/bin/app_process /system/bin --nice-name=poco_embedded_shell com.mobilemcp.pro.shell.EmbeddedShellMain ${Process.myUid()} '$token' '$authority' '$apk' >/dev/null 2>&1 </dev/null &"
-                    AdbPackageInstaller.runShell(m,command)
+                    AdbShell.run(m,command)
                 }
                 check(latch.await(RequestDeadline.remaining(15000),TimeUnit.MILLISECONDS)){"Binder rendezvous not received"}
                 lastError=null

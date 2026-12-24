@@ -40,8 +40,6 @@ internal class JobLine(private val r: JsonObject, val app: String? = null) {
         else -> "Không xong ở bước ${minOf(done + 1, total)} trong $total."
     }
     companion object {
-        /** How often something repeats: "24 giờ". */
-        fun period(ms: Long) = (ms / 60_000).let { if (it < 60) "$it phút" else if (it % 1440 == 0L && it > 1440) "${it / 1440} ngày" else "${it / 60} giờ" }
         fun span(ms: Long): String { val s = (ms + 500) / 1000; return if (s < 1) "chưa tới 1 giây" else if (s < 60) "$s giây" else "${s / 60} phút" + (if (s % 60 > 0) " ${s % 60} giây" else "") }
     }
 }
@@ -178,8 +176,7 @@ internal object Failed {
         "BUSY" to "Máy đang bận tiến trình khác. Thử lại sau ít giây.", "EXPIRED_BEFORE_START" to "Máy đang bận tiến trình khác. Thử lại sau ít giây.", "EXPIRED_DURING_EXECUTION" to "Chờ quá lâu mà không có trả lời.",
         "ADB_NOT_CONNECTED" to "ADB chưa nối.", "WIFI_UNAVAILABLE" to "Máy chưa vào Wi-Fi.", "PAIRING_UNAVAILABLE" to "Android chưa mở mã ghép nối.", "APP_NOT_LAUNCHABLE" to "Ứng dụng này không mở được.",
         "VM_START_FAILED" to "Debian chưa khởi động được.", "VM_OPEN_FAILED" to "Chưa mở được Terminal.", "INSTALL_FAILED" to "Android không cài được bản này.", "INSTALL_CANCELLED" to "Lần cài đã bị huỷ.",
-        "NO_RELEASE" to "Nguồn này chưa có bản phát hành nào phù hợp.", "SOURCE_NOT_FOUND" to "Nguồn này không có ứng dụng cần tìm.", "SOURCE_REFUSED" to "Nguồn này từ chối trả lời. Thử lại sau.",
-        "NETWORK_UNAVAILABLE" to "Nguồn này không trả lời. Thử lại sau.", "APP_ON_MAIN_SCREEN" to "Ứng dụng này đang mở trên màn hình của bạn.",
+        "APP_ON_MAIN_SCREEN" to "Ứng dụng này đang mở trên màn hình của bạn.",
         "STATE_MISMATCH" to "Thứ này vừa thay đổi. Mở lại trang rồi thử lại.", "INSTALL_NOT_ALLOWED" to "Android chưa cho app này cài ứng dụng.",
         "NOT_CONFIGURED" to "Máy này chưa cài Debian.", "CONNECTION_LOST" to "Mất kết nối với Debian giữa chừng. Xem lại kết quả rồi hẵng thử lại.", "COMMAND_OUTCOME_UNKNOWN" to "Debian không báo lại kết quả. Xem lại rồi hẵng thử lại.",
         "ECONNREFUSED" to "Debian chưa trả lời.", "EHOSTUNREACH" to "Debian chưa trả lời.", "ETIMEDOUT" to "Debian chưa trả lời.", "GUEST_ROUTE_UNAVAILABLE" to "Debian chưa trả lời.", "AUTH_FAILED" to "Debian không nhận khoá của app.",
@@ -188,15 +185,12 @@ internal object Failed {
         fun has(vararg w: String) = w.any { it.lowercase() in behind.lowercase() }
         return "Chưa làm được. " + when {
             has("UnknownHost", "Unable to resolve host", "ENETUNREACH", "NoRouteToHost") -> "Máy đang không có mạng."
-            has("rate limit") -> "Nguồn đang giới hạn số lần hỏi. Thử lại sau ít phút."
-            has(" 404") -> "Không tìm thấy trang này."
             has("SocketTimeout", "timed out") -> "Chờ quá lâu mà không có trả lời."
             has("ConnectException", "SocketException", "SSLException", "SSLHandshake") -> "Máy chủ không trả lời."
-            has("No APK") -> "Nguồn này không có tệp APK."
+            has("No APK") -> "Trong gói này không có tệp APK nào."
             has("Permission denied", "PermissionError") -> "Debian không cho đọc hoặc ghi ở đó."
             has("No space left") -> "Hết chỗ trống."
             has("Invalid APK", "ZipException") -> "Tệp này không phải gói cài đọc được."
-            has("does not list its versions") -> "Nguồn này không có danh sách phiên bản để chọn."
             code == "OUTCOME_UNCERTAIN" -> return "App không chắc đã xong chưa. Xem lại kết quả trước khi thử lại."
             else -> byCode[code] ?: ("Mã lỗi: " + (code ?: behind.substringBefore(' ').ifEmpty { "không rõ" }) + ".")
         }

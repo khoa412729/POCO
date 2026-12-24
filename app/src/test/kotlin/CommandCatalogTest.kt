@@ -55,28 +55,21 @@ class CommandCatalogTest {
     @Test fun capabilityArgumentsAreTheOnesRead() {
         val outer = SourceScan.block("NativeCapabilities.kt", "val result=when(op)")
         val branches = SourceScan.branches(outer) + SourceScan.branches(outer.substring(outer.indexOf("when(op){")))
-        // A tracked source keeps every field it was given, and later calls may override any of them.
-        val keepsSource = setOf("apk_track", "apk_check", "apk_reconcile", "apk_update")
-        val source = CommandCatalog.sourceFields.keys
-        // ReleaseHealth reads its thresholds in a loop.
-        val thresholds = Regex("""Triple\("(\w+)"""").findAll(SourceScan.source("ReleaseHealth.kt")).map { it.groupValues[1] }.toSet()
-        assertEquals(4, thresholds.size)
         val found = mutableListOf<String>()
         for ((ops, body) in branches) for (op in ops) {
             if (op == "computing" || op == "connectivity") continue
-            // Only apk_unpack names its parts; the installers unpack to internal names.
-            val read = SourceScan.reads(body).filterKeys { it != "prefix" || op == "apk_unpack" } + if (op == "apk_update_health") thresholds.associateWith { "integer" } else emptyMap()
+            val read = SourceScan.reads(body)
             val spec = via.getValue("capability").getValue(op)
             // audio_get/audio_set and media_list/media_control share one branch.
             val shared = if (ops.size == 2 && spec.readOnly) read - setOf("volume", "expected_before", "package", "expected_state", "action") else read
-            found += differences(spec, shared).filterNot { op in keepsSource && "declared, not read" in it && it.split(' ')[1] in source }
-            if (op in keepsSource) found += (source - spec.args.keys).map { "$op: $it can be kept, not declared" }
+            found += differences(spec, shared)
         }
         none(found)
     }
-    @Test fun trackedSourceFieldsAreAllUsed() {
-        val lifecycle = SourceScan.source("ApplicationLifecycle.kt")
-        for (field in CommandCatalog.sourceFields.keys) assertTrue(field, "\"$field\"" in lifecycle)
+    // The app installs a file it was given. It looks for no updates and has one installer, Android's own.
+    @Test fun appsAreOnlyInstalledFromAFile() {
+        assertEquals(setOf("apk_inspect", "apk_install", "apk_install_archive", "apk_status", "apk_open_confirmation"), names("capability").filter { it.startsWith("apk_") }.toSet())
+        assertFalse("migrate-direct" in names("computing"))
     }
     @Test fun screenArgumentsAreTheOnesRead() {
         val core = "UniversalExecutionCore.kt"
@@ -109,10 +102,9 @@ class CommandCatalogTest {
         val compute = SourceScan.embedded("compute.cjs").let { it.substring(it.indexOf("async function perform(")) }
         val node = Regex("""\bp\.([a-z_]+)""").findAll(compute).map { it.groupValues[1] }.toSet() - "action"
         val profile = Regex("""function configure\(\{([a-z,]+)}\)""").find(SourceScan.embedded("compute.cjs"))!!.groupValues[1].split(',')
-        val direct = setOf("host")
         val app = labels("EmbeddedRdc.kt", "when (action)")
         val declared = via.getValue("computing").values.filter { it.op !in app }.flatMap { it.args.keys }.toSet()
-        assertEquals(node + profile + direct, declared)
+        assertEquals(node + profile, declared)
     }
 
     // One queue decision. A status question never waits behind a download or an install.
@@ -120,7 +112,7 @@ class CommandCatalogTest {
         CommandCatalog.queue(command, JsonParser.parseString(params).asJsonObject)
     @Test fun statusQuestionsDoNotWaitBehindWork() {
         for (op in listOf("catalog", "device", "network", "jobs", "job_list", "audio_get", "adb_status", "embedded_shell_status",
-                "apk_status", "apk_sessions", "apk_schedule_status", "apk_installer_connection", "apk_install_info"))
+                "apk_status"))
             assertEquals(op, CommandQueue.STATUS, queue("capability", """{"op":"$op"}"""))
         for (op in listOf("computing", "connectivity")) {
             assertEquals(CommandQueue.STATUS, queue("capability", """{"op":"$op"}"""))
@@ -128,7 +120,7 @@ class CommandCatalogTest {
         }
         assertEquals(CommandQueue.BACKGROUND, queue("capability", """{"op":"computing","action":"exec"}"""))
         assertEquals(CommandQueue.BACKGROUND, queue("capability", """{"op":"connectivity","action":"restore"}"""))
-        assertEquals(CommandQueue.BACKGROUND, queue("capability", """{"op":"apk_download"}"""))
+        assertEquals(CommandQueue.BACKGROUND, queue("capability", """{"op":"apk_install"}"""))
     }
     @Test fun existingQueuesAreKept() {
         for (command in listOf("ping", "core_info", "get_device_info", "ui_apps")) assertEquals(CommandQueue.STATUS, queue(command))

@@ -90,7 +90,7 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
             }
         }
     }
-    private val lifecycle=ApplicationLifecycle(context)
+    private val packages=PackageFiles(context)
     private fun root()=File(context.filesDir,"bridge").apply{mkdirs()}
     private fun staged()=File(context.filesDir,"bridge-staging").apply{mkdirs()}
     private fun file(n:String):File=File(root(),n).also{needArgument(capValidFilename(n) && it.canonicalFile.parentFile==root().canonicalFile,"name")}
@@ -376,20 +376,6 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
                 "intent_view"->view(p)
                 "intent_settings"->settings(p)
                 "jobs"->jobs()
-                "apk_cancel_session"->com.mobilemcp.pro.NativePackageInstall.cancel(context,capLong(p,"session_id").toInt())
-                "apk_external_handlers"->{
-                    val f=verified(p)
-                    val uri=FileProvider.getUriForFile(context,context.packageName+".bridge",f)
-                    val intent=Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    objectOf("handlers" to context.packageManager.queryIntentActivities(intent,0).map{
-                        objectOf("package" to it.activityInfo.packageName,"activity" to it.activityInfo.name)
-                    })
-                }
-                "apk_install_shizuku","apk_install_embedded","apk_install_adb"->synchronized(fileLock){
-                    val parts=capFiles(p).map(::verified)
-                    if(op=="apk_install_adb")AdbPackageInstaller.install(context,parts,capString(p,"package")) else EmbeddedInstaller.install(context,parts,capString(p,"package"))
-                }
-                "apk_fixture_inspect"->synchronized(fileLock){EmbeddedSplitFixture.inspect(context)}
                 "embedded_shell_status"->EmbeddedShell.status()
                 "embedded_shell_probe"->EmbeddedShell.probe(context)
                 "adb_probe"->WirelessAdb.probe(context)
@@ -399,47 +385,9 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
                     WirelessAdb.connect(context,ep?.second ?: p.get("port")?.asInt,ep?.first ?: "127.0.0.1")
                 }
                 "adb_disconnect"->WirelessAdb.disconnect(context)
-                "apk_installer_connection"->InstallerConnection.status(context)
-                "apk_sessions"->com.mobilemcp.pro.NativePackageInstall.sessions(context)
                 "apk_open_confirmation"->com.mobilemcp.pro.NativePackageInstall.openConfirmation(context,capLong(p,"session_id").toInt())
-                "apk_import_sources"->synchronized(fileLock){val f=verified(p);lifecycle.importSources(JsonParser.parseString(f.readText()))}
-                "apk_export_sources"->lifecycle.exportSources()
-                "apk_install_archive"->synchronized(fileLock){val f=verified(p);lifecycle.installArchive(p,f,root())}
-                "apk_reconcile"->synchronized(fileLock){lifecycle.reconcile(p,root())}
-                "apk_reconcile_all"->synchronized(fileLock){lifecycle.reconcileAll(root())}
-                "apk_update"->synchronized(fileLock){lifecycle.reconcile(p,root(),true)}
-                "apk_external_install"->synchronized(fileLock){
-                    val f=verified(p)
-                    val uri=FileProvider.getUriForFile(context,context.packageName+".bridge",f)
-                    val intent=Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive")
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                    p.get("installer_package")?.asString?.let{intent.setPackage(it)}
-                    context.startActivity(intent)
-                    objectOf("dispatch_ack" to true,"outcome_verified" to false)
-                }
-                "apk_schedule"->LifecycleSchedule.schedule(context,p)
-                "apk_schedule_status"->LifecycleSchedule.status(context)
-                "apk_schedule_cancel"->LifecycleSchedule.cancel(context)
-                "apk_select"->lifecycle.select(p)
-                "apk_prepare"->synchronized(fileLock){lifecycle.prepare(p,root())}
-                "apk_unpack"->synchronized(fileLock){val f=verified(p);lifecycle.unpack(p,f,root())}
-                "apk_source_search"->lifecycle.searchSources(p)
-                "apk_community_config"->lifecycle.communityConfig(p)
-                "apk_update_health"->lifecycle.updateHealth(p)
-                "apk_check"->lifecycle.check(p)
-                "apk_check_all"->lifecycle.checkAll()
-                "apk_install_set"->synchronized(fileLock){
-                    val parts=capFiles(p).map(::verified)
-                    com.mobilemcp.pro.NativePackageInstall.installSet(context,parts,capString(p,"package"),p.get("user_action")?.asBoolean==true)
-                }
-                "apk_release"->lifecycle.release(p)
-                "apk_versions"->lifecycle.versions(p)
-                "apk_download"->synchronized(fileLock){lifecycle.download(p,file(capName(p)))}
-                "apk_inspect"->stored(p).let{if(isPackageFile(it.name) && !it.name.endsWith(".apk",true))lifecycle.inspectArchive(it) else lifecycle.inspect(it)}
-                "apk_track"->lifecycle.track(p)
-                "apk_tracked"->lifecycle.tracked()
-                "apk_untrack"->lifecycle.untrack(p)
-                "apk_install_info"->com.mobilemcp.pro.NativePackageInstall.info(context)
+                "apk_install_archive"->synchronized(fileLock){val f=verified(p);packages.installArchive(p,f,root())}
+                "apk_inspect"->stored(p).let{if(isPackageFile(it.name) && !it.name.endsWith(".apk",true))packages.inspectArchive(it) else packages.inspect(it)}
                 "apk_status"->com.mobilemcp.pro.NativePackageInstall.status(context,capLong(p,"session_id").toInt())
                 "apk_install"->synchronized(fileLock){
                     val f=verified(p)

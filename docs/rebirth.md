@@ -37,7 +37,7 @@ POCO acceptance on 16 December 2026, local device time. The [consolidation brief
 
 | Component | Source and responsibility |
 | --- | --- |
-| Android | [app](../app) contains the console, server, Android accessibility integration, embedded ADB and Binder shell, native jobs, package lifecycle tools, file bridge and bundled Latin OCR. The package remains `com.mobilemcp.pro`. |
+| Android | [app](../app) contains the console, server, Android accessibility integration, embedded ADB and Binder shell, native jobs, installing a package file, file bridge and bundled Latin OCR. The package remains `com.mobilemcp.pro`. |
 | Transport | [commands.json](../runtime/commands.json) supplies all 31 public client names to Python and Node. [poco-android.cjs](../runtime/poco-android.cjs) owns authenticated requests, correlation, deadlines and the persistent session. [legacy.cjs](../runtime/legacy.cjs) adapts historical UI calls using current observations and actions. The [client path](../client/) points to the same implementation. |
 | Execution | [unified_runtime.py](../runtime/unified_runtime.py) executes typed plans, serves virtual sessions and exposes discovery. [agent_gateway.py](../runtime/agent_gateway.py) retains schemas and dispatch. [adaptive_task.py](../runtime/adaptive_task.py) journals conditional progress. [adaptive_navigation.py](../runtime/adaptive_navigation.py) and [graph_runner.py](../runtime/graph_runner.py) own tab and Settings routes. The native job engine keeps its own execution. |
 | Perception and input | Android ML Kit, Termux Tesseract, pixel and template matching, semantic actions, gesture input, physical and virtual backends remain selectable. The model runs externally in Termux. |

@@ -9,7 +9,6 @@ import com.mobilemcp.pro.R
 import com.mobilemcp.pro.model.CommandRequest
 import com.mobilemcp.pro.service.ConnectionForegroundService
 import com.mobilemcp.pro.service.HiddenScreens
-import com.mobilemcp.pro.service.LifecycleSchedule
 import com.mobilemcp.pro.service.LiveWork
 import com.mobilemcp.pro.service.MobileAccessibilityService
 import com.mobilemcp.pro.service.NativeCapabilities
@@ -35,11 +34,10 @@ internal class JobsPage(host: Host) : Page(host) {
         body.addView(head, body.childCount - 1)
         head.addView(kit.section("Tiến trình nhiều bước", wipe)); head.put(search); head.put(chips, 10); head.addView(kit.gap(10))
     }
-    /** [every] is when apps are next looked at for updates: the one thing here that runs by the clock. */
-    private class Seen(val every: Long, val saved: List<SavedJob>, val linux: List<GuestJob>?, val screens: List<HiddenShot>)
+    private class Seen(val saved: List<SavedJob>, val linux: List<GuestJob>?, val screens: List<HiddenShot>)
     private val screens = Beside(900L) { HiddenScreens.list().map { HiddenShot(it, HiddenScreens.picture(it, SHOT)) } }
     private val log = Beside(8000L) { app -> heard(app, Guest.JOBS)?.let(Guest::jobs) }
-    override fun read(app: Context): Any? = Seen(runCatching { LifecycleSchedule.status(app).let { s -> if (s.yes("periodic")) s["interval_ms"].asLong else 0L } }.getOrDefault(0L), NativeJobEngine.get(app).saved.all(),
+    override fun read(app: Context): Any? = Seen(NativeJobEngine.get(app).saved.all(),
         if (latest?.state?.part(Way.DEBIAN)?.state == PartState.READY) log.ask(app) else null, screens.ask(app).orEmpty())
 
     override fun show(now: Snapshot, seen: Any?) {
@@ -57,14 +55,13 @@ internal class JobsPage(host: Host) : Page(host) {
         }
         hidden.fill(if (busy) "" else screens) { if (!busy && shots.isNotEmpty()) { addView(kit.section("Màn hình ẩn")); plate { for (s in shots) screen(s) } } }
         for (s in shots) { views[s.window.window]?.show(called(s), s); large?.takeIf { it.first == s.window.window }?.second?.show(called(s), s) }
-        val every = extra?.every ?: 0L; val s = now.state
+        val s = now.state
         debian(extra?.linux.orEmpty().filter { !it.running }); saved(extra?.saved.orEmpty())
-        behind.fill(Way.values().joinToString { s.word(it, now.used(it)) + s.why(it) } + every + now.waiting.joinToString { it.title + it.since }) {
-            if (now.waiting.isNotEmpty() || every > 0) {
+        behind.fill(Way.values().joinToString { s.word(it, now.used(it)) + s.why(it) } + now.waiting.joinToString { it.title + it.since }) {
+            if (now.waiting.isNotEmpty()) {
                 addView(kit.section("Chờ sẵn trong nền"))
                 plate {
                     for (d in now.waiting) put(kit.row(d.where.icon, d.title, "Đang mở trong Debian, chưa chạy lệnh nào", Look.GOOD, Since(c, d.since).apply { dress() }))
-                    if (every > 0) put(kit.row(R.drawable.ic_apps, "Tìm bản cập nhật ứng dụng", "Tự chạy mỗi ${JobLine.period(every)}", Look.GOOD))
                 }
             }
             if (s.stopped) return@fill

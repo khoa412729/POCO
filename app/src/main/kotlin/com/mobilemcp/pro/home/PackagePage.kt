@@ -45,7 +45,7 @@ internal abstract class PackagePage(host: Host) : Page(host) {
     }
     private fun ended(name: String, r: JsonObject) {
         val state = r.word("install_state"); val why = r.word("message"); host.feel.play(if (state == "SUCCESS") "done" else "need")
-        if (state == "FAILED" && "permission required" in why) host.sheet("Cần bạn cho phép", "Android chưa cho AI Connector cài ứng dụng. Bật công tắc ở trang vừa mở rồi cài lại.") {
+        if (state == "FAILED" && "permission required" in why) host.sheet("Cần bạn cho phép", "Android chưa cho AI Connector cài ứng dụng. Bật công tắc ở trang sắp mở ra, rồi cài lại.") {
             put(kit.pills(kit.pill("Mở cài đặt", main = true) { host.close(); c.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + c.packageName))) }, kit.pill("Để sau") { host.close() }))
         } else host.say(name + ": " + when (state) { "FAILED" -> installWhy(why).replaceFirstChar(Char::lowercase); "PENDING_USER_ACTION" -> "Android đang hỏi bạn có cho cài không."; else -> installed(state).replaceFirstChar(Char::lowercase) + "." })
     }

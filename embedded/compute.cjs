@@ -383,21 +383,6 @@ async function exercise(c) {
           concurrent:commands.every((r,i)=>r.stdout===String(i)&&r.exit_code===0)};
 }
 
-// Migrate only after the existing account and pinned identity work on the
-// VM link. The former profile remains available for explicit recovery.
-async function migrateDirect(p) {
-  if(!fs.existsSync(profile))throw failure('NOT_CONFIGURED');
-  const old=JSON.parse(fs.readFileSync(profile));
-  const next={...old,port:22,transport:'avf',host:p.host??old.host};
-  const c=await connect(next);
-  try {
-    const result=await run(c,'id -un; uname -m; cat /proc/sys/kernel/random/boot_id; systemctl is-active ssh.service');
-    if(result.exit_code!==0||result.stdout.split('\n')[0]!==old.username)throw failure('GUEST_IDENTITY_MISMATCH');
-    if(old.transport!=='avf')fs.writeFileSync(profile+'.forwarded',JSON.stringify(old),{mode:0o600});
-    writeProfile({...next,host:c.guestHost});
-    return {...result,transport:'avf',port:22};
-  } finally {c.end();}
-}
 /** A connection, tried again for `windowMs` while the guest is away. `wake` may start the guest once. */
 async function reach(windowMs,wake) {
   const start=performance.now();
@@ -418,7 +403,6 @@ async function reach(windowMs,wake) {
 async function perform(p,stream=false,wake,work) {
   if(p.action==='identity')return provision();
   if(p.action==='configure')return configure(p);
-  if(p.action==='migrate-direct')return await migrateDirect(p);
   const link={c:await reach(Number(p.wait_ms||0),wake)},c=link.c;
   try{
     if(p.action==='probe'){
