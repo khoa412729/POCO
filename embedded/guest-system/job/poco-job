@@ -19,8 +19,9 @@ asks for a job by an id of the caller's choice and starts it if there is none. A
 both sides send frames, and a new connection goes on where the last one stopped:
     in    i LENGTH, data    input            c   end of input
           t                 stop it          k   the result has arrived, drop the record
-    out   h JSON            input received   x JSON   the result
-          o|e LENGTH, data  output, errors
+    out   h JSON            what it has      x JSON   the result
+          o|e LENGTH, data  output, errors   a COUNT  bytes of input it has by now
+It exits with 69 when it could not start the command. Only then may the caller start it another way.
 """
 import argparse
 import datetime
@@ -44,6 +45,7 @@ KEEP_SECONDS = 7 * 86400
 STOP_SECONDS = 5
 BUFFER = 1 << 20
 CUT_EXIT = 75
+NOTHING_STARTED = 69
 
 
 def place(job, name=""):
@@ -267,10 +269,17 @@ def watch(record, listener):
             except (ProcessLookupError, PermissionError):
                 pass
 
+    def tell(client, note):
+        """There is more output, or this many bytes of input have arrived."""
+        try:
+            client.send(note, socket.MSG_DONTWAIT | socket.MSG_NOSIGNAL)
+        except OSError:
+            pass  # it still has earlier ones to read, or it is gone
+
     def take(client):
         """Use the complete lines and pieces a client has sent."""
         nonlocal feeder, received, open_input, stop_at, stopped
-        data = clients[client]
+        data, before = clients[client], received
         while client in clients and b"\n" in data:
             line, _, rest = data.partition(b"\n")
             if line == b"feed":
@@ -293,6 +302,8 @@ def watch(record, listener):
                         waiting.extend(rest[:size])
                 rest = rest[size:]
             data[:] = rest
+        if received != before:
+            tell(client, b"%d\n" % received)
 
     while outputs or child.poll() is None:
         if child.stdin:
@@ -331,11 +342,8 @@ def watch(record, listener):
                 else:
                     loop.unregister(source)
                     outputs.pop(source).close()
-                for client in list(clients):
-                    try:
-                        client.send(b".", socket.MSG_DONTWAIT | socket.MSG_NOSIGNAL)
-                    except OSError:
-                        pass  # it still has earlier ones to read, or it is gone
+                for client in clients:
+                    tell(client, b".")
             elif source is child.stdin:
                 try:
                     del waiting[:os.write(source.fileno(), waiting[:65536])]
@@ -455,8 +463,8 @@ def serve():
         return head
 
     def send(kind, value):
-        data = memoryview(kind + b" " + json.dumps(value).encode() + b"\n" if isinstance(value, dict)
-                          else kind + b" %d\n" % len(value) + value)
+        data = memoryview(kind + b" %d\n" % len(value) + value if isinstance(value, bytes)
+                          else kind + b" " + json.dumps(value).encode() + b"\n")
         while data:
             data = data[os.write(1, data):]
 
@@ -465,23 +473,27 @@ def serve():
     if not re.fullmatch(r"[A-Za-z0-9][\w-]{0,63}", job):
         sys.exit("poco-job: not a job id")
     if request.get("start", True) and not os.path.exists(place(job)):
-        new(job, request["command"], title=request.get("title"), input=True, keep=False)
+        try:
+            new(job, request["command"], title=request.get("title"), input=True, keep=False)
+        except (OSError, SystemExit) as e:
+            print(e, file=sys.stderr)
+            sys.exit(NOTHING_STARTED)
     at = {"stdout": request.get("out", 0), "stderr": request.get("err", 0)}
 
     def emit(name, data):
         send(b"o" if name == "stdout" else b"e", data)
 
-    watcher, hello = connect(job, "feed"), {"stdin": 0, "closed": True}
-    if watcher:
-        first = bytearray()
-        while not first.endswith(b"\n"):
-            data = watcher.recv(1)
-            if not data:
-                break
+    watcher, first = connect(job, "feed"), b""
+    try:
+        while watcher and not first.endswith(b"\n") and (data := watcher.recv(1)):
             first += data
-        hello = json.loads(first) if first else hello
-    send(b"h", {"v": 1, **hello})
+    except OSError:
+        pass
+    # Dots for new output may come first. A job that just ended says nothing.
+    ended = {"stdin": 0, "closed": True}
+    send(b"h", {"v": 1, **(json.loads(first.lstrip(b".")) if first.endswith(b"\n") else ended)})
     up, arrived = bytearray(), False  # frames on their way to the watcher
+    notes = b""
 
     def frames():
         nonlocal arrived
@@ -506,12 +518,17 @@ def serve():
         try:
             if writable:
                 del up[:watcher.send(up[:65536], socket.MSG_DONTWAIT | socket.MSG_NOSIGNAL)]
-            if watcher in readable and not watcher.recv(4096):
-                raise ConnectionResetError
+            if watcher in readable:
+                if not (data := watcher.recv(4096)):
+                    raise ConnectionResetError
+                *counts, notes = (notes + data.replace(b".", b"")).split(b"\n")
+                if counts:
+                    send(b"a", int(counts[-1]))
         except BlockingIOError:
             pass
         except OSError:
             up.clear()
+            notes = b""
             watcher = connect(job, "watch")  # still there when a newer connection took over the input
         if 0 in readable and not more():
             return  # the connection is gone; the job is not

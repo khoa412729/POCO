@@ -61,6 +61,10 @@ class OutcomeWordsTest {
         check(computing("start", """{"error":"POCO_DISCONNECTED"}"""), FAILED, "POCO_DISCONNECTED")
         // Sent, answer lost: neither done nor failed.
         check(computing("exec", """{"error":"COMMAND_OUTCOME_UNKNOWN"}"""), PENDING, "COMMAND_OUTCOME_UNKNOWN")
+        // Debian stopped, or the job was killed: it did not finish, and a repeat is the caller's choice.
+        val cut = computing("exec", """{"error":"COMMAND_CUT_OFF","reason":"debian_stopped","job":"x"}""")
+        check(cut, FAILED, "COMMAND_CUT_OFF")
+        assertEquals("The command was cut off before it finished", cut.error)
         // The command ran; its own exit code is its answer.
         check(computing("exec", """{"exit_code":3,"stdout":""}"""), COMPLETED)
         check(answer("computing", """{"rdc_phase":"connected","diagnostic":"x"}"""), COMPLETED)

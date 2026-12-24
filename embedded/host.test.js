@@ -169,4 +169,10 @@ test('the owner sees program names and places, never arguments',()=>{
     ' 200 1 9000 actions.runner.x.service /home/u/bin/Runner.Listener run',' 201 200 300 actions.runner.x.service /home/u/bin/Runner.Worker spawn',
     ' 202 201 200 actions.runner.x.service /usr/bin/java -Xmx org.gradle.Daemon',' 300 50 5 session-9.scope python3 -c secret'].join('\n')),
     [{name:'claude',seconds:3600,doing:'git push'},{name:'Runner.Worker',seconds:300,doing:'java'},{name:'python3',seconds:5}]);
+  // A job is the program it runs, not poco-job around it. Waiting for one is not work.
+  assert.deepEqual(guest([
+    ' 10 1 700 poco-job-a.scope /usr/bin/python3 -IS /usr/local/bin/poco-job run secret',' 11 10 700 poco-job-a.scope /bin/bash -c make secret',
+    ' 12 11 699 poco-job-a.scope make -j8',' 13 12 4 poco-job-a.scope npm ci --token secret',
+    ' 20 1 60 session-3.scope /usr/bin/python3 -IS /usr/local/bin/poco-job serve',' 21 1 60 session-4.scope python3 /usr/local/bin/poco-job follow a'].join('\n')),
+    [{name:'make',seconds:699,doing:'npm ci'}]);
 });

@@ -1,10 +1,13 @@
 """poco-job, run as its callers run it. sudo refuses here, so jobs stay in this session."""
 import json
 import os
+import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -316,6 +319,52 @@ class JobTest(unittest.TestCase):
         second.send(b"c\n")
         self.assertEqual(0, second.finish()["exit_code"])
         self.assertEqual(b"67890done\n", second.got["stdout"])
+
+    def ending_watcher(self, read, answer):
+        """A job that ends while a caller is connecting, the way its watcher does it."""
+        folder = self.jobs / "one"
+        folder.mkdir(parents=True)
+        for name, text in {"job.json": '{"id": "one", "created": 0, "boot": "x", "keep": false}', "stdout": "hi\n", "stderr": ""}.items():
+            (folder / name).write_text(text)
+        listener = socket.socket(socket.AF_UNIX)
+        self.addCleanup(listener.close)
+        listener.bind(str(folder / "socket"))
+        listener.listen()
+
+        def end():
+            client = listener.accept()[0]
+            time.sleep(.1)
+            client.recv(read) if read else None
+            client.sendall(answer)
+            (folder / "result.json").write_text('{"state": "done", "exit_code": 0, "signal": null}')
+            (folder / "socket").unlink()
+            client.close()
+        threading.Thread(target=end).start()
+
+    def test_a_job_that_ends_while_its_caller_connects_still_answers(self):
+        for read, answer in (99, b'..{"stdin": 0, "closed": true}\n'), (99, b"."), (0, b""):
+            with self.subTest(read=read, answer=answer):
+                self.ending_watcher(read, answer)
+                c = Connection(self, id="one", command="echo again")
+                self.assertEqual("done", c.finish()["state"])
+                self.assertEqual(b"hi\n", c.got["stdout"])
+                shutil.rmtree(self.jobs / "one")
+
+    def test_a_job_that_cannot_be_recorded_says_that_nothing_started(self):
+        (self.home / ".local").write_text("no folder")
+        done = subprocess.run([sys.executable, "-IS", SCRIPT, "serve"], env=self.env, cwd=self.home, capture_output=True,
+                              input=b'{"id": "one", "command": "echo ran > ran"}\n')
+        self.assertEqual((69, b""), (done.returncode, done.stdout))
+        self.assertFalse((self.home / "ran").exists())
+
+    def test_input_that_arrived_is_confirmed(self):
+        c = Connection(self, id="one", command="cat > /dev/null")
+        c.feed(b"12345")
+        self.assertEqual(("a", 5), c.frame())
+        c.feed(b"678")
+        self.assertEqual(("a", 8), c.frame())
+        c.send(b"c\n")
+        c.finish()
 
     def test_much_input_and_output_pass_whole(self):
         data = os.urandom(3 << 20)
