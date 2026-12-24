@@ -96,7 +96,6 @@ class OutcomeWordsTest {
     @Test fun installWordsAreKept() {
         check(answer("apk_install", """{"install_state":"FAILED","message":"no"}"""), FAILED, "INSTALL_FAILED")
         check(answer("apk_status", """{"install_state":"CANCELLED"}"""), FAILED, "INSTALL_CANCELLED")
-        check(answer("apk_cancel_session", """{"install_state":"CANCELLED","outcome_verified":false}"""), COMPLETED)
         check(answer("apk_install", """{"install_state":"PENDING_USER_ACTION"}"""), PENDING)
         check(answer("intent_view", """{"dispatch_ack":true,"outcome_verified":false}"""), DISPATCHED)
         check(answer("file_list", """{"files":[]}"""), COMPLETED)
@@ -174,10 +173,10 @@ class OutcomeWordsTest {
     }
     // A question that broke changed nothing, so its answer is a failure and not a doubt.
     @Test fun onlyAChangeCanBeUncertain() {
-        check(capabilityFailure("1", "apk_release", IllegalStateException("x")), FAILED, "EXECUTION_FAILED")
+        check(capabilityFailure("1", "apk_inspect", IllegalStateException("x")), FAILED, "EXECUTION_FAILED")
         check(capabilityFailure("1", "file_read", IllegalStateException("x")), FAILED, "EXECUTION_FAILED")
         check(capabilityFailure("1", "file_finish", IllegalStateException("x")), FAILED, "OUTCOME_UNCERTAIN")
         check(capabilityFailure("1", "", IllegalStateException("x")), FAILED, "OUTCOME_UNCERTAIN")
-        check(capabilityFailure("1", "apk_download", StateMismatch("name", "A file already has this name")), FAILED, "STATE_MISMATCH")
+        check(capabilityFailure("1", "file_begin", StateMismatch("name", "A file already has this name")), FAILED, "STATE_MISMATCH")
     }
 }

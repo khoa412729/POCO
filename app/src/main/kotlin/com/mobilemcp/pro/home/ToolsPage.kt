@@ -1,37 +1,40 @@
 package com.mobilemcp.pro.home
 
 import android.content.Context
+import android.net.Uri
 import com.google.gson.JsonObject
 import com.mobilemcp.pro.R
 import com.mobilemcp.pro.service.EmbeddedRdc
+import com.mobilemcp.pro.service.LiveWork
+import com.mobilemcp.pro.service.NativeCapabilities
 import com.mobilemcp.pro.service.PartState
+import com.mobilemcp.pro.service.Where
 
 /** What this phone lends the AI, and what the owner can do with each. */
-internal class ToolsPage(host: Host) : PackagePage(host) {
+internal class ToolsPage(host: Host) : Page(host) {
     override val title = "Công cụ"
     override fun line(now: Snapshot) = "Những thứ AI dùng trên máy này"
     override val every = 1400L
-    private class Seen(val computing: JsonObject, val apps: Int, val fresh: Int, val files: Int, val claude: ClaudeSeen?)
-    private val claude = Beside(6000L) { app -> heard(app, Guest.CLAUDE)?.let(Guest::claude) }; private var ready = false
-    override fun read(app: Context): Any? = Seen(EmbeddedRdc.status(app), quiet(app, "apk_tracked")?.rows("sources")?.size ?: 0, AppsPage.pending(app, quiet(app, "apk_schedule_status")), quiet(app, "file_list")?.rows("files")?.size ?: 0, if (ready) claude.ask(app) else null)
+    private class Seen(val computing: JsonObject, val files: Int, val helpers: Map<Helper, HelperSeen>?)
+    private val helpers = Beside(6000L) { app -> heard(app, Guest.HELPERS)?.let(Guest::helpers) }; private var ready = false
+    override fun read(app: Context): Any? = Seen(EmbeddedRdc.status(app), quiet(app, "file_list")?.rows("files")?.size ?: 0, if (ready) helpers.ask(app) else null)
 
     private val links = Slot(); private val top = Slot()
 
     override fun show(now: Snapshot, seen: Any?) {
         val s = now.state; val d = seen as? Seen; val status = d?.computing
-        top.fill("${d?.apps}|${d?.fresh}|${d?.files}") {
-            addView(kit.section("Ứng dụng và tệp"))
+        top.fill("${d?.files}") {
+            addView(kit.section("Tệp và ảnh"))
             plate {
-                put(kit.row(R.drawable.ic_apps, "Ứng dụng và cập nhật", d?.let { if (it.fresh > 0) "${it.fresh} ứng dụng có bản mới" else if (it.apps == 0) "Chưa theo dõi ứng dụng nào" else "Đang theo dõi ${it.apps} ứng dụng" }, if ((d?.fresh ?: 0) > 0) Look.WAIT else Look.PLAIN) { open(Place.APPS) })
                 put(kit.row(R.drawable.ic_files, "Tệp", d?.let { if (it.files == 0) "Chưa có tệp nào" else "${it.files} tệp AI đọc được" }) { open(Place.FILES) })
-                put(kit.row(R.drawable.ic_install, "Cài ứng dụng", "Từ tệp trong máy hoặc từ link tải") { installSheet() })
+                put(kit.row(R.drawable.ic_search, "Đọc chữ trong ảnh", "Chọn ảnh trong máy, hoặc ở ứng dụng khác bấm Chia sẻ rồi chọn AI Connector") { host.feel.play("press"); host.pick { words(it) } })
             }
         }
-        val vm = status?.getAsJsonObject("terminal"); val usable = vm?.yes("available") == true
+        val vm = status?.getAsJsonObject("terminal"); val usable = vm?.yes("available") == true; val peer = PeerWords(status?.getAsJsonObject("peer_relay"))
         fun look(w: Way) = if (s.stopped || s.absent(w)) Look.OFF else if (s.off(w)) Look.WAIT else if (now.used(w)) Look.RUN else Look.GOOD
         fun about(w: Way) = if (s.stopped) "Đã ngắt" else if (s.off(w) || s.part(w).state == PartState.STARTING) s.why(w) else if (now.used(w)) "Đang chạy: " + (now.doing.firstOrNull { if (w == Way.REMOTE) it.afar else it.way == w }?.title ?: "") else "Sẵn sàng"
         ready = s.part(Way.DEBIAN).state == PartState.READY; val here = status == null || status.yes("packaged"); val unlinked = s.part(Way.REMOTE).state == PartState.NEEDS_OWNER && !s.stopped
-        links.fill(Way.values().joinToString { about(it) + look(it) + s.absent(it) } + "$usable|$ready|$here|$unlinked|${vm?.yes("resume")}|${status?.yes("enabled")}|${s.stopped}|${d?.claude?.state}|${d?.claude?.since}") {
+        links.fill(Way.values().joinToString { about(it) + look(it) + s.absent(it) } + "$usable|$ready|$here|$unlinked|${vm?.yes("resume")}|${peer.on}${peer.words}|${status?.yes("enabled")}|${s.stopped}|${d?.helpers?.values?.joinToString { "${it.state}${it.since}" }}") {
             addView(kit.section("Kết nối"))
             plate {
                 if (s.stopped) { put(kit.row(R.drawable.home_power, "Đã ngắt kết nối", "AI không vào được máy này nữa.", Look.OFF)); put(kit.under(kit.pill(Act.RECONNECT.label, main = true) { host.act(Act.RECONNECT) })) }
@@ -50,21 +53,35 @@ internal class ToolsPage(host: Host) : PackagePage(host) {
                         if (s.absent(Way.DEBIAN)) null else kit.pill("Thử kết nối") { probe() }).toTypedArray()))
                     put(kit.toggle(null, "Debian tự chạy cùng app", if (vm!!.yes("resume")) "Bật" else "Tắt", vm.yes("resume")) { on -> host.feel.play("tick"); host.run(if (on) "Đang bật…" else "Đang tắt…", { debian("action" to "vm_resume", "enabled" to on) }) {} })
                 }
-                if (ready) d?.claude?.let { seen -> if (seen.state != ClaudeHere.ABSENT) {
-                    val on = seen.state == ClaudeHere.ON
-                    put(kit.row(R.drawable.home_claude, "Claude trong Debian", seen.state.words + (if (on && seen.since > 0) (if (System.currentTimeMillis() - seen.since < 60_000) ", vừa bật xong" else " từ " + Past.ago(seen.since)) else ""), if (on) Look.GOOD else Look.WAIT))
-                    put(kit.under(kit.pill(if (seen.state == ClaudeHere.OFF) "Bật lên" else "Khởi động lại", main = !on) { revive(on) }))
+                if (ready) d?.helpers?.forEach { (h, seen) -> if (seen.state != HelperHere.ABSENT) {
+                    val on = seen.state == HelperHere.ON
+                    put(kit.row(h.icon, "${h.label} trong Debian", seen.state.words + (if (on && seen.since > 0) (if (System.currentTimeMillis() - seen.since < 60_000) ", vừa bật xong" else " từ " + Past.ago(seen.since)) else ""), if (on) Look.GOOD else Look.WAIT))
+                    put(kit.under(*listOfNotNull(kit.pill(if (seen.state == HelperHere.OFF) "Bật lên" else "Khởi động lại", main = !on) { revive(h, on) }, if (h == Helper.CODEX && on) kit.pill("Lấy mã ghép") { pair() } else null).toTypedArray()))
                 } }
+                if (!s.stopped && !s.absent(Way.DEBIAN)) put(kit.toggle(R.drawable.ic_net, "PeerBridge", peer.words, peer.on, peer.look) { on -> host.feel.play(if (on) "on" else "off"); host.run(if (on) "Đang bật PeerBridge…" else "Đang tắt PeerBridge…", { debian("action" to "peer_relay", "enabled" to on) }) {} })
             }
         }
     }
-    /** The way in that does not go through this app. What is open in it now is cut, so a running one asks first. */
-    private fun revive(on: Boolean) {
-        fun go() = host.run("Đang khởi động Claude trong Debian…", { guest(Guest.RESTART_CLAUDE); Thread.sleep(2500); claude.again(); Guest.claude(guest(Guest.CLAUDE)) }) { r -> host.feel.play(if (r.state == ClaudeHere.ON) "ring" else "need", 3); host.say("Claude trong Debian: " + r.state.words.replaceFirstChar(Char::lowercase) + ".") }
-        if (!on) go() else { host.feel.play("press"); host.sheet("Khởi động lại Claude trong Debian?", "Phiên Claude đang làm dở trong Debian sẽ bị ngắt. Chờ chút rồi mở lại trong ứng dụng Claude là được.") {
+    /** The ways in that do not go through this app. What is open in one now is cut, so a running one asks first. */
+    private fun revive(h: Helper, on: Boolean) {
+        val name = "${h.label} trong Debian"
+        fun go() = host.run("Đang khởi động $name…", { guest(h.restart); Thread.sleep(2500); helpers.again(); Guest.helper(guest(h.look)) }) { r -> host.feel.play(if (r.state == HelperHere.ON) "ring" else "need", 3); host.say(name + ": " + r.state.words.replaceFirstChar(Char::lowercase) + ".") }
+        if (!on) go() else { host.feel.play("press"); host.sheet("Khởi động lại $name?", "Phiên ${h.label} đang làm dở trong Debian sẽ bị ngắt. Chờ chút rồi mở lại trong ứng dụng ${h.app} là được.") {
             put(kit.pills(kit.pill("Khởi động lại", ruby = true) { host.close(); go() }, kit.pill("Để nguyên") { host.close() }))
         } }
     }
+    /** For a phone or an account that is not linked yet. A linked one stays linked. */
+    private fun pair() { host.feel.play("press"); host.run("Đang xin mã ghép…", { Guest.pairing(guest(Guest.PAIR_CODEX)) }) { (code, until) ->
+        host.sheet("Mã ghép Codex", "Dùng được đến ${java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(until)}. Trong ứng dụng ChatGPT, mở Codex, chọn Kết nối máy tính, rồi Ghép nối thủ công và nhập mã này.") {
+            put(kit.word(code, 34f, kit.bold, Ink.GOLD).apply { gravity = android.view.Gravity.CENTER; letterSpacing = .08f; setTextIsSelectable(true); background = kit.shape(Ink.WELL, 16); setPadding(kit.dp(16), kit.dp(20), kit.dp(16), kit.dp(20)) })
+            put(kit.pills(kit.pill("Chép mã", main = true) { copied("Mã ghép Codex", code) }, kit.pill("Đóng") { host.close() }), 16)
+        }
+    } }
+    /** The words in a picture that was picked, or shared from another app. */
+    fun words(picture: Uri) = host.run("Đang đọc chữ trong ảnh…", {
+        val seen = LiveWork.begin("Đọc chữ trong ảnh", Where.PHONE); var fine = false
+        try { NativeCapabilities.get(c.applicationContext).wordsIn(picture).also { fine = true } } finally { LiveWork.end(seen, fine) }
+    }) { found(it) }
     private fun open(to: Place) { host.feel.play("press"); host.go(to) }
     /** The page to sign in on is made after the remote way starts, a few seconds later. */
     private fun link() { host.feel.play("press"); host.run("Đang lấy trang liên kết…", {

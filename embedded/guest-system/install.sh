@@ -17,7 +17,8 @@ for unit in shutdown-runner forwarder-guest-launcher storage-balloon-agent; do
 done
 install -m 0644 "$here/units/poco-clock-epoch.service" "$here/units/poco-clock-epoch.timer" \
   "$here/units/poco-shutdown-sync.service" "$here/units/poco-adb-connect.service" \
-  "$here/units/poco-claude-remote.service" "$here/units/poco-jobs.service" /etc/systemd/system/
+  "$here/units/poco-claude-remote.service" "$here/units/poco-codex-remote.service" \
+  "$here/units/poco-jobs.service" /etc/systemd/system/
 install -m 0755 "$here/job/poco-job" /usr/local/bin/
 
 conf=/etc/avahi/avahi-daemon.conf
@@ -42,6 +43,6 @@ systemctl daemon-reload
 systemctl enable --now poco-clock-epoch.timer
 systemctl enable poco-shutdown-sync.service poco-adb-connect.service poco-jobs.service
 install -d -m 0755 /usr/local/lib/poco
-install -m 0755 "$here/claude-remote/poco-claude-remote" /usr/local/lib/poco/
-systemctl enable --now poco-claude-remote.service
+install -m 0755 "$here/claude-remote/poco-claude-remote" "$here/codex-remote/poco-codex-remote" /usr/local/lib/poco/
+systemctl enable --now poco-claude-remote.service poco-codex-remote.service
 echo "applied; journald, avahi, ttyd and the Terminal agents take effect at the next guest boot"

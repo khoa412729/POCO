@@ -19,7 +19,6 @@ def members(kind):
     return {op for op,spec in gw.CAPABILITIES.items() if spec[0]==kind}
 
 ALL=set(gw.CAPABILITIES)
-META=members("telemetry")
 LOCAL_READ=members("local_read")
 OBSERVE=members("observe")
 NAVIGATE=members("navigate")
@@ -27,7 +26,7 @@ EDIT=members("edit")
 ACTION=members("dispatch")
 # Inspection and discovery may open applications. Only probes that cannot
 # change the foreground, editor or files can be re-observed after a lost reply.
-READ_ONLY=META|LOCAL_READ|{"interaction_status","runtime_status","check_local_search",
+READ_ONLY=LOCAL_READ|{"interaction_status","runtime_status","check_local_search",
     "check_navigation_target","read_foreground_text","wait_control","locate_label",
     "locate_label_in_control","locate_visual_template","locate_visual_variant"}
 
@@ -63,7 +62,6 @@ def catalog():
         'adoption_revision': ADOPTION_REVISION,
         'skill': uhci_context(),
         'capabilities': [{'op': op, 'via': 'plan', 'category': category(op), 'read_only': op in READ_ONLY, 'args': gw.SCHEMA[op], 'outputs': gw.OUTPUTS[op]} for op in sorted(ALL)],
-        'stream_role': 'advisory_only',
         'planner': 'ChatGPT typed plan',
         'virtual_backend': {
             'entrypoint': '--virtual-session SERIAL PACKAGE',
@@ -180,9 +178,6 @@ def discover():
     except (OSError,RuntimeError,ValueError) as error:
         native["error"]=str(error)[:180]
     info["knowledge"]=knowledge_metadata(BASE, bool(info["skill"].get("available")))
-    stream=bool(native.get("core",{}).get("production_projection_revision"))
-    for entry in info["capabilities"]:
-        if entry["op"]=="observe_active_stream":entry["supported_by_core"]=stream
     return info
 
 def validate(plan):
@@ -256,8 +251,6 @@ def result_verified(op,out):
     if op=="open_text_file":return out.get("content_verified") is True
     if op=="verify_file":return out.get("matched") is True
     if op in {"inspect_app","discover_app"}:return out.get("geometry_verified") is True
-    if op=="observe_active_stream":return out.get("live_progress_verified") is True and out.get("action_authorized") is False
-    if op=="stream_status":return out.get("action_authorized") is False
     if op=="sample_ui":return out.get("frames",0)>=2 and out.get("stored_frames")==0
     if op in {"extract_visible_text","read_foreground_text","read_text_file"}:return isinstance(out.get("text"),str)
     if op=="find_file":return type(out.get("size")) is int and out["size"]>=0 and isinstance(out.get("name"),str)
@@ -265,8 +258,8 @@ def result_verified(op,out):
     return False
 class InteractionUnavailable(RuntimeError):pass
 def guard(c,op):
-    # Local file reads and telemetry need no screen.
-    if op in META|LOCAL_READ|{"runtime_status","interaction_status"}:return True
+    # Local file reads need no screen.
+    if op in LOCAL_READ|{"runtime_status","interaction_status"}:return True
     status=rr.production_status(c)
     capability=("visual" if op in {"locate_visual_template","locate_visual_variant","visual_switch_tab","locate_label_in_control"}
                 else "edit" if op in EDIT else "semantic")

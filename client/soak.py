@@ -6,13 +6,11 @@ def run(op):
  if p.returncode:raise RuntimeError((op,p.returncode,p.stderr[:160]))
  data=json.loads(p.stdout)['data']
  if op=='adb_probe':assert data.get('outcome_verified'),data.get('probe_error')
- if op=='apk_update_health':assert isinstance(data['results'],list)
  return data
 errors=0
 for i in range(int(sys.argv[1])):
  try:
   data=run('adb_probe')
-  run('apk_update_health')
   test=subprocess.run(['node','client/regression.cjs'],capture_output=True,timeout=22)
   assert test.returncode==0 and b'PASS' in test.stdout,(test.returncode,test.stdout[-110:],test.stderr[-180:])
   print(i,round(time.monotonic()-start,2),'PASS',data.get('recovery_count'),data.get('truncated_responses',0),flush=True)

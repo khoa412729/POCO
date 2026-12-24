@@ -111,11 +111,11 @@ The local build starts Gradle directly in its matching JVM with the existing ins
 
 ### Direct AVF guest SSH (existing guest account)
 
-The existing guest uses private AVF SSH with a pinned host key and account. Use `node "$POCO" probe` to check readiness. The client tries every IPv4 address on an `avf_tap` interface, the saved guest's subnet first, then the remaining taps in order, and looks for the guest only among each tap's own neighbors. Every route still has to present the pinned host key. The historical `migrate-direct` action verifies the enrolled account and pin before changing a forwarded profile. Do not repeat migration for onboarding. Keep the private fallback and existing Android Terminal settings intact.
+The existing guest uses private AVF SSH with a pinned host key and account. Use `node "$POCO" probe` to check readiness. The client tries every IPv4 address on an `avf_tap` interface, the saved guest's subnet first, then the remaining taps in order, and looks for the guest only among each tap's own neighbors. Every route still has to present the pinned host key. Keep the private fallback and existing Android Terminal settings intact.
 
 ### PeerBridge relay
 
-PeerBridge reaches the guest's restricted `peerbridge-sshd.service` through a small Node relay in the app's home, `peerbridge-relay/relay.cjs`, on LAN port 48765. The relay holds no secret. The peer checks the pinned SSH host key end to end. With `node "$POCO" android capability '{"op":"computing","action":"peer_relay","enabled":true}'` POCO keeps it running whenever the app's runtime is attached, including after boot and after an update.
+PeerBridge reaches the guest's restricted `peerbridge-sshd.service` through a small Node relay in the app's home, `peerbridge-relay/relay.cjs`, on LAN port 48765. The relay holds no secret. The peer checks the pinned SSH host key end to end. The owner turns it on or off with **Công cụ → PeerBridge**; the command for it is `node "$POCO" android capability '{"op":"computing","action":"peer_relay","enabled":true}'`. While it is on, POCO keeps it running whenever the app's runtime is attached, including after boot and after an update.
 
 - POCO starts the file only if it exists and nothing listens on the port. It leaves a relay started by hand alone.
 - A relay that exits is restarted after 1, 2, 4 … 60 s. Its output goes to `relay.log`, rotated once past 1 MiB.
@@ -148,7 +148,7 @@ poco-job status ID      # also: output ID, stop ID, list
 ```
 
 - The command gets the caller's folder, environment and umask, as over SSH. Its input is empty.
-- Each job has a watcher in a systemd scope of its own, so ending the SSH session, Claude Remote Control or the runner does not end the job. The folder `~/.local/state/poco-jobs/ID` holds the command and its output, readable by `droid` only, until a week after the job ended.
+- Each job has a watcher in a systemd scope of its own, so ending the SSH session, Claude Remote Control or the runner does not end the job. The folder `~/.local/state/poco-jobs/ID` holds the command and its output, readable by `droid` only, until a week after the job ended. `poco-job remove ID` or `poco-job clear` forgets finished jobs sooner. `clear` keeps a job that will run again and a result whose caller may still come for it.
 - A job without a result reads `cut`, with `debian_stopped` or `killed` as the reason. `follow` then exits with 75.
 - `poco-jobs.service` looks at the unfinished jobs when Debian starts. It runs one again only when its sender allowed that with `--repeat N`, at most N times, and `follow` shows the output of all runs.
 - `exec`, `exec-android` and `exec-android-tcp` on Android use `poco-job serve`: the same over a connection that can drop. The frames are described in the script.
@@ -158,7 +158,7 @@ poco-job status ID      # also: output ID, stop ID, list
   - The record goes as soon as the caller has the result.
   - Without `poco-job` in Debian, or with `"direct": true` in a structured request, the command runs on the connection itself.
 
-The tests are `python3 -m unittest embedded/test_poco_job.py` and, for the Android side, `node --test embedded/compute.test.js`. They use neither sudo nor the real job folder.
+The tests are `python3 -m unittest embedded/test_poco_job.py`, `embedded/test_claude_remote.py` and `embedded/test_codex_remote.py` and, for the Android side, `node --test embedded/compute.test.js`. They use neither sudo nor the real job folder.
 
 ## Claude Remote Control
 
@@ -170,5 +170,15 @@ The tests are `python3 -m unittest embedded/test_poco_job.py` and, for the Andro
 - It works without Desktop Commander, and stops with Debian. Desktop Commander runs in the Android app and answers when Debian is down.
 - The [POCO rescue](https://github.com/khoa412729/POCO/actions/workflows/poco-rescue.yml) workflow shows the state of both, or restarts one. In Debian the same is `python3 tools/rescue.py status`, `claude` or `desktop-commander`. The workflow uses the runner in Debian, prints states only and takes no free text.
 - Turn it off with `sudo systemctl disable --now poco-claude-remote`.
+
+## Codex Remote Control
+
+`poco-codex-remote.service` runs `codex remote-control` in the same checkout, so the owner's ChatGPT app can open Codex sessions in Debian. It makes outgoing HTTPS requests only and opens no port. OpenAI calls the feature experimental.
+
+- `codex remote-control start` leaves two processes behind, the server and its updater, and returns. `/usr/local/lib/poco/poco-codex-remote` starts them and stays beside them, so that systemd sees when the server is gone. The updater installs new versions of Codex and replaces the server itself; three missed looks, 45 s, count as gone.
+- Start it only through the service. A server started by hand lives in that shell's scope, and its updater outlives `codex remote-control stop`: on 24 December 2026 such an updater moved the new server out of the service.
+- A phone is linked once, with a code that is good for ten minutes: **Công cụ → Codex trong Debian → Lấy mã ghép**, or `codex remote-control pair --json` (`manualPairingCode`). In the ChatGPT app: Codex → connect a computer → pair by hand. The link outlives restarts. Keep the code and the environment id out of public records.
+- The app shows whether the server runs, not whether it is connected. Codex keeps its connection log in `~/.codex/logs_2.sqlite`.
+- Turn it off with `sudo systemctl disable --now poco-codex-remote`.
 
 Opening Terminal from its system icon, or swiping its window away, still stops the VM within Terminal's 3 seconds. Prefer **Mở Terminal hiện tại** or SSH.

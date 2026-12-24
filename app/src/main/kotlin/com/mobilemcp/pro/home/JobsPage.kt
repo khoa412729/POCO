@@ -9,7 +9,6 @@ import com.mobilemcp.pro.R
 import com.mobilemcp.pro.model.CommandRequest
 import com.mobilemcp.pro.service.ConnectionForegroundService
 import com.mobilemcp.pro.service.HiddenScreens
-import com.mobilemcp.pro.service.LifecycleSchedule
 import com.mobilemcp.pro.service.LiveWork
 import com.mobilemcp.pro.service.MobileAccessibilityService
 import com.mobilemcp.pro.service.NativeCapabilities
@@ -29,16 +28,16 @@ internal class JobsPage(host: Host) : Page(host) {
     private var query = ""; private var only: Boolean? = null; private var more = 0; private var older: List<JobLine> = emptyList(); private var total = 0
     private var latest: Snapshot? = null; private var wide = false
     private val search = kit.field("Tìm theo tên hoặc ứng dụng").apply { doAfterTextChanged { query = it.toString().trim(); rows() } }
+    private val wipe = kit.link("Xoá hết") { clear("Xoá lịch sử tiến trình?", "Mọi tiến trình đã xong hoặc đã dừng sẽ mất khỏi danh sách. Cái đang chạy và cái bạn đã lưu để chạy lại vẫn còn.", "Đã xoá lịch sử tiến trình.") { NativeJobEngine.get(c.applicationContext).forget(); older = emptyList(); more = 0 } }
     private val chips = LinearLayout(c); private val head = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
     private val list = Slot().also {
         body.addView(head, body.childCount - 1)
-        head.addView(kit.section("Tiến trình nhiều bước")); head.put(search); head.put(chips, 10); head.addView(kit.gap(10))
+        head.addView(kit.section("Tiến trình nhiều bước", wipe)); head.put(search); head.put(chips, 10); head.addView(kit.gap(10))
     }
-    /** [every] is when apps are next looked at for updates: the one thing here that runs by the clock. */
-    private class Seen(val every: Long, val saved: List<SavedJob>, val linux: List<GuestJob>?, val screens: List<HiddenShot>)
+    private class Seen(val saved: List<SavedJob>, val linux: List<GuestJob>?, val screens: List<HiddenShot>)
     private val screens = Beside(900L) { HiddenScreens.list().map { HiddenShot(it, HiddenScreens.picture(it, SHOT)) } }
     private val log = Beside(8000L) { app -> heard(app, Guest.JOBS)?.let(Guest::jobs) }
-    override fun read(app: Context): Any? = Seen(runCatching { LifecycleSchedule.status(app).let { s -> if (s.yes("periodic")) s["interval_ms"].asLong else 0L } }.getOrDefault(0L), NativeJobEngine.get(app).saved.all(),
+    override fun read(app: Context): Any? = Seen(NativeJobEngine.get(app).saved.all(),
         if (latest?.state?.part(Way.DEBIAN)?.state == PartState.READY) log.ask(app) else null, screens.ask(app).orEmpty())
 
     override fun show(now: Snapshot, seen: Any?) {
@@ -56,14 +55,13 @@ internal class JobsPage(host: Host) : Page(host) {
         }
         hidden.fill(if (busy) "" else screens) { if (!busy && shots.isNotEmpty()) { addView(kit.section("Màn hình ẩn")); plate { for (s in shots) screen(s) } } }
         for (s in shots) { views[s.window.window]?.show(called(s), s); large?.takeIf { it.first == s.window.window }?.second?.show(called(s), s) }
-        val every = extra?.every ?: 0L; val s = now.state
+        val s = now.state
         debian(extra?.linux.orEmpty().filter { !it.running }); saved(extra?.saved.orEmpty())
-        behind.fill(Way.values().joinToString { s.word(it, now.used(it)) + s.why(it) } + every + now.waiting.joinToString { it.title + it.since }) {
-            if (now.waiting.isNotEmpty() || every > 0) {
+        behind.fill(Way.values().joinToString { s.word(it, now.used(it)) + s.why(it) } + now.waiting.joinToString { it.title + it.since }) {
+            if (now.waiting.isNotEmpty()) {
                 addView(kit.section("Chờ sẵn trong nền"))
                 plate {
                     for (d in now.waiting) put(kit.row(d.where.icon, d.title, "Đang mở trong Debian, chưa chạy lệnh nào", Look.GOOD, Since(c, d.since).apply { dress() }))
-                    if (every > 0) put(kit.row(R.drawable.ic_apps, "Tìm bản cập nhật ứng dụng", "Tự chạy mỗi ${JobLine.period(every)}", Look.GOOD) { host.feel.play("press"); host.go(Place.APPS) })
                 }
             }
             if (s.stopped) return@fill
@@ -79,7 +77,7 @@ internal class JobsPage(host: Host) : Page(host) {
         val quick = now.past.filter { it.job == null }
         over.fill(quick.take(if (wide) 40 else 5).joinToString { it.title + it.result + Past.ago(it.at) } + wide + quick.size) {
             if (quick.isEmpty()) return@fill
-            addView(kit.section("Lệnh vừa chạy"))
+            addView(kit.section("Lệnh vừa chạy", kit.link("Xoá hết") { LiveWork.forget(); wide = false; host.feel.play("off"); host.say("Đã xoá danh sách lệnh."); host.reread() }))
             plate {
                 for (p in quick.take(if (wide) 40 else 5)) put(kit.row(p.where.icon, p.title, p.result, if (p.fine) Look.PLAIN else Look.WAIT, kit.word(Past.ago(p.at), 14.5f, kit.regular, Ink.DIM)))
                 if (quick.size > 5) put(kit.pill(if (wide) "Thu gọn" else "Xem cả ${quick.size} lệnh") { wide = !wide; latest?.let { show(it, seen) } }.apply { background = kit.touch(null, corner = 0) })
@@ -104,7 +102,7 @@ internal class JobsPage(host: Host) : Page(host) {
     private fun debian(jobs: List<GuestJob>): Unit = linux.fill(jobs.joinToString { it.id + it.result + Past.ago(it.ended) } + allLinux) {
         if (jobs.isEmpty()) return@fill
         val shown = jobs.take(if (allLinux) 60 else 4)
-        addView(kit.section("Đã chạy trong Debian"))
+        addView(kit.section("Đã chạy trong Debian", kit.link("Xoá hết") { clear("Xoá sổ việc trong Debian?", "Những việc đã xong hoặc đã đứt sẽ mất cùng phần chúng đã in ra. Việc đang chạy và việc hẹn chạy lại vẫn còn.", "Đã xoá sổ việc trong Debian.") { guest(Guest.FORGET_JOBS); log.again() } }))
         plate {
             for (j in shown) put(kit.row(R.drawable.home_debian, j.title, j.result + (j.tools?.let { " · $it" } ?: ""), if (j.fine || j.state == "stopped") Look.PLAIN else Look.WAIT,
                 kit.word(Past.ago(if (j.ended > 0) j.ended else j.created), 14.5f, kit.regular, Ink.DIM)) { inDebian(j) })
@@ -116,7 +114,8 @@ internal class JobsPage(host: Host) : Page(host) {
             put(kit.section("Lệnh")); put(mono(j.command))
             put(kit.section(if (j.running) "Đã in ra tới giờ" else "Đã in ra")); put(mono(out.trimEnd().takeLast(6000).ifEmpty { "Chưa in ra gì." }))
             put(kit.pills(*listOfNotNull(if (j.running) kit.pill("Dừng lại", ruby = true) { host.close(); host.run("Đang dừng…", { guest(Guest.stop(j.id)); log.again() }) { host.feel.play("off"); host.say("Đã dừng.") } } else null,
-                if (j.running) kit.pill("Xem tiếp", main = true) { inDebian(j) } else null, if (out.isBlank()) null else kit.pill("Chép") { copied(j.title, out) }).toTypedArray()), 16)
+                if (j.running) kit.pill("Xem tiếp", main = true) { inDebian(j) } else null, if (out.isBlank()) null else kit.pill("Chép") { copied(j.title, out) },
+                if (j.running) null else kit.pill("Xoá khỏi sổ") { host.close(); host.run("Đang xoá…", { guest(Guest.forget(j.id)); log.again() }) { host.feel.play("off"); host.say("Đã xoá “${j.title}” khỏi sổ.") } }).toTypedArray()), 16)
         }
     } }
     private fun mono(text: String) = kit.word(text, 13.5f, kit.regular).apply { typeface = android.graphics.Typeface.MONOSPACE; setTextIsSelectable(true); background = kit.shape(Ink.WELL, 14); setPadding(kit.dp(14), kit.dp(12), kit.dp(14), kit.dp(12)) }
@@ -165,7 +164,7 @@ internal class JobsPage(host: Host) : Page(host) {
         val fit = all.filter { (only == null || it.finished == only) && (query.isEmpty() || it.title.contains(query, true) || it.app.orEmpty().contains(query, true) || it.sender.orEmpty().contains(query, true) || it.id.startsWith(query, true)) }
         val rest = total - now.jobs.size - more
         // A short list is read, not searched.
-        val many = all.size > 5 || query.isNotEmpty() || only != null; search.isVisible = many; chips.isVisible = many
+        val many = all.size > 5 || query.isNotEmpty() || only != null; search.isVisible = many; chips.isVisible = many; wipe.isVisible = all.isNotEmpty()
         list.fill(fit.joinToString { it.id + it.state + Past.ago(it.updated) } + rest + only + query) {
             plate {
                 if (fit.isEmpty()) put(kit.row(null, if (all.isEmpty()) "Chưa có tiến trình nào" else "Không có tiến trình nào khớp", if (all.isEmpty()) "Khi AI gửi một chuỗi thao tác, từng bước được ghi lại ở đây." else null))
@@ -174,6 +173,11 @@ internal class JobsPage(host: Host) : Page(host) {
             if (rest > 0) put(kit.pill("Xem cũ hơn") { older() }, 12)
         }
     }
+    /** Clearing a list asks once: what is gone cannot be read again. */
+    private fun clear(title: String, about: String, done: String, work: () -> Unit) { host.feel.play("press"); host.sheet(title, about) {
+        put(kit.pills(kit.pill("Xoá hết", ruby = true) { host.close(); host.run("Đang xoá…", work) { host.feel.play("off"); host.say(done); host.reread() } }, kit.pill("Giữ lại") { host.close() }))
+    } }
+    fun forgot(id: String) { if (older.any { it.id == id }) { older = older.filter { it.id != id }; more-- } }
     private fun older() {
         val from = (latest?.jobs?.size ?: 0) + more
         host.run("Đang đọc phần cũ hơn…", { quiet(c.applicationContext, "job_list", "offset" to from, "limit" to 30)?.rows("items").orEmpty().map { r -> JobLine(r, r.word("app").takeIf { it.isNotEmpty() }?.let { LiveWork.app(c.applicationContext, it) }) } }) { got ->

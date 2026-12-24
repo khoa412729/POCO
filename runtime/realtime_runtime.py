@@ -199,50 +199,6 @@ def switch_tab(c,pkg,source,target):
         return len(selected_label(z,target))==1 and not selected_label(z,source)
     result,samples=bounded_wait(a,done,now()+3,window)
     return {"package":pkg,"backend":"accessibility","verified":True,"actions":1,"status":"PASS","readback_samples":samples,"elapsed_ms":ms(now()-start)}
-STREAM_ACTIVE={"WAITING_SCOPE","RUNNING"}
-STREAM_TERMINAL={"IDLE","DONE","BLOCKED","STOPPED","ERROR"}
-def stream_signal(core):
-    # Only scalar, locally consented telemetry. Never authorize an action
-    # with this data: revision 2 does not identify the OS capture source.
-    if core.get("projection_pilots_retired") is True:
-        return {"state":"RETIRED","active":False,"decision":"USE_VERIFIED_WINDOW","action_authorized":False,"source_identity_verified":False}
-    if core.get("production_projection_revision")!=2:
-        return {"state":"UNAVAILABLE","active":False,"decision":"USE_VERIFIED_WINDOW","action_authorized":False,"source_identity_verified":False}
-    m=core.get("production_projection")
-    if not isinstance(m,dict) or m.get("state") not in STREAM_ACTIVE|STREAM_TERMINAL:
-        raise RuntimeError("Unknown production projection state")
-    state=m["state"]
-    counts={}
-    for k in ("frames","changedPairs","stablePairs","scopeChecks","elapsedMs","actions","savedFrames","transmittedFrames"):
-        v=m.get(k)
-        if type(v) is not int or v<0:raise RuntimeError("Malformed stream counters")
-        counts[k]=v
-    if counts["actions"] or counts["savedFrames"] or counts["transmittedFrames"] or counts["changedPairs"]+counts["stablePairs"]!=max(0,counts["frames"]-1):
-        raise RuntimeError("Unexpected production projection evidence")
-    return {"state":state,"active":state in STREAM_ACTIVE,
-        "decision":"WAIT_FOR_SESSION_END" if state in STREAM_ACTIVE else "REOBSERVE_VERIFIED_WINDOW",
-        "action_authorized":False,"source_identity_verified":False,"scope":"clock_stopwatch",
-        "historical":state in STREAM_TERMINAL,"metrics":counts,"frame_export":False}
-def observe_active_stream(c,seconds=3):
-    # Request-scoped only; does not start, renew or stop sharing.
-    # Require live counter progression; never replay historical metrics.
-    if isinstance(seconds,bool) or not isinstance(seconds,(int,float)) or not math.isfinite(seconds) or not 0<seconds<=ar.owner_duration("MAX_STREAM_OBSERVE_SECONDS",seconds):raise ValueError("Stream observation budget")
-    first=stream_signal(c("core"))
-    if not first["active"]:raise RuntimeError("No active locally consented stream")
-    last=first;deadline=now()+seconds;samples=1
-    while now()<deadline:
-        time.sleep(min(.2,max(0,deadline-now())))
-        fresh=stream_signal(c("core"));samples+=1
-        if "metrics" not in fresh:raise RuntimeError("Projection capability changed")
-        if any(fresh["metrics"][k]<last["metrics"][k] for k in ("frames","changedPairs","stablePairs","elapsedMs")):
-            raise RuntimeError("Stream counters reset; no action")
-        last=fresh
-        if not fresh["active"]:break
-    delta=last["metrics"]["frames"]-first["metrics"]["frames"]
-    if delta<=0:raise RuntimeError("Live frame progression not verified")
-    return {"backend":"local_stream_telemetry","samples":samples,"new_frames":delta,
-        "changed_pairs":last["metrics"]["changedPairs"]-first["metrics"]["changedPairs"],
-        "state":last["state"],"decision":last["decision"],"action_authorized":False,"live_progress_verified":True}
 def visual_switch_tab(c,pkg,source,target):
     # Peer identity is grounded in the current selection and layout.
     if not all(isinstance(x,str) and normalize_label(x) for x in (source,target)) or normalize_label(source)==normalize_label(target):
@@ -290,14 +246,12 @@ def visual_switch_tab(c,pkg,source,target):
     return {"package":pkg,"status":"PASS","backend":"verified_window","verified":True,"actions":1,
         "observe":"two stable target frames","reason":"unique peer tab in verified window","act":"one semantic click",
         "verify":"selected destination and changed visual frame","visual_delta":delta,"stored_frames":0,
-        "stream_action_authorized":False,"elapsed_ms":ms(now()-start)}
+        "elapsed_ms":ms(now()-start)}
 def perception_route(frame,mode):
     if mode not in {"auto","semantic","visual"}:raise ValueError("Perception mode must be auto, semantic or visual")
     if not rt.geometry_valid(frame):raise RuntimeError("Perception scope not verified")
     return select_observation(frame) if mode=="auto" else mode
 def hybrid_perceive(c,pkg,mode):
-    # Streaming is advisory and user-consented. It must finish before a
-    # new app window is opened. No stale metrics may authorize an action.
     ready=production_status(c)
     if not ready["available"]["visual" if mode=="visual" else "semantic"]:raise RuntimeError("Perception runtime not ready")
     a=rt.open_app(pkg,c);f=a.frame
@@ -312,39 +266,29 @@ def hybrid_perceive(c,pkg,mode):
     return {"package":pkg,"verified":True,"backend":"accessibility" if route=="semantic" else "window_screenshot",
         "routing":route,"requested_mode":mode,"semantic_nodes":len(f["nodes"]),
         "controls":sum(bool(n.get("enabled") and (n.get("clickable") or n.get("editable") or n.get("scrollable"))) for n in f["nodes"]),
-        "stream_role":"advisory_only","stream_action_authorized":False,"metrics":metrics,"stored_frames":0}
+        "metrics":metrics,"stored_frames":0}
 def production_status(c, *, core=None, ping=None):
     """Current transport/capability readiness, not historical lab performance.
     """
     if core is None:core=c("core")
     if ping is None:ping=c("ping")
-    metrics=core.get("projection_benchmark",{})
-    state=metrics.get("state","UNKNOWN") if isinstance(metrics,dict) else "UNKNOWN"
-    if (core.get("projection_pilots_retired") is True or core.get("protocol")==2) and not core.get("projection_benchmark_available") and "production_projection_revision" not in core and "projection_benchmark" not in core:state="RETIRED"
-    active=state in {"STARTING","RUNNING"}
-    projection=core.get("production_projection")
-    projection_state=projection.get("state","UNKNOWN") if isinstance(projection,dict) else "UNAVAILABLE"
-    projection_inactive=projection_state in STREAM_TERMINAL or (projection_state=="UNAVAILABLE" and "production_projection_revision" not in core)
-    active=active or projection_state in STREAM_ACTIVE
-    checks={"production_projection_inactive":projection_inactive,"protocol":u.supported_protocol(core),
+    checks={"protocol":u.supported_protocol(core),
         "ping":ping.get("pong") is True,
         "general_ui":core.get("general_ui") is True,
         "window_screenshot":core.get("window_screenshot") is True,
         "window_geometry":core.get("window_geometry") is True,
-        "verified_edit":core.get("verified_edit") is True,
-        "lab_inactive":state in {"IDLE","DONE","FAILED","ERROR","CANCELLED","STOPPED","RETIRED"}}
+        "verified_edit":core.get("verified_edit") is True}
     access=core.get("accessibility",{})
     for key,name in (("bound","accessibility_bound"),("window_available","window_available")):
         if key in access:checks[name]=access[key] is True
     if "locked" in access:checks["unlocked"]=access["locked"] is False
     # Reported only: none of these withholds a capability; Android decides.
-    reported={"unlocked","window_available","production_projection_inactive","lab_inactive"}
+    reported={"unlocked","window_available"}
     semantic=all(value for key,value in checks.items() if key not in {"window_screenshot","verified_edit"}|reported)
     available={"transport":checks["protocol"] and checks["ping"],"semantic":semantic,
                "visual":semantic and checks["window_screenshot"],"edit":semantic and checks["verified_edit"]}
     return {"backend":"production_runtime","scope":"current_capability_readiness",
-        "verified":all(v for k,v in checks.items() if k!="unlocked"),"available":available,"checks":checks,"live_projection":active,
-        "lab_state":state,"production_projection_state":projection_state,"production_streaming_verified":False,
+        "verified":all(v for k,v in checks.items() if k!="unlocked"),"available":available,"checks":checks,
         "vision_backend":"request_scoped_window_screenshot","app":core.get("readiness")}
 # Plans know this code of the app under an older name.
 SCREEN_WORDS={"WINDOW_UNAVAILABLE":"NO_ACCESSIBLE_WINDOW"}

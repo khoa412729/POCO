@@ -39,12 +39,11 @@ def run():
     print("discovery",len(info["capabilities"]),"typed ops,",len(info["aliases"]),"aliases, ready",live["readiness"]["verified"])
     with Session() as s:
         host=s.call("ui-current")["package"]
-        ops=["device","network","jobs","apk_sessions","apk_tracked","file_list","catalog","apk_fixture_inspect"]
+        ops=["device","network","jobs","file_list","catalog"]
         t=time.monotonic()
         data=[s.call("capability",{"op":op}) for op in ops]
         print("persistent ms",round((time.monotonic()-t)*1000),"ops",len(ops))
-        print("sessions",len(data[3]["sessions"]),"sources",len(data[4]["sources"]),"files",len(data[5]["files"]),"catalog",len(data[6]["operations"]))
-        print("fixture",list(data[-1]))
+        print("files",len(data[3]["files"]),"catalog",len(data[4]["operations"]))
     t=time.monotonic()
     for op in ops:assert ui_agent.invoke("capability",{"op":op})
     print("per-process ms",round((time.monotonic()-t)*1000))

@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Keep Codex Remote Control running, and end when it is gone.
+
+`codex remote-control start` leaves the server behind as a process of its own and
+returns. This stays beside it, so that systemd sees when the server is gone and
+starts both again. The server finds its own way back after a network loss.
+"""
+import json
+import os
+import subprocess
+import sys
+import time
+
+SERVER = os.path.expanduser("~/.codex/app-server-daemon/daemon.pid")
+LOOK_EVERY = float(os.environ.get("POCO_CODEX_LOOK_SECONDS", 15))
+
+
+def running():
+    try:
+        with open(SERVER) as f:
+            os.kill(json.load(f)["pid"], 0)
+        return True
+    except (OSError, ValueError, KeyError):
+        return False
+
+
+def main(codex):
+    # What it prints names the owner's environment: keep that out of the journal.
+    while subprocess.run([codex, "remote-control", "start"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL).returncode:
+        time.sleep(LOOK_EVERY)
+    gone = 0
+    while gone < 3:  # an update replaces the server and is not its end
+        time.sleep(LOOK_EVERY)
+        gone = 0 if running() else gone + 1
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1]))

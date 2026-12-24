@@ -70,10 +70,6 @@ class Plans(unittest.TestCase):
             with patch.object(ur.time,"monotonic",lambda:next(clock)):
                 done,_=ur.advance(None,plan,d,p,gate=lambda *_:True,dispatch=lambda c,op,args:{"name":args["name"],"size":1})
             self.assertEqual(done["state"],"DONE")
-    def test_screen_streaming_does_not_hold_a_plan(self):
-        core=dict(CORE,production_projection={"state":"RUNNING"},production_projection_revision=1)
-        call=lambda action,params=None:{"core":core,"ping":{"pong":True},"ui-current":{"package":PKG}}[action]
-        self.assertTrue(ur.guard(call,"locate_label"))
     def test_no_window_at_all_does_not_stop_a_step_that_opens_its_app(self):
         core=dict(CORE,accessibility=dict(CORE["accessibility"],window_available=False))
         call=lambda action,params=None:{"core":core,"ping":{"pong":True}}[action]

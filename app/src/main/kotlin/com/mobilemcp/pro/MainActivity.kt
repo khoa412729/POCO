@@ -36,7 +36,6 @@ import com.mobilemcp.pro.service.LiveWork
 import com.mobilemcp.pro.service.WorkWords
 import com.mobilemcp.pro.databinding.ActivityMainBinding
 import com.mobilemcp.pro.home.Act
-import com.mobilemcp.pro.home.AppsPage
 import com.mobilemcp.pro.home.Doing
 import com.mobilemcp.pro.home.FilesPage
 import com.mobilemcp.pro.home.HomeFeel
@@ -121,16 +120,14 @@ internal class MainActivity : AppCompatActivity(), Host {
     private var picked: ((android.net.Uri) -> Unit)? = null
     private fun took(uri: android.net.Uri?) { val then = picked; picked = null; if (uri != null) then?.invoke(uri) ?: say("Màn hình vừa mở lại nên chưa nhận được. Chọn lại lần nữa nhé.") }
     private val photos = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { took(it) }
-    private val papers = registerForActivityResult(ActivityResultContracts.OpenDocument()) { took(it) }
-    override fun pick(photo: Boolean, then: (android.net.Uri) -> Unit) {
-        picked = then
-        if (photo) photos.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) else papers.launch(arrayOf("*/*"))
+    override fun pick(then: (android.net.Uri) -> Unit) {
+        picked = then; photos.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
     /** A picture shared from another app. Reading it needs no way in, so one the owner cut stays cut. */
     private fun shared(intent: Intent): Boolean {
         if (intent.action != Intent.ACTION_SEND) return false
         val picture = androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, android.net.Uri::class.java) ?: return true
-        sheet?.dismiss(); go(Place.FILES); (page as? FilesPage)?.words(picture); return true
+        sheet?.dismiss(); go(Place.TOOLS); (page as? ToolsPage)?.words(picture); return true
     }
     private val back = object : OnBackPressedCallback(false) { override fun handleOnBackPressed() = go(if (place.inner) Place.TOOLS else Place.HOME) }
 
@@ -232,7 +229,7 @@ internal class MainActivity : AppCompatActivity(), Host {
         place = to; seen = null; seenAt = 0
         page = when (to) {
             Place.HOME -> null; Place.JOBS -> JobsPage(this); Place.TOOLS -> ToolsPage(this); Place.SETTINGS -> SettingsPage(this)
-            Place.WIRELESS -> WirelessPage(this); Place.APPS -> AppsPage(this); Place.FILES -> FilesPage(this)
+            Place.WIRELESS -> WirelessPage(this); Place.FILES -> FilesPage(this)
         }
         val home = to == Place.HOME; back.isEnabled = !home
         ui.home.isVisible = home; ui.page.isVisible = !home; ui.sound.isVisible = home; ui.back.isVisible = to.inner; ways.values.forEach { it.isVisible = home && scale != 0f }
@@ -383,7 +380,7 @@ internal class MainActivity : AppCompatActivity(), Host {
         val room = (ui.home.height - ui.panel.height) / resources.displayMetrics.density - (if (wide) 20 else 320) - 44 * text
         val rows = if (focus != null || ui.home.height == 0) 0 else min(shot.past.size, (room / (62 * text)).toInt().coerceIn(0, 3)); val list = shot.past.take(rows)
         ui.recent.isVisible = rows > 0; if (!fresh(ui.recent, list.joinToString { it.title + it.result + Past.ago(it.at) }.ifEmpty { "-" }) || rows == 0) return
-        ui.recent.addView(kit.section("Vừa xong", kit.word("Xem tất cả", 15f, kit.bold, Ink.SOFT).apply { gravity = Gravity.CENTER; minHeight = kit.dp(40); setPadding(kit.dp(12), 0, kit.dp(4), 0); setOnClickListener { feel.play("press"); go(Place.JOBS) } }).apply { setPadding(kit.dp(6), 0, kit.dp(4), 0) })
+        ui.recent.addView(kit.section("Vừa xong", kit.link("Xem tất cả") { feel.play("press"); go(Place.JOBS) }).apply { setPadding(kit.dp(6), 0, kit.dp(4), 0) })
         ui.recent.addView(kit.plate().apply { for (p in list) addView(past(p), LinearLayout.LayoutParams(-1, -2)) })
     }
     private fun past(p: Past) = kit.row(if (p.job == null) p.where.icon else null, p.title, p.result, if (p.fine) Look.PLAIN else Look.WAIT, kit.word(Past.ago(p.at), 14f, kit.regular, Ink.DIM),
@@ -420,7 +417,6 @@ internal class MainActivity : AppCompatActivity(), Host {
             Act.TERMINAL -> { feel.play("press"); ui.pearl.change { pulse(0f) }; ask("Đang mở Terminal…", "vm_open") { it["terminal_open_message"]?.asString } }
             Act.START_DEBIAN -> { feel.play("press"); ask("Đang khởi động Debian…", "vm_start") { null } }
             Act.REMOTE_ON -> { feel.play("press"); ask("Đang bật đường từ xa…", "start") { null } }
-            Act.UPDATES -> { feel.play("press"); go(Place.APPS) }
             Act.PAIR -> { feel.play("press"); go(Place.TOOLS) }
             Act.WORK -> { feel.play("press"); go(Place.JOBS) }
             Act.STOP_JOB -> now?.doing?.firstOrNull { it.job != null }?.job?.let { stop(it) }
@@ -528,11 +524,12 @@ internal class MainActivity : AppCompatActivity(), Host {
             }
         }, wide)
         val under = LinearLayout.LayoutParams(-1, -2).apply { topMargin = kit.dp(16) }; val saved = NativeJobEngine.get(app).saved
-        if (job.running) list.addView(kit.pills(kit.pill("Dừng lại", ruby = true) { stop(job); close() }), under)
-        else if (saved.has(job.id)) list.addView(kit.pills(kit.pill("Đã lưu, mở để chạy lại", main = true) { close(); go(Place.JOBS); (page as? JobsPage)?.opened(job.id) }), under)
-        else if (saved.holds(job.id)) list.addView(kit.pills(kit.pill("Lưu để chạy lại", main = true) { keep(job) }), under)
-        else list.addView(kit.word("Các bước của tiến trình này không còn trong bộ nhớ, nên không lưu để chạy lại được.", 15f, kit.regular, Ink.SOFT), under)
+        if (job.running) { list.addView(kit.pills(kit.pill("Dừng lại", ruby = true) { stop(job); close() }), under); return }
+        val again = if (saved.has(job.id)) kit.pill("Đã lưu, mở để chạy lại", main = true) { close(); go(Place.JOBS); (page as? JobsPage)?.opened(job.id) } else if (saved.holds(job.id)) kit.pill("Lưu để chạy lại", main = true) { keep(job) } else null
+        if (again == null) list.addView(kit.word("Các bước của tiến trình này không còn trong bộ nhớ, nên không lưu để chạy lại được.", 15f, kit.regular, Ink.SOFT), LinearLayout.LayoutParams(under))
+        list.addView(kit.pills(*listOfNotNull(again, kit.pill("Xoá khỏi lịch sử") { forget(job) }).toTypedArray()), under)
     }
+    private fun forget(job: JobLine) { close(); (page as? JobsPage)?.forgot(job.id); run("Đang xoá…", { NativeJobEngine.get(app).forget(job.id) }) { feel.play("off"); say("Đã xoá “${job.title}” khỏi lịch sử."); reread() } }
     /** What the job types is written down here, and only because the owner asks for it. */
     private fun keep(job: JobLine) = sheet("Lưu để chạy lại", "App sẽ giữ từng bước trên máy này, kể cả chữ đã gõ. Sau này bạn bấm là chạy, không cần AI.") {
         val field = kit.field("Tên").apply { setText(job.title); setSelection(text.length) }; addView(field, LinearLayout.LayoutParams(-1, -2))

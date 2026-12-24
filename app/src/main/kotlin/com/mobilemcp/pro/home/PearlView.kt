@@ -259,7 +259,6 @@ internal class PearlView(context: Context, attrs: AttributeSet? = null) : GLSurf
             Sign.JOBS to "M12,3l2.4,6.6L21,12l-6.6,2.4L12,21l-2.4,-6.6L3,12l6.6,-2.4z",
             Sign.TOOLS to "M4,4h6v6H4zM14,4h6v6h-6zM4,14h6v6H4zM14,14h6v6h-6z",
             Sign.SETTINGS to "M4,8h10M18,8h2M4,16h2M10,16h10M16,6v4M8,14v4",
-            Sign.APPS to "M4.5,4.5h6v6h-6zM4.5,13.5h6v6h-6zM13.5,13.5h6v6h-6zM17,3.5v7M13.8,7.5l3.2,3.2 3.2,-3.2",
             Sign.FILES to "M4,6.5a1.5,1.5 0,0 1,1.5,-1.5H10l2,2.5h6.5A1.5,1.5 0,0 1,20,9v8.5a1.5,1.5 0,0 1,-1.5,1.5h-13A1.5,1.5 0,0 1,4,17.5z")
     }
 }

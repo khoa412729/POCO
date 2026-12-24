@@ -314,6 +314,8 @@ internal class NativeJobEngine private constructor(
         }
         return r
     }
+    /** The owner clears the record: one job, or all that ended. */
+    fun forget(id: String? = null): Int = synchronized(monitor) { forgetJobs(folder, active, id) }
     private fun journalFiles() = folder.listFiles().orEmpty().filter {
         it.isFile && it.extension=="json" && it.nameWithoutExtension.matches(jobIdPattern)
     }

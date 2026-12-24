@@ -52,6 +52,9 @@ internal object LiveWork {
     }
     fun recent(now: Long = System.currentTimeMillis()): List<Work> = synchronized(this) { past.filter { now - it.until >= HOLD_MS } }
 
+    /** The owner clears what is over. What is under way stays. */
+    fun forget() = synchronized(this) { past.clear() }
+
     fun guestSeen(work: List<Work>) { guest = System.currentTimeMillis() to work }
     /** Debian is asked every ten seconds; an answer older than half a minute says nothing about now. */
     fun guest(now: Long = System.currentTimeMillis()) = guest.takeIf { now - it.first < 30_000 }?.second.orEmpty()
@@ -152,13 +155,7 @@ internal object WorkWords {
             op.startsWith("tree_") -> (if (op == "tree_list") "Xem thư mục chung" else "Chép tệp với thư mục chung") to Where.PHONE
             op == "image_ocr" -> "Đọc chữ trong ảnh" to Where.PHONE
             op.startsWith("image_") -> "Xem ảnh" to Where.PHONE
-            op.startsWith("apk_install") || op == "apk_external_install" -> "Cài$which" to Where.PHONE
-            op == "apk_update" || op == "apk_reconcile" -> "Cập nhật$which" to Where.PHONE
-            op == "apk_reconcile_all" -> "Cập nhật mọi ứng dụng" to Where.PHONE
-            op == "apk_download" || op == "apk_prepare" -> "Tải$which" to Where.NETWORK
-            op == "apk_check" -> "Tìm bản mới của$which" to Where.NETWORK
-            op == "apk_check_all" -> "Tìm bản mới cho mọi ứng dụng" to Where.NETWORK
-            op == "apk_source_search" -> "Tìm nguồn ứng dụng" to Where.NETWORK
+            op.startsWith("apk_install") -> "Cài$which" to Where.PHONE
             else -> null
         }
     }

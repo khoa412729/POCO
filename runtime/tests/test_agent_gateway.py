@@ -126,7 +126,9 @@ class AgentGatewayTests(unittest.TestCase):
             try:validate([{**step,"args":{**step["args"],key:val}}]);assert False
             except ValueError:pass
         assert validate([{"id":"scoped","op":"locate_label_in_control","args":{"package":"test.app","label":"brand name","view_id":"test.app:id/word","language":"eng"}}])
-        assert validate([{"id":"stream","op":"stream_status","args":{}},{"id":"watch","op":"observe_active_stream","args":{}}])
+        for op in ("stream_status","observe_active_stream"):
+            try:validate([{"id":"stream","op":op,"args":{}}]);assert False
+            except ValueError:pass
         assert validate([{"id":"tab","op":"visual_switch_tab","args":{"package":"com.miui.calculator","source":"Máy tính","target":"Chuyển đổi"}}])
         assert validate([{"id":"perceive","op":"perceive","args":{"package":"test.app","mode":"auto"}}])
 

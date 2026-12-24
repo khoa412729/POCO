@@ -7,6 +7,8 @@
     poco-job status ID    one JSON object
     poco-job list         one JSON object a line, oldest first
     poco-job stop ID
+    poco-job remove ID...  forget jobs that ended
+    poco-job clear        forget all that ended
 
 Each job has a process that watches it and a folder in ~/.local/state/poco-jobs with its
 output and its result. States: running, done, stopped, failed (never started) and cut: it
@@ -134,6 +136,28 @@ def forget_old():
             known = state(record["id"])
             if known["state"] != "running" and known.get("ended", record["created"]) < limit:
                 shutil.rmtree(place(record["id"]), ignore_errors=True)
+
+
+def clear():
+    """Forget what has ended, but not what is still wanted."""
+    for record in jobs():
+        known = state(record["id"])
+        again = "ended" not in known and record["runs"] <= record["repeat"]  # resume() runs it at the next start
+        awaited = not record["keep"] and time.time() - known.get("ended", record["created"]) < CALLER_SECONDS
+        if known["state"] != "running" and not again and not awaited:
+            shutil.rmtree(place(record["id"]), ignore_errors=True)
+
+
+def remove(names):
+    code = 0
+    for job in names:
+        known = state(job)["state"]
+        if known in ("running", "unknown"):
+            print(f"poco-job: {job} is still running" if known == "running" else f"poco-job: no job {job}", file=sys.stderr)
+            code = max(code, 1 if known == "running" else 2)
+        else:
+            shutil.rmtree(place(job), ignore_errors=True)
+    return code
 
 
 # The watcher: one process per job, in a scope of its own
@@ -569,13 +593,18 @@ def main():
     run.add_argument("command", nargs=argparse.REMAINDER)
     for name in ("follow", "output", "status", "stop"):
         actions.add_parser(name).add_argument("id")
-    for name in ("list", "resume", "serve"):
+    actions.add_parser("remove").add_argument("ids", nargs="+", metavar="ID")
+    for name in ("list", "clear", "resume", "serve"):
         actions.add_parser(name)
     p = parser.parse_args()
     if p.action == "serve":
         return serve()
     if p.action == "resume":
         return resume()
+    if p.action == "clear":
+        return clear()
+    if p.action == "remove":
+        return remove(p.ids)
     if p.action == "list":
         for record in jobs():
             print(json.dumps(summary(record), ensure_ascii=False))
