@@ -7,6 +7,10 @@ from universal_runtime import Session
 import native_vision, native_bridge as bridge
 PKG="com.mobilemcp.pro"
 
+def says(text, label):
+    """The tab for running work adds a count while something runs: "Tiến trình · 1"."""
+    return text == label or text.startswith(label + " · ")
+
 def assert_geometry(data, display):
     geo = data["geometry"]
     assert display.did > 0 and geo["display_id"] == display.did, (display.did, geo)
@@ -44,13 +48,16 @@ def test_ui(serial,embedded=False):
     with Session() as session:
         call=session.call
         host=call("ui-current")["package"]
-        assert host!=PKG
+        # On a locked phone the lock screen has the focus while the main screen keeps its app.
+        main=vb.activities(serial).get(0)
+        assert PKG not in (host,main)
         with factory(serial,PKG) as z:
             print("display",z.did,"embedded",embedded,flush=True)
             params={"display_id":z.did,"package":PKG}
             observations = 0
             unavailable = 0
-            def wait(predicate,timeout=7):
+            def wait(predicate,timeout=7,of=lambda n:True):
+                """Until the screen shows it and the nodes in question have stopped moving."""
                 nonlocal observations, unavailable
                 end=time.monotonic()+timeout
                 previous=None;since=None
@@ -62,7 +69,7 @@ def test_ui(serial,embedded=False):
                         observations += 1
                         left,top,right,bottom=frame["geometry"]["window_bounds"]
                         visible=[n for n in frame["nodes"] if left<=n["bounds"][0]<right and top<=n["bounds"][1]<bottom]
-                        geometry=[(n["view_id"],n["bounds"]) for n in visible]
+                        geometry=[(n["view_id"],n["bounds"]) for n in visible if of(n)]
                         if predicate(visible):
                             if previous!=geometry or since is None:since=time.monotonic()
                             elif time.monotonic()-since>=.35:return frame
@@ -77,8 +84,11 @@ def test_ui(serial,embedded=False):
             def visible(label):
                 return wait(lambda nodes:any(n["text"]==label for n in nodes))
             def tap(label):
-                f=visible(label)
-                return call("click",{**params,"text":label})
+                # The page of running work changes all the time, so only the control has to stand still.
+                f=wait(lambda nodes:any(says(n["text"],label) for n in nodes),of=lambda n:says(n["text"],label))
+                # The count can change between the look and the touch, so touch the control that was seen.
+                node,=[n for n in f["nodes"] if says(n["text"],label) and n.get("clickable") and n.get("enabled")]
+                return call("act",{**params,"snapshot":f["snapshot"],"node":node["id"],"action":"click","effect":"navigate"})
             visible("Trang chủ")
             assert call("ui-current")["package"]==host
             print("home visible",flush=True)
@@ -86,9 +96,11 @@ def test_ui(serial,embedded=False):
                 # Only the home screen and a lab screen containing test text.
                 z.check()
                 Path(screen_dir,"home.png").write_bytes(vb.png(z.frame()[1]))
-            for label,expected in [("Tiến trình","Đường vào máy"),("Công cụ","Ứng dụng và tệp"),("Cài đặt","Quyền Android")]:
+            for label,expected in [("Tiến trình","Đang chạy"),("Công cụ","Ứng dụng và tệp"),("Cài đặt","Quyền Android")]:
                 tap(label)
-                visible(expected)
+                # Running work pushes the lists down at any moment: the title and the first section must be there, not still.
+                wait(lambda nodes:any(n["view_id"].endswith("/pageTitle") and n["text"]==label for n in nodes)
+                     and any(n["text"]==expected for n in nodes),of=lambda n:False)
                 print(label,"visible",flush=True)
             tap("Trang chủ")
             response=session.response("open-fixture",params)
@@ -121,7 +133,7 @@ def test_ui(serial,embedded=False):
                 Path(screen_dir,"lab.jpg").write_bytes(raw)
             call("set-text",{**params,"text":""})
             wait(lambda ns:any(n.get("editable") and (n["showing_hint"] or not n["text"]) for n in ns))
-            assert z.check().get(0)==host
+            assert z.check().get(0)==main
             print("verified observations",observations,"temporary unavailability",unavailable,flush=True)
         assert call("ui-current")["package"]==host
         print("foreground unchanged",flush=True)

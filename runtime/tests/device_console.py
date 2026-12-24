@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import native_bridge as bridge
 from universal_runtime import Session
 import virtual_backend as vb
+from device_ui import says
 
 PKG = "com.mobilemcp.pro"
 
@@ -26,7 +27,7 @@ def check_console(call, display, name, job_id, digest):
                 assert display.did > 0 and frame["geometry"]["window_bounds_verified"] is True
                 assert frame["geometry"]["display_size"] == [display.width, display.height]
                 l, t, r, b = frame["geometry"]["window_bounds"]
-                hits = [n for n in frame["nodes"] if n["text"] == label and
+                hits = [n for n in frame["nodes"] if says(n["text"], label) and
                         l <= n["bounds"][0] < r and t <= n["bounds"][1] < b]
                 if len(hits) == 1:
                     current = (frame["window"], hits[0]["bounds"])
@@ -43,7 +44,29 @@ def check_console(call, display, name, job_id, digest):
             time.sleep(0.1)
         raise AssertionError("Missing console control " + label)
 
+    def reach(seen, what, timeout=20, grace=1.2):
+        """Scroll until it shows: the lists above it grow with the work going on."""
+        start = time.monotonic()
+        last = None
+        while time.monotonic() - start < timeout:
+            try:
+                frame = call("observe", {**params, "include_text": True})
+                found = [n for n in frame["nodes"] if seen(n)]
+                if found:
+                    return frame, found
+                pages = [n for n in frame["nodes"] if n.get("scrollable") and n.get("enabled")]
+                # A page that is only just opening gets a moment before it is scrolled.
+                if pages and time.monotonic() - start > grace:
+                    page = max(pages, key=lambda n: (n["bounds"][2] - n["bounds"][0]) * (n["bounds"][3] - n["bounds"][1]))
+                    call("act", {**params, "snapshot": frame["snapshot"], "node": page["id"],
+                                 "action": "scroll_forward", "effect": "navigate"})
+            except RuntimeError as exc:
+                last = exc  # It moved between the look and the touch, or is at its end: look again.
+            time.sleep(0.4)
+        raise AssertionError(f"Not found by scrolling: {what} ({last})")
+
     def tap(label):
+        reach(lambda n: says(n["text"], label), label)
         frame, text = wait(label)
         # A row is touched through its words: act on the smallest control around them.
         x, y = text["bounds"][:2]
@@ -70,11 +93,27 @@ def check_console(call, display, name, job_id, digest):
         raise AssertionError("Expected result missing from screen")
 
     tap("Tiến trình")
-    frame, _ = wait("Tiến trình nhiều bước")
-    field, = [n for n in frame["nodes"] if n.get("editable") and n.get("enabled")]
-    call("act", {**params, "snapshot": frame["snapshot"], "node": field["id"],
-                 "action": "set_text", "effect": "edit", "text": job_id})
-    words("Xong cả")
+    reach(lambda n: n["text"] == "Tiến trình nhiều bước", "the list of jobs")
+    for attempt in range(8):
+        # Work starting or ending moves the field; putting the same number in again changes nothing.
+        frame, (field, *_) = reach(lambda n: n.get("editable") and n.get("enabled"), "the search field")
+        try:
+            call("act", {**params, "snapshot": frame["snapshot"], "node": field["id"],
+                         "action": "set_text", "effect": "edit", "text": job_id})
+            break
+        except RuntimeError:
+            if attempt == 7:
+                raise
+            time.sleep(0.3)
+    reach(lambda n: n.get("editable") and n["text"] == job_id, "the number in the search field")
+    # The whole number fits one job, so the others leave the list.
+    end = time.monotonic() + 10
+    while True:
+        frame, done = reach(lambda n: n["text"].startswith("Xong cả"), "the finished job")
+        if len(done) == 1:
+            break
+        assert time.monotonic() < end, len(done)
+        time.sleep(0.3)
     print("The job is found by its number and shown as finished")
     tap("Công cụ")
     tap("Tệp")
