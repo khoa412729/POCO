@@ -52,6 +52,10 @@ Research-only checkpoint; continued experiments do not imply adopting any backen
 
 - [Compiling an LLM for the MT6899 NPU (2026-12-22)](2026-12-22-POCO-NPU-AOT-Research.md) — the generic Qwen3-0.6B is rejected for its format; an own INT8/INT16 build runs fully on the phone's NPU: a 678-token prompt in 0.95 s (CPU 4.1 s), 30 tokens/s decode (CPU 60), about 1/50 of the CPU time. Shell only, 1,024-token context. Qwen3-1.7B also compiled on the phone and runs beside POCO and the Debian VM, at about 8 tokens/s, once a spare copy of 3 GB is released.
 
+## Remote access
+
+- [Reaching the phone without Desktop Commander (2026-12-24)](2026-12-24-POCO-Phase-3-Remote-Access-Survey.md): phase 3 survey. What depends on it, what already works without it, four choices and a proposal.
+
 ## Clean Foundation
 
 - [Items C to F (2026-12-24)](2026-12-24-POCO-Phase-1-C-to-F.md): storage removed with proof, the eight shared primitives on ordinary files, the last old names, and the cause of each open defect.
