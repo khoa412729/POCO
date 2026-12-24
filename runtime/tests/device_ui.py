@@ -79,6 +79,8 @@ def test_ui(serial,embedded=False):
             def tap(label):
                 f=visible(label)
                 return call("click",{**params,"text":label})
+            # The former console is one step in, behind the home screen's last tab.
+            tap("Cài đặt")
             home=visible("Workspace")
             assert call("ui-current")["package"]==host
             print("workspace visible",flush=True)

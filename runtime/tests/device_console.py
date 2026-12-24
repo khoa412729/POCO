@@ -65,6 +65,7 @@ def check_console(call, display, name, job_id, digest):
         assert all(marker.casefold() in text for marker in markers), "Expected result missing from dialog"
         tap("Close")
 
+    tap("Cài đặt")
     filtered("Job history & receipts", "Job history", job_id)
     tap("Step receipts")
     dialog("Job details", job_id, "Done", "Post observed   true")

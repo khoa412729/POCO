@@ -59,7 +59,7 @@ internal object CommandCatalog {
             act("open_fixture", "input_lab:boolean? gesture_lab:boolean? display_id:integer?", FOREGROUND)
         }
         group("command", "jobs", IMMEDIATE) {
-            act("job_run", "job_id steps:array budget_ms:integer?", FOREGROUND)
+            act("job_run", "job_id steps:array budget_ms:integer? title? sender?", FOREGROUND)
             read("job_status", "job_id")
             act("job_cancel", "job_id")
         }

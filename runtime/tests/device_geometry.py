@@ -53,6 +53,8 @@ def verify(serial, width, height):
                     time.sleep(0.04)
                 raise AssertionError("Secondary screen did not appear")
 
+            wait_for("Trang chủ", "Cài đặt")
+            call("click", {**params, "text": "Cài đặt"})
             wait_for("Workspace", "Device & tools")
             page = read(page_size=1)
             assert page["has_more"] and page["next_offset"] == 1
