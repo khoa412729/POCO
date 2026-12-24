@@ -13,8 +13,8 @@ import com.mobilemcp.pro.service.NativeCapabilities
 /** The pages of the app, each under one of the four tabs. */
 internal enum class Place(val tab: String, val sign: Sign?) {
     HOME("home", null), JOBS("jobs", Sign.JOBS), TOOLS("tools", Sign.TOOLS), SETTINGS("settings", Sign.SETTINGS),
-    WIRELESS("tools", Sign.ADB), APPS("tools", Sign.APPS), FILES("tools", Sign.FILES);
-    val inner get() = this in setOf(WIRELESS, APPS, FILES)
+    WIRELESS("tools", Sign.ADB), FILES("tools", Sign.FILES);
+    val inner get() = this in setOf(WIRELESS, FILES)
     companion object { fun of(name: String?) = values().firstOrNull { it.name.equals(name, true) } ?: HOME }
 }
 
@@ -34,8 +34,8 @@ internal interface Host {
     fun steps(job: JobLine)
     fun sounds()
     fun folder()
-    /** Android's own picker, for a photo from the gallery or for any file. */
-    fun pick(photo: Boolean, then: (android.net.Uri) -> Unit)
+    /** Android's own picker, for a photo from the gallery. */
+    fun pick(then: (android.net.Uri) -> Unit)
     fun reread()
 }
 
@@ -81,6 +81,12 @@ internal abstract class Page(protected val host: Host) {
         return r.word("stdout")
     }
     protected fun copied(name: String, value: String) { c.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText(name, value)); host.close(); host.say("Đã chép.") }
+    /** Something to read whole, and to take along. */
+    protected fun text(title: String, value: String) = host.sheet(title) {
+        put(kit.word(value, 16f).apply { setTextIsSelectable(true); setLineSpacing(kit.px(3), 1f) })
+        put(kit.pills(kit.pill("Chép", main = true) { copied(title, value) }, kit.pill("Đóng") { host.close() }), 16)
+    }
+    protected fun found(words: String) { if (words.isBlank()) { host.feel.play("need"); host.say("Không thấy chữ nào trong ảnh này.") } else { host.feel.play("done"); text("Chữ trong ảnh", words) } }
     /** Something slow to read, looked at beside the state of the phone, at most every [every] milliseconds and never twice at once. */
     protected inner class Beside<T>(private val every: Long, private val work: (Context) -> T?) {
         @Volatile var value: T? = null; private set

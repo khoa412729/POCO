@@ -298,16 +298,6 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
             return readPicture(f,3000).get("text").asString
         } finally { f.delete() }
     }
-    /** Takes a file the owner picked into the app under [name], or the next free name like it. */
-    fun take(source:Uri,name:String):File {
-        val temp=File.createTempFile("import-",".part",staged())
-        try {
-            context.contentResolver.openInputStream(source)?.use{input->temp.outputStream().use{BridgeStreams.copy(input,it)}}?:throw IOException("No stream")
-            val dst=file(com.mobilemcp.pro.home.freeName(name,root().list().orEmpty().toSet()))
-            needState(temp.renameTo(dst),"name","A file already has this name")
-            return dst
-        } finally { temp.delete() }
-    }
     /** Where the app keeps a file of its own, for a copy to or from Debian. */
     fun place(name:String):File=file(name)
     private fun readPicture(f:File,max:Int):JsonObject {

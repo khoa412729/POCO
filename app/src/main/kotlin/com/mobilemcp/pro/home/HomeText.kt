@@ -15,7 +15,7 @@ import com.mobilemcp.pro.service.WorkWords
 
 /** What the owner can do from the home screen. */
 internal enum class Act(val label: String) {
-    RECONNECT("Kết nối lại"), TERMINAL("Mở Terminal"), UPDATES("Cập nhật ứng dụng"), STOP_JOB("Dừng lại"), STEPS("Xem các bước"), WORK("Xem chi tiết"),
+    RECONNECT("Kết nối lại"), TERMINAL("Mở Terminal"), STOP_JOB("Dừng lại"), STEPS("Xem các bước"), WORK("Xem chi tiết"),
     ACCESSIBILITY("Bật Trợ năng"), WIRELESS("Mở phần ADB"), REMOTE_ON("Bật lại"), PAIR("Liên kết"),
     START_DEBIAN("Bật Debian"), RECHECK("Kiểm tra lại"), BACK("Quay lại")
 }
@@ -164,7 +164,7 @@ internal class HomeState(private val ready: Readiness) {
                 HomeText(named(w), note ?: (why(w) + (if (rest.isEmpty()) " Các đường khác vẫn dùng được." else " ${list(rest)} cũng chưa dùng được.")), fix(w), rest.firstOrNull()?.let { fix(it) })
             }
             overall == Overall.WORKING -> HomeText("Đang làm", note ?: "AI đang chạy lệnh trên máy này. Bạn cứ dùng máy bình thường.", Act.WORK)
-            overall == Overall.READY -> HomeText("Sẵn sàng", note ?: (if (absent(Way.DEBIAN)) "AI vào được máy qua ba đường." else "AI vào được máy qua cả bốn đường."), if (absent(Way.DEBIAN)) Act.UPDATES else Act.TERMINAL, if (absent(Way.DEBIAN)) null else Act.UPDATES)
+            overall == Overall.READY -> HomeText("Sẵn sàng", note ?: (if (absent(Way.DEBIAN)) "AI vào được máy qua ba đường." else "AI vào được máy qua cả bốn đường."), if (absent(Way.DEBIAN)) null else Act.TERMINAL)
             else -> HomeText("Đang nối", note ?: "Có đường chưa nối xong.", null)
         }
     }

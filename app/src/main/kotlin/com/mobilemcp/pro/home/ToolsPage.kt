@@ -1,30 +1,33 @@
 package com.mobilemcp.pro.home
 
 import android.content.Context
+import android.net.Uri
 import com.google.gson.JsonObject
 import com.mobilemcp.pro.R
 import com.mobilemcp.pro.service.EmbeddedRdc
+import com.mobilemcp.pro.service.LiveWork
+import com.mobilemcp.pro.service.NativeCapabilities
 import com.mobilemcp.pro.service.PartState
+import com.mobilemcp.pro.service.Where
 
 /** What this phone lends the AI, and what the owner can do with each. */
-internal class ToolsPage(host: Host) : PackagePage(host) {
+internal class ToolsPage(host: Host) : Page(host) {
     override val title = "Công cụ"
     override fun line(now: Snapshot) = "Những thứ AI dùng trên máy này"
     override val every = 1400L
-    private class Seen(val computing: JsonObject, val apps: Int, val fresh: Int, val files: Int, val helpers: Map<Helper, HelperSeen>?)
+    private class Seen(val computing: JsonObject, val files: Int, val helpers: Map<Helper, HelperSeen>?)
     private val helpers = Beside(6000L) { app -> heard(app, Guest.HELPERS)?.let(Guest::helpers) }; private var ready = false
-    override fun read(app: Context): Any? = Seen(EmbeddedRdc.status(app), quiet(app, "apk_tracked")?.rows("sources")?.size ?: 0, AppsPage.pending(app, quiet(app, "apk_schedule_status")), quiet(app, "file_list")?.rows("files")?.size ?: 0, if (ready) helpers.ask(app) else null)
+    override fun read(app: Context): Any? = Seen(EmbeddedRdc.status(app), quiet(app, "file_list")?.rows("files")?.size ?: 0, if (ready) helpers.ask(app) else null)
 
     private val links = Slot(); private val top = Slot()
 
     override fun show(now: Snapshot, seen: Any?) {
         val s = now.state; val d = seen as? Seen; val status = d?.computing
-        top.fill("${d?.apps}|${d?.fresh}|${d?.files}") {
-            addView(kit.section("Ứng dụng và tệp"))
+        top.fill("${d?.files}") {
+            addView(kit.section("Tệp và ảnh"))
             plate {
-                put(kit.row(R.drawable.ic_apps, "Ứng dụng và cập nhật", d?.let { if (it.fresh > 0) "${it.fresh} ứng dụng có bản mới" else if (it.apps == 0) "Chưa theo dõi ứng dụng nào" else "Đang theo dõi ${it.apps} ứng dụng" }, if ((d?.fresh ?: 0) > 0) Look.WAIT else Look.PLAIN) { open(Place.APPS) })
                 put(kit.row(R.drawable.ic_files, "Tệp", d?.let { if (it.files == 0) "Chưa có tệp nào" else "${it.files} tệp AI đọc được" }) { open(Place.FILES) })
-                put(kit.row(R.drawable.ic_install, "Cài ứng dụng", "Từ tệp trong máy hoặc từ link tải") { installSheet() })
+                put(kit.row(R.drawable.ic_search, "Đọc chữ trong ảnh", "Chọn ảnh trong máy, hoặc ở ứng dụng khác bấm Chia sẻ rồi chọn AI Connector") { host.feel.play("press"); host.pick { words(it) } })
             }
         }
         val vm = status?.getAsJsonObject("terminal"); val usable = vm?.yes("available") == true
@@ -73,6 +76,11 @@ internal class ToolsPage(host: Host) : PackagePage(host) {
             put(kit.pills(kit.pill("Chép mã", main = true) { copied("Mã ghép Codex", code) }, kit.pill("Đóng") { host.close() }), 16)
         }
     } }
+    /** The words in a picture that was picked, or shared from another app. */
+    fun words(picture: Uri) = host.run("Đang đọc chữ trong ảnh…", {
+        val seen = LiveWork.begin("Đọc chữ trong ảnh", Where.PHONE); var fine = false
+        try { NativeCapabilities.get(c.applicationContext).wordsIn(picture).also { fine = true } } finally { LiveWork.end(seen, fine) }
+    }) { found(it) }
     private fun open(to: Place) { host.feel.play("press"); host.go(to) }
     /** The page to sign in on is made after the remote way starts, a few seconds later. */
     private fun link() { host.feel.play("press"); host.run("Đang lấy trang liên kết…", {

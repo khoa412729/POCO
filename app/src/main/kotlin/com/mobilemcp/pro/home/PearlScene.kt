@@ -20,7 +20,7 @@ internal enum class Way(val x: Float, val y: Float, val sx: Float, val sy: Float
 internal enum class Kind { SPHERE, EMBLEM, GLYPH, DUST }
 
 /** The signs the shards can form: the four ways first, in their order, then the pages. */
-internal enum class Sign { REMOTE, SCREEN, ADB, DEBIAN, JOBS, TOOLS, SETTINGS, APPS, FILES }
+internal enum class Sign { REMOTE, SCREEN, ADB, DEBIAN, JOBS, TOOLS, SETTINGS, FILES }
 
 /** What the shards should form: the sphere, an emblem with one petal per step, the sign of one way, or a heap of dust. */
 internal data class Shape(val kind: Kind, val way: Way? = null, val petals: Int = 1, val done: Int = 0,

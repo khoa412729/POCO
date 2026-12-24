@@ -34,7 +34,7 @@ class HomeTest {
     @Test fun aMissingDebianIsNotAFault() {
         val s = state(well.copy(debianConfigured = false, debian = "idle"))
         assertFalse(s.off(Way.DEBIAN)); assertEquals("Chưa cài", s.mark(Way.DEBIAN)); assertEquals("Sẵn sàng", s.home().title)
-        assertEquals("AI vào được máy qua ba đường." to Act.UPDATES, s.home().run { sub to first })
+        assertEquals("AI vào được máy qua ba đường." to null, s.home().run { sub to first })
     }
     @Test fun everyWayExplainsItself() {
         for (s in listOf(well, well.copy(adb = false), well.copy(remotePhase = "retry_wait"), well.copy(debian = "probe_failed"), well.copy(accessibilityEnabled = false)))

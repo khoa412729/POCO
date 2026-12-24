@@ -134,9 +134,6 @@ class OwnerToolsTest {
         assertEquals("splits/base-master.apk", baseEntry(listOf("splits/base-master.apk", "splits/base-vi.apk"), null)); assertEquals("base.apk", baseEntry(listOf("config.vi.apk", "base.apk"), null))
         assertEquals("org.x.apk", baseEntry(listOf("config.arm64_v8a.apk", "org.x.apk"), "org.x")); assertEquals("only.apk", baseEntry(listOf("only.apk"), null)); assertNull(baseEntry(listOf("a.apk", "b.apk"), null))
     }
-    @Test fun aLinkGivesTheFileItsName() {
-        assertEquals("App 1.2.apk", packageName("https://a.b/x/App%201.2.apk?token=1#x")); assertEquals("App.xapk", packageName("https://a.b/App.xapk")); assertEquals("goi-tu-a.b.apk", packageName("https://a.b/download?id=7"))
-    }
     @Test fun androidsReasonIsToldInPlainWords() {
         assertEquals("Bản này cũ hơn bản trong máy, Android không cho cài đè.", installWhy("INSTALL_FAILED_VERSION_DOWNGRADE: Downgrade detected"))
         assertEquals("Bản trong máy do người khác ký, Android không cho cài đè. Phải gỡ bản cũ trước.", installWhy("INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package a.b signatures do not match"))
@@ -145,28 +142,13 @@ class OwnerToolsTest {
         assertEquals("Thiếu một phần của gói cài.", installWhy("INSTALL_FAILED_MISSING_SPLIT: Missing split")); assertEquals("Android không cài được bản này.", installWhy(null))
     }
 
-    @Test fun anAppNotYetInThePhoneIsStillInstalledWhenTheOwnerAsks() {
-        fun file(json: String) = firstInstall(JsonParser.parseString(json).asJsonObject)
-        assertEquals("a.apk", file("""{"state":"NOT_VISIBLE_OR_NOT_INSTALLED","name":"a.apk"}"""))
-        assertNull(file("""{"state":"SAME_VERSION","name":"a.apk"}""")); assertNull(file("""{"state":"OLDER_VERSION","name":"a.apk"}""")); assertNull(file("""{"state":"NOT_VISIBLE_OR_NOT_INSTALLED"}"""))
-    }
-
     // Versions and sources.
-    @Test fun theChosenFileIsFoundAgainInTheNextVersion() {
-        val p = Regex(assetPattern("App-v1.2.3-arm64-v8a(beta).apk")); assertTrue(p.containsMatchIn("App-v1.10-arm64-v8a(beta).apk")); assertFalse(p.containsMatchIn("App-v1.10-x86.apk")); assertFalse(p.containsMatchIn("Other-App-v1.2-arm64-v8a(beta).apk"))
-        assertFalse("the kind of processor is part of the name, not of the version", Regex(assetPattern("App-1.0-arm64-v8a.apk")).containsMatchIn("App-1.0-arm64-v9a.apk"))
-        assertTrue(Regex(assetPattern("app-x86_64-20251224.apk")).containsMatchIn("app-x86_64-20260101.apk"))
-    }
     @Test fun everySourceListsItsVersionsTheSameWay() {
         fun tags(kind: String, json: String) = releaseRows(kind, JsonParser.parseString(json)).map { it["tag"].asString + (if (it["prerelease"]?.asBoolean == true) "*" else "") }
         assertEquals(listOf("v2*", "v1"), tags("github", """[{"tag_name":"v3","draft":true},{"tag_name":"v2","prerelease":true,"published_at":"2026-01-02T00:00:00Z"},{"tag_name":"v1","prerelease":false}]"""))
         assertEquals(listOf("v2"), tags("gitlab", """[{"tag_name":"v2","released_at":"2026-01-02T00:00:00Z","upcoming_release":false}]"""))
         assertEquals(listOf("2.0", "1.9"), tags("fdroid", """{"packageName":"a.b","suggestedVersionCode":20,"packages":[{"versionName":"1.9","versionCode":19},{"versionName":"2.0","versionCode":20}]}"""))
         assertEquals("2026-01-02T00:00:00Z", releaseRows("gitlab", JsonParser.parseString("""[{"tag_name":"v2","released_at":"2026-01-02T00:00:00Z"}]"""))[0]["published_at"].asString)
-    }
-    @Test fun aPastedLinkIsASource() {
-        assertEquals("https://gitlab.com/a/b", sourceLink(" gitlab.com/a/b ")); assertEquals("https://f-droid.org/packages/a.b/", sourceLink("https://f-droid.org/packages/a.b/"))
-        assertNull(sourceLink("Obtainium")); assertNull(sourceLink("trình duyệt web")); assertNull(sourceLink("org.fdroid.fdroid"))
     }
     @Test fun aDailyUpdateDownloadsOnlyWhatIsNew() {
         fun settled(s: String) = settled(obj(s))

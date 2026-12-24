@@ -1,12 +1,9 @@
 package com.mobilemcp.pro.home
 
 import android.content.Context
-import android.net.Uri
 import android.text.format.Formatter
 import com.mobilemcp.pro.R
-import com.mobilemcp.pro.service.LiveWork
 import com.mobilemcp.pro.service.NativeCapabilities
-import com.mobilemcp.pro.service.Where
 import com.mobilemcp.pro.service.isPackageFile
 
 /** The files the AI and the owner pass to each other: in the app, in a folder of the phone, and in Debian. */
@@ -18,14 +15,8 @@ internal class FilesPage(host: Host) : PackagePage(host) {
     private data class Seen(val files: List<Pair<String, Long>>, val folder: String?)
     override fun read(app: Context): Any? = Seen(quiet(app, "file_list")?.rows("files").orEmpty().map { it.word("name") to it["size"].asLong }, SettingsPage.folder(app))
 
-    private val quick = Slot(); private val list = Slot(); private val shared = Slot(); private val linux = Slot()
+    private val list = Slot(); private val shared = Slot(); private val linux = Slot()
     override fun show(now: Snapshot, seen: Any?) {
-        quick.fill("") {
-            put(kit.plate().apply {
-                put(kit.row(R.drawable.ic_search, "Đọc chữ trong ảnh", "Chọn ảnh trong máy, hoặc ở ứng dụng khác bấm Chia sẻ rồi chọn AI Connector") { host.feel.play("press"); host.pick(photo = true) { words(it) } })
-                put(kit.row(R.drawable.ic_install, "Cài ứng dụng", "Từ tệp trong máy hoặc từ link tải") { installSheet() })
-            }, 16)
-        }
         val s = seen as? Seen; val s0 = now.state; debianOn = !s0.stopped && !s0.absent(Way.DEBIAN) && !s0.off(Way.DEBIAN) && !s0.starting(Way.DEBIAN)
         if (s != null) { count = s.files.size; list.fill(s) {
             addView(kit.section("Trong app"))
@@ -66,17 +57,6 @@ internal class FilesPage(host: Host) : PackagePage(host) {
     private fun remove(name: String) = host.sheet("Xoá tệp này khỏi app?", "$name. Bản đã chép ra thư mục chung vẫn còn.") {
         put(kit.pills(kit.pill("Xoá tệp", ruby = true) { host.close(); host.run("Đang xoá…", { cap("file_remove", "name" to name) }) { host.feel.play("off"); host.say("Đã xoá $name.") } }, kit.pill("Giữ lại") { host.close() }))
     }
-    private fun text(title: String, value: String) = host.sheet(title) {
-        put(kit.word(value, 16f).apply { setTextIsSelectable(true); setLineSpacing(kit.px(3), 1f) })
-        put(kit.pills(kit.pill("Chép", main = true) { copied(title, value) }, kit.pill("Đóng") { host.close() }), 16)
-    }
-
-    /** The words in a picture that was picked, or shared from another app. */
-    fun words(picture: Uri) = host.run("Đang đọc chữ trong ảnh…", {
-        val seen = LiveWork.begin("Đọc chữ trong ảnh", Where.PHONE); var fine = false
-        try { NativeCapabilities.get(c.applicationContext).wordsIn(picture).also { fine = true } } finally { LiveWork.end(seen, fine) }
-    }) { found(it) }
-    private fun found(words: String) { if (words.isBlank()) { host.feel.play("need"); host.say("Không thấy chữ nào trong ảnh này.") } else { host.feel.play("done"); text("Chữ trong ảnh", words) } }
 
     // The folder of the phone.
     private fun bring(folder: String) { host.feel.play("press"); host.run("Đang đọc thư mục chung…", { cap("tree_list").rows("children").filter { it.word("mime") != "vnd.android.document/directory" } }) { items ->

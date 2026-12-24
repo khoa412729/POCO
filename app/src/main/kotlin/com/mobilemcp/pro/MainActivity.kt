@@ -36,7 +36,6 @@ import com.mobilemcp.pro.service.LiveWork
 import com.mobilemcp.pro.service.WorkWords
 import com.mobilemcp.pro.databinding.ActivityMainBinding
 import com.mobilemcp.pro.home.Act
-import com.mobilemcp.pro.home.AppsPage
 import com.mobilemcp.pro.home.Doing
 import com.mobilemcp.pro.home.FilesPage
 import com.mobilemcp.pro.home.HomeFeel
@@ -121,16 +120,14 @@ internal class MainActivity : AppCompatActivity(), Host {
     private var picked: ((android.net.Uri) -> Unit)? = null
     private fun took(uri: android.net.Uri?) { val then = picked; picked = null; if (uri != null) then?.invoke(uri) ?: say("Màn hình vừa mở lại nên chưa nhận được. Chọn lại lần nữa nhé.") }
     private val photos = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { took(it) }
-    private val papers = registerForActivityResult(ActivityResultContracts.OpenDocument()) { took(it) }
-    override fun pick(photo: Boolean, then: (android.net.Uri) -> Unit) {
-        picked = then
-        if (photo) photos.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) else papers.launch(arrayOf("*/*"))
+    override fun pick(then: (android.net.Uri) -> Unit) {
+        picked = then; photos.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
     /** A picture shared from another app. Reading it needs no way in, so one the owner cut stays cut. */
     private fun shared(intent: Intent): Boolean {
         if (intent.action != Intent.ACTION_SEND) return false
         val picture = androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, android.net.Uri::class.java) ?: return true
-        sheet?.dismiss(); go(Place.FILES); (page as? FilesPage)?.words(picture); return true
+        sheet?.dismiss(); go(Place.TOOLS); (page as? ToolsPage)?.words(picture); return true
     }
     private val back = object : OnBackPressedCallback(false) { override fun handleOnBackPressed() = go(if (place.inner) Place.TOOLS else Place.HOME) }
 
@@ -232,7 +229,7 @@ internal class MainActivity : AppCompatActivity(), Host {
         place = to; seen = null; seenAt = 0
         page = when (to) {
             Place.HOME -> null; Place.JOBS -> JobsPage(this); Place.TOOLS -> ToolsPage(this); Place.SETTINGS -> SettingsPage(this)
-            Place.WIRELESS -> WirelessPage(this); Place.APPS -> AppsPage(this); Place.FILES -> FilesPage(this)
+            Place.WIRELESS -> WirelessPage(this); Place.FILES -> FilesPage(this)
         }
         val home = to == Place.HOME; back.isEnabled = !home
         ui.home.isVisible = home; ui.page.isVisible = !home; ui.sound.isVisible = home; ui.back.isVisible = to.inner; ways.values.forEach { it.isVisible = home && scale != 0f }
@@ -420,7 +417,6 @@ internal class MainActivity : AppCompatActivity(), Host {
             Act.TERMINAL -> { feel.play("press"); ui.pearl.change { pulse(0f) }; ask("Đang mở Terminal…", "vm_open") { it["terminal_open_message"]?.asString } }
             Act.START_DEBIAN -> { feel.play("press"); ask("Đang khởi động Debian…", "vm_start") { null } }
             Act.REMOTE_ON -> { feel.play("press"); ask("Đang bật đường từ xa…", "start") { null } }
-            Act.UPDATES -> { feel.play("press"); go(Place.APPS) }
             Act.PAIR -> { feel.play("press"); go(Place.TOOLS) }
             Act.WORK -> { feel.play("press"); go(Place.JOBS) }
             Act.STOP_JOB -> now?.doing?.firstOrNull { it.job != null }?.job?.let { stop(it) }

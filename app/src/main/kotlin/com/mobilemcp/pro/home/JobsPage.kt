@@ -64,7 +64,7 @@ internal class JobsPage(host: Host) : Page(host) {
                 addView(kit.section("Chờ sẵn trong nền"))
                 plate {
                     for (d in now.waiting) put(kit.row(d.where.icon, d.title, "Đang mở trong Debian, chưa chạy lệnh nào", Look.GOOD, Since(c, d.since).apply { dress() }))
-                    if (every > 0) put(kit.row(R.drawable.ic_apps, "Tìm bản cập nhật ứng dụng", "Tự chạy mỗi ${JobLine.period(every)}", Look.GOOD) { host.feel.play("press"); host.go(Place.APPS) })
+                    if (every > 0) put(kit.row(R.drawable.ic_apps, "Tìm bản cập nhật ứng dụng", "Tự chạy mỗi ${JobLine.period(every)}", Look.GOOD))
                 }
             }
             if (s.stopped) return@fill
