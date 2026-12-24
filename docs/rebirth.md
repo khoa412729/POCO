@@ -8,7 +8,7 @@ Two ways in were added on 24 December, both in Debian and without a new app vers
 
 **Open**
 
-For phase 3 the owner still has to use the phone from the Claude app with Desktop Commander switched off, and a Wi-Fi change and a Debian restart have to be tried. Nothing else waits for the owner: on 24 December the owner settled the runner's name (it stays), the old APKs and the research models ([items C to F](audits/2026-12-24-POCO-Phase-1-C-to-F.md)). The owner directed on 21 December that an issue that has not recurred for a while moves to monitoring instead of further fixing.
+For phase 3 a Wi-Fi change and a Debian restart still have to be tried. The owner's own use from the Claude app with Desktop Commander switched off worked at 14:55 on 24 December. Nothing else waits for the owner: on 24 December the owner settled the runner's name (it stays), the old APKs and the research models ([items C to F](audits/2026-12-24-POCO-Phase-1-C-to-F.md)). The owner directed on 21 December that an issue that has not recurred for a while moves to monitoring instead of further fixing.
 
 **Monitor** (reopen if it recurs)
 1. Connections between Android and Debian drop when the phone changes its network ([guest guide](../embedded/README.md#guest-system-settings)). Since 08d3a24 this no longer stops Debian. The drops of 20 December left no trace of a network change in the guest's journal.
