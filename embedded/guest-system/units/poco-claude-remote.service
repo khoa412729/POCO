@@ -1,8 +1,8 @@
 [Unit]
 Description=POCO: Claude Remote Control for the owner's Claude app
 Documentation=https://github.com/khoa412729/POCO/blob/main/embedded/README.md#claude-remote-control
-# Outgoing HTTPS only: it opens no port. The server exits after about 10 minutes
-# without a network, and at once when there is none at start. Keep trying.
+# Outgoing HTTPS only: it opens no port. The wrapper stops the server cleanly after
+# 7 minutes without a network and starts it once there is one, which keeps its sessions.
 Wants=network-online.target
 After=network-online.target
 StartLimitIntervalSec=0
@@ -11,11 +11,12 @@ ConditionPathExists=/home/droid/.local/bin/claude
 [Service]
 User=droid
 # A plain start brings back the sessions of the last four hours.
-ExecStart=/bin/sh -c 'cd "$HOME/AI-Workspace/Repositories/POCO-main" && PATH="$HOME/.local/bin:$PATH" exec claude remote-control --name POCO'
+ExecStart=/bin/sh -c 'cd "$HOME/AI-Workspace/Repositories/POCO-main" && PATH="$HOME/.local/bin:$PATH" exec /usr/local/lib/poco/poco-claude-remote claude remote-control --name POCO'
 Restart=always
 RestartSec=30s
-# Terminal stops the VM 3 s after it asks; do not hold the shutdown.
-TimeoutStopSec=10s
+# The wrapper passes one stop signal on. Without a network a clean stop takes 10 s.
+KillMode=mixed
+TimeoutStopSec=20s
 # A build that runs out of memory must not take the way in with it.
 OOMPolicy=continue
 

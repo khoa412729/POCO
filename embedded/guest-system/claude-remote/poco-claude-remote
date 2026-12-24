@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Run Claude Remote Control so that a long network loss does not cost its sessions.
+
+After 10 minutes without a connection the server gives up and forgets the
+sessions it served: the next start opens a second, empty POCO in the owner's
+app. A clean stop keeps them for about four hours. So stop it cleanly before
+that, and start it only once there is a network again.
+"""
+import os
+import re
+import signal
+import socket
+import subprocess
+import sys
+import time
+
+HOST = os.environ.get("POCO_REMOTE_HOST", "api.anthropic.com")
+LOST = re.compile(r"Reconnecting .*disconnected (\d+)m")
+GIVE_UP_AFTER = 7  # minutes
+
+
+def wait_for_network():
+    while True:
+        try:
+            return socket.getaddrinfo(HOST, 443)
+        except OSError:
+            time.sleep(30)
+
+
+def main(command):
+    wait_for_network()
+    server = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, text=True, errors="replace")
+    stopped = False
+
+    def stop(*_):
+        # Once only: a second signal could cut the clean stop short.
+        nonlocal stopped
+        if not stopped:
+            stopped = True
+            server.terminate()
+
+    signal.signal(signal.SIGTERM, stop)
+    for line in server.stdout:
+        print(line, end="", flush=True)
+        lost = LOST.search(line)
+        if lost and int(lost[1]) >= GIVE_UP_AFTER:
+            stop()
+    return server.wait()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

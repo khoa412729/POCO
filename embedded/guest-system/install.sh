@@ -40,5 +40,7 @@ fi
 systemctl daemon-reload
 systemctl enable --now poco-clock-epoch.timer
 systemctl enable poco-shutdown-sync.service poco-adb-connect.service
+install -d -m 0755 /usr/local/lib/poco
+install -m 0755 "$here/claude-remote/poco-claude-remote" /usr/local/lib/poco/
 systemctl enable --now poco-claude-remote.service
 echo "applied; journald, avahi, ttyd and the Terminal agents take effect at the next guest boot"
