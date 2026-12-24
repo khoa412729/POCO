@@ -142,7 +142,7 @@ PeerBridge reaches the guest's restricted `peerbridge-sshd.service` through a sm
 `poco-claude-remote.service` runs `claude remote-control` in `~/AI-Workspace/Repositories/POCO-main`. POCO then appears in the owner's Claude app and at claude.ai/code, and the sessions run in Debian as `droid`. It makes outgoing HTTPS requests only and opens no port.
 
 - It starts with Debian and restarts 30 s after it exits. The server gives up after about 10 minutes without a network. A plain restart brings back the sessions of the last four hours.
-- Look at it with `systemctl status poco-claude-remote`. Its journal holds session links, so keep it out of public records.
+- `systemctl status poco-claude-remote` says only that the process runs, which it also does without a network. `python3 tools/rescue.py status` gives the connection itself. The journal holds session links, so keep it out of public records.
 - It works without Desktop Commander, and stops with Debian. Desktop Commander runs in the Android app and answers when Debian is down.
 - The [POCO rescue](https://github.com/khoa412729/POCO/actions/workflows/poco-rescue.yml) workflow shows the state of both, or restarts one. In Debian the same is `python3 tools/rescue.py status`, `claude` or `desktop-commander`. The workflow uses the runner in Debian, prints states only and takes no free text.
 - Turn it off with `sudo systemctl disable --now poco-claude-remote`.
