@@ -1,0 +1,46 @@
+name: POCO rescue
+
+# A button for the owner when a way into the phone stops answering.
+# It runs in Debian on the phone, so Debian has to be up. The logs are public:
+# tools/rescue.py prints states only.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'Việc cần làm'
+        type: choice
+        default: 'Xem tình trạng'
+        options:
+          - 'Xem tình trạng'
+          - 'Khởi động lại Claude Remote Control'
+          - 'Khởi động lại Desktop Commander'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: poco-rescue
+  cancel-in-progress: false
+
+jobs:
+  rescue:
+    if: github.repository == 'khoa412729/POCO' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, Linux, ARM64, poco]
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Look or restart
+        shell: bash
+        env:
+          ACTION: ${{ inputs.action }}
+        run: |
+          set -euo pipefail
+          case "$ACTION" in
+            'Xem tình trạng') action=status ;;
+            'Khởi động lại Claude Remote Control') action=claude ;;
+            'Khởi động lại Desktop Commander') action=desktop-commander ;;
+            *) exit 2 ;;
+          esac
+          python3 tools/rescue.py "$action" | tee -a "$GITHUB_STEP_SUMMARY"
