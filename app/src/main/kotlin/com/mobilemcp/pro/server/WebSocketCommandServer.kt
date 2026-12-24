@@ -36,6 +36,8 @@ class WebSocketCommandServer(
         parallelism,parallelism,30L,java.util.concurrent.TimeUnit.SECONDS,
         java.util.concurrent.ArrayBlockingQueue<Runnable>(maxOf(4,processors+parallelism))).apply { allowCoreThreadTimeOut(true) }
     private val executor = lane()
+    /** The owner's own work on a screen takes its turn with the AI's, so the two never touch it at once. */
+    internal fun <T> inTurn(work: () -> T): T = try { executor.submit(java.util.concurrent.Callable(work)).get() } catch (e: java.util.concurrent.ExecutionException) { throw e.cause ?: e }
     private val capabilityExecutor = lane()
     private val statusExecutor = lane(processors)
     private val adbExecutor = lane()

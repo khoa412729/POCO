@@ -154,6 +154,7 @@ internal object CommandCatalog {
             val release = "source source_type? tag? package? prerelease:boolean? asset_regex? release_title_regex? " +
                 "release_notes_regex? version_regex? repo_metadata:boolean?"
             read("apk_release", release)
+            read("apk_versions", "source? source_type? package?")
             read("apk_select", "$release asset_name?")
             act("apk_download", "url name:filename sha256? package?")
             read("apk_source_search", "query")

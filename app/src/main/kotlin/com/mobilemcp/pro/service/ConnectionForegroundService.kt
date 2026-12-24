@@ -33,6 +33,8 @@ class ConnectionForegroundService : Service() {
         private const val SOURCE = "resume_source"
         const val ACTION_EXITED = "com.mobilemcp.pro.POCO_EXITED"
         private const val REFRESH = "com.mobilemcp.pro.REFRESH_RESUME"
+        @Volatile private var turns: WebSocketCommandServer? = null
+        internal fun <T> inTurn(work: () -> T): T = turns?.inTurn(work) ?: work()
         @Volatile var startSource = "none"
             private set
 
@@ -110,6 +112,7 @@ class ConnectionForegroundService : Service() {
     }
 
     private var server: WebSocketCommandServer? = null
+        set(value) { field = value; turns = value }
     private val main = Handler(Looper.getMainLooper())
 
     override fun onBind(intent: Intent?): IBinder? = null

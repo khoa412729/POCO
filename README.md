@@ -18,10 +18,14 @@ The existing package and update identity are preserved.
 
 | Task | Where to go |
 | --- | --- |
-| See what runs now, stop it, or review the steps of an earlier job | **Tiến trình** |
-| Link the remote account, connect ADB, start Debian or open its Terminal | **Công cụ → Kết nối** |
-| Find a project, track its releases, look for new versions once a day, install an update | **Công cụ → Ứng dụng và cập nhật** |
-| Read text in an image, send, verify, delete or exchange files with an Android folder | **Công cụ → Tệp** |
+| See what runs now with a picture of the hidden screen it works on, stop it, or review the steps of an earlier job | **Tiến trình** |
+| Keep a finished job under a name and run it again without the AI | **Tiến trình**, open the job, then **Lưu để chạy lại** |
+| Read what a command printed in Debian, or stop it | **Tiến trình → Đã chạy trong Debian** |
+| Link the remote account, connect ADB, start Debian or open its Terminal, see whether Claude runs in Debian and restart it | **Công cụ → Kết nối** |
+| Find a project or add it by link, look for new versions once a day, choose a version or file, let an app update itself, export or import the list | **Công cụ → Ứng dụng và cập nhật** |
+| Install an `.apk`, `.apks` or `.xapk` from the phone or from a link | **Công cụ → Cài ứng dụng** |
+| Read text in an image | **Công cụ → Tệp**, or share the image to AI Connector |
+| Send, verify, delete or exchange files with an Android folder, or copy them to and from Debian | **Công cụ → Tệp** |
 | Allow Accessibility, notification reading or a shared folder, and choose the sound | **Cài đặt** |
 
 The app distinguishes an enabled accessibility service from an active connection and an available window. The paired listener can enumerate apps, run native capabilities and retrieve job receipts during a binding gap. Window actions distinguish a disabled setting from an enabled service waiting for Android to reconnect. When a job needs a UI observation, it can wait within the original step budget. Status and cancellation stay available.

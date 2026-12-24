@@ -35,7 +35,7 @@ internal class NativeEventClock {
 }
 
 /** Finite authorized native jobs, using the existing verified semantic API.
- * Only receipts and hashes persist. A restarted process never replays an action. */
+ * Only receipts and hashes persist, and the plan of a job the owner chose to keep ([SavedJobs]). A restarted process never replays an action. */
 internal class NativeJobEngine private constructor(
     private val folder: File,
     private val events: NativeEventClock,
@@ -49,6 +49,7 @@ internal class NativeJobEngine private constructor(
             instance ?: NativeJobEngine(File(app.filesDir,"native-job-journal"),clock,app).also { instance=it }
         }
     }
+    val saved=SavedJobs(File(app.filesDir,"saved-jobs"))
     private val monitor=Any()
     private val active=HashSet<String>()
     private val cancelled=HashSet<String>()
@@ -238,7 +239,7 @@ internal class NativeJobEngine private constructor(
             // What each step is, for the owner's list of steps: the action and its app, never what is typed.
             fresh.add("plan",JsonArray().apply { for(s in steps)add(obj("action" to jobStr(s,"action"),"package" to jobStr(s,"package"))) })
             fresh.add("receipts",JsonArray())
-            write(id,fresh); active.add(id); fresh
+            write(id,fresh); active.add(id); saved.hold(p); fresh
         }
         var stepStats:Stats?=null
         try {

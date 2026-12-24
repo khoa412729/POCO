@@ -128,10 +128,8 @@ internal class ApplicationLifecycle(private val context: Context) {
         val explicit=p.has("entries")
         val compatible=if(explicit) records else records.filter{it.get("abi_compatible").asBoolean}
         val pkg=capString(p,"package")
-        val base=if(explicit) compatible.firstOrNull() else compatible.singleOrNull {
-            val n=it.get("entry").asString.substringAfterLast('/').lowercase()
-            n=="base.apk" || n=="base-master.apk" || n==pkg.lowercase()+".apk"
-        } ?: if(compatible.size==1)compatible.first() else null
+        val base=if(explicit) compatible.firstOrNull() else
+            baseEntry(compatible.map{it.get("entry").asString},pkg)?.let{n->compatible.first{it.get("entry").asString==n}}
         if(base==null)return unpacked.apply{addProperty("state","BASE_SELECTION_REQUIRED")}
         val parts=listOf(base)+compatible.filter{it!==base}
         val meta=inspect(File(root,base.get("name").asString))
@@ -157,10 +155,8 @@ internal class ApplicationLifecycle(private val context: Context) {
         return obj("package" to pkg, "installed_version_name" to old?.versionName,
             "installed_version_code" to old?.longVersionCode, "visible" to (old != null))
     }
-    fun release(p: JsonObject): JsonObject {
-        val source = capString(p,"source").trim()
-        val u = android.net.Uri.parse(source)
-        val kind = p.get("source_type")?.takeUnless{it.isJsonNull}?.asString ?: when {
+    private fun kindOf(p: JsonObject, u: android.net.Uri): String {
+        return str(p,"source_type") ?: when {
             supported(u.lastPathSegment ?: "") -> "direct"
             u.host.equals("github.com",true) -> "github"
             u.host.equals("gitlab.com",true) -> "gitlab"
@@ -169,9 +165,30 @@ internal class ApplicationLifecycle(private val context: Context) {
             u.host in listOf("apt.izzysoft.de","android.izzysoft.de") -> "izzyondroid"
             u.host.equals("git.sr.ht",true) -> "sourcehut"
             u.lastPathSegment=="index-v2.json" -> "fdroidrepo"
-            u.lastPathSegment?.endsWith(".apk",true) == true -> "direct"
             else -> "html"
         }
+    }
+    /** The versions a source offers, for someone to choose from; `tag` then names the one to prepare. */
+    fun versions(p: JsonObject): JsonObject {
+        val entry = str(p,"package")?.let{prefs.getString(it,null)}?.let{JsonParser.parseString(it).asJsonObject}
+        val source = (str(p,"source") ?: entry?.let{str(it,"source")} ?: throw InvalidArgument("source")).trim()
+        val u = android.net.Uri.parse(source)
+        val kind = if(p.has("source") || entry==null)kindOf(p,u) else kindOf(entry,u)
+        val path = u.pathSegments
+        val rows = when(kind) {
+            "github" -> releaseOf("https://api.github.com/repos/"+path.take(2).joinToString("/"),"/releases?per_page=30",null)
+            "forgejo" -> releaseOf("${u.scheme}://${u.authority}/api/v1/repos/"+path.take(2).joinToString("/"),"/releases?limit=30",null)
+            "gitlab" -> releaseOf("${u.scheme}://${u.authority}/api/v4/projects/"+android.net.Uri.encode(path.takeWhile{it!="-"}.joinToString("/")),"/releases?per_page=30",null)
+            "fdroid","izzyondroid" -> table(fdroidApi(kind)+android.net.Uri.encode(str(p,"package") ?: path.lastOrNull() ?: throw InvalidArgument("package")))
+            else -> throw Refusal(FailureCode.NO_RELEASE,"source","This source does not list its versions")
+        }
+        return obj("source" to source,"source_type" to kind,"versions" to releaseRows(kind,rows))
+    }
+    private fun fdroidApi(kind: String) = if(kind=="izzyondroid")"https://apt.izzysoft.de/fdroid/api/v1/packages/" else "https://f-droid.org/api/v1/packages/"
+    fun release(p: JsonObject): JsonObject {
+        val source = capString(p,"source").trim()
+        val u = android.net.Uri.parse(source)
+        val kind = kindOf(p,u)
         return when(kind) {
             "github" -> github(p)
             "direct" -> obj("source" to source, "source_type" to kind, "tag" to null,
@@ -180,12 +197,16 @@ internal class ApplicationLifecycle(private val context: Context) {
                 val repo=u.pathSegments.take(2).joinToString("/")
                 require(repo.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")))
                 val tag=p.get("tag")?.takeUnless{it.isJsonNull}?.asString
-                val r=releaseOf("${u.scheme}://${u.authority}/api/v1/repos/$repo",
-                    "/releases"+if(tag==null) "/latest" else "/tags/"+android.net.Uri.encode(tag),tag).asJsonObject
+                // The site's own "latest" leaves prereleases out.
+                val early=tag==null && p.get("prerelease")?.asBoolean==true
+                val found=releaseOf("${u.scheme}://${u.authority}/api/v1/repos/$repo",
+                    "/releases"+if(early) "?limit=1" else if(tag==null) "/latest" else "/tags/"+android.net.Uri.encode(tag),tag)
+                val r=(if(early) found.asJsonArray.firstOrNull() ?: throw noRelease(null) else found).asJsonObject
                 val assets=r.getAsJsonArray("assets").map{it.asJsonObject}.map{a ->
                     asset(a.get("name").asString,a.get("browser_download_url").asString,a.get("size")?.asLong)
                 }
-                obj("source" to source,"source_type" to kind,"tag" to r.get("tag_name").asString,"assets" to filtered(p,assets))
+                obj("source" to source,"source_type" to kind,"tag" to r.get("tag_name").asString,
+                    "published_at" to r.get("published_at"),"prerelease" to r.get("prerelease"),"assets" to filtered(p,assets))
             }
             "html" -> {
                 val pair=ReleaseHttp.read(source) { conn -> conn.inputStream.bufferedReader().use{it.readText()} to conn.url }
@@ -291,11 +312,12 @@ internal class ApplicationLifecycle(private val context: Context) {
             }
             "fdroid","izzyondroid" -> {
                 val pkg = p.get("package")?.takeUnless{it.isJsonNull}?.asString ?: u.lastPathSegment ?: throw InvalidArgument("package")
-                val api=if(kind=="izzyondroid")"https://apt.izzysoft.de/fdroid/api/v1/packages/" else "https://f-droid.org/api/v1/packages/"
-                val data = table(api+android.net.Uri.encode(pkg))
+                val data = table(fdroidApi(kind)+android.net.Uri.encode(pkg))
                 val versions = data.getAsJsonArray("packages").map { it.asJsonObject }
-                val v = versions.firstOrNull { it.get("versionCode").asLong == data.get("suggestedVersionCode")?.asLong }
-                    ?: versions.maxByOrNull { it.get("versionCode").asLong } ?: throw noRelease(null)
+                val tag = str(p,"tag")
+                val v = (if(tag!=null) versions.firstOrNull { it.get("versionName").asString==tag } else
+                    versions.firstOrNull { it.get("versionCode").asLong == data.get("suggestedVersionCode")?.asLong }
+                    ?: versions.maxByOrNull { it.get("versionCode").asLong }) ?: throw noRelease(tag)
                 val code = v.get("versionCode").asLong
                 val name = "${pkg}_${code}.apk"
                 obj("source" to source,"source_type" to kind,"tag" to v.get("versionName").asString,
@@ -381,10 +403,18 @@ internal class ApplicationLifecycle(private val context: Context) {
         }
         return prepared
     }
-    fun reconcileAll(root: File, install: Boolean = false): JsonObject = obj("results" to prefs.all.keys.sorted().map { pkg ->
+    /** Without [deep] only an app that installs by itself is downloaded, and only when the source has something newer. */
+    fun reconcileAll(root: File, install: Boolean = false, deep: Boolean = true): JsonObject = obj("results" to prefs.all.keys.sorted().map { pkg ->
         try {
             val entry = JsonParser.parseString(prefs.getString(pkg,"{}")).asJsonObject
-            reconcile(entry,root,install && entry.get("auto_update")?.asBoolean == true)
+            val auto = install && entry.get("auto_update")?.asBoolean == true
+            if(deep) reconcile(entry,root,auto) else {
+                val seen = check(obj("package" to pkg))
+                if(auto && !settled(seen)) reconcile(entry,root,true).let { done ->
+                    for(key in listOf("state","install_state","outcome_verified","name")) done.get(key)?.let{seen.add(key,it)}
+                }
+                seen
+            }
         } catch(e:InterruptedException) { throw e } catch(e:Exception) { failure(pkg,e) }
     })
     private fun github(p: JsonObject): JsonObject {
@@ -428,6 +458,19 @@ internal class ApplicationLifecycle(private val context: Context) {
     }
     private fun installed(pkg: String): android.content.pm.PackageInfo? =
         try { context.packageManager.getPackageInfo(pkg,0) } catch(_:PackageManager.NameNotFoundException) { null }
+    /** What a package of several files installs, read from its base. */
+    fun inspectArchive(f: File): JsonObject = java.util.zip.ZipFile(f).use { zip ->
+        val names = zip.entries().toList().filter { !it.isDirectory }.map { it.name }
+        val parts = names.filter { it.endsWith(".apk",true) }
+        val told = zip.getEntry("manifest.json")?.let { e -> runCatching { zip.getInputStream(e).reader().use { JsonParser.parseReader(it).asJsonObject } }.getOrNull()?.let { str(it,"package_name") } }
+        val about = obj("format" to f.name.substringAfterLast('.').lowercase(),"parts" to parts.size,"data_files" to names.count { it.endsWith(".obb",true) })
+        val base = baseEntry(parts.filter { abiRank(it.substringAfterLast('/')) != Int.MAX_VALUE },told) ?: return about.apply { addProperty("package",told);addProperty("state","BASE_SELECTION_REQUIRED") }
+        val temp = File.createTempFile("inspect-",".apk",context.cacheDir)
+        try {
+            zip.getInputStream(zip.getEntry(base)).use { input -> temp.outputStream().use { BridgeStreams.copy(input,it) } }
+            inspect(temp).apply { for((k,v) in about.entrySet()) add(k,v) }
+        } finally { temp.delete() }
+    }
     fun inspect(f: File): JsonObject {
         val a = context.packageManager.getPackageArchiveInfo(f.absolutePath,PackageManager.GET_SIGNING_CERTIFICATES)
             ?: throw IllegalArgumentException("Invalid APK")
@@ -435,7 +478,8 @@ internal class ApplicationLifecycle(private val context: Context) {
         val signers=a.signingInfo?.apkContentsSigners?.map{sig ->
             MessageDigest.getInstance("SHA-256").digest(sig.toByteArray()).joinToString(""){"%02x".format(it.toInt() and 255)}
         }.orEmpty()
-        return obj("signer_sha256" to signers,"package" to a.packageName, "version_name" to a.versionName, "version_code" to a.longVersionCode,
+        val label=a.applicationInfo?.let{it.sourceDir=f.path;it.publicSourceDir=f.path;runCatching{it.loadLabel(context.packageManager).toString()}.getOrNull()}
+        return obj("signer_sha256" to signers,"package" to a.packageName, "label" to label, "version_name" to a.versionName, "version_code" to a.longVersionCode,
             "installed_version_name" to old?.versionName, "installed_version_code" to old?.longVersionCode,
             "state" to when { old == null -> "NOT_VISIBLE_OR_NOT_INSTALLED"; a.longVersionCode > old.longVersionCode -> "UPDATE_AVAILABLE";
                 a.longVersionCode == old.longVersionCode -> "SAME_VERSION"; else -> "OLDER_VERSION" })

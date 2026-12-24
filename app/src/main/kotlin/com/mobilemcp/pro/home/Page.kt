@@ -34,6 +34,8 @@ internal interface Host {
     fun steps(job: JobLine)
     fun sounds()
     fun folder()
+    /** Android's own picker, for a photo from the gallery or for any file. */
+    fun pick(photo: Boolean, then: (android.net.Uri) -> Unit)
     fun reread()
 }
 
@@ -67,8 +69,29 @@ internal abstract class Page(protected val host: Host) {
         val r = answer(op, args); if (!r.success) throw refused(r)
         return checkNotNull(r.data)
     }
-    /** Debian's own report, which says what happened also when the action did not succeed. */
-    protected fun debian(vararg args: Pair<String, Any?>): JsonObject = answer("computing", args).let { it.data?.takeUnless { d -> !it.success && d.has("cause") } ?: throw refused(it) }
+    /** The phone's own report, which says what happened also when the action did not succeed. */
+    protected fun report(op: String, vararg args: Pair<String, Any?>): JsonObject = answer(op, args).let { it.data?.takeUnless { d -> !it.success && d.has("cause") } ?: throw refused(it) }
+    protected fun debian(vararg args: Pair<String, Any?>): JsonObject = report("computing", *args)
+    /** A copy to or from Debian, which has to have worked. */
+    protected fun move(action: String, local: String, remote: String) { debian("action" to action, "local" to local, "remote" to remote).word("error").let { if (it.isNotEmpty()) throw Refused(it, "") } }
+    /** One question or order of the owner's to Debian, and what it printed. The foot of the page tells of it; it is no work of the AI's, and no job for Debian's log. */
+    protected fun guest(command: String): String {
+        val r = quiet(c.applicationContext, "computing", "action" to "exec", "command" to command, "direct" to true) ?: throw Refused("DEBIAN_REFUSED", "")
+        if (r["exit_code"]?.takeIf { it.isJsonPrimitive }?.asInt != 0) throw Refused(r.word("error").ifEmpty { "DEBIAN_REFUSED" }, r.word("stderr"))
+        return r.word("stdout")
+    }
+    protected fun copied(name: String, value: String) { c.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText(name, value)); host.close(); host.say("Đã chép.") }
+    /** Something slow to read, looked at beside the state of the phone, at most every [every] milliseconds and never twice at once. */
+    protected inner class Beside<T>(private val every: Long, private val work: (Context) -> T?) {
+        @Volatile var value: T? = null; private set
+        @Volatile private var busy = false; @Volatile private var at = 0L
+        fun ask(app: Context, wanted: Boolean = true): T? {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (wanted && !busy && (at == 0L || now - at >= every)) { busy = true; at = now; kotlin.concurrent.thread(name = "home-beside") { try { runCatching { work(app) }.getOrNull()?.let { value = it } } finally { busy = false } } }
+            return value
+        }
+        fun again() { at = 0L }
+    }
     private fun refused(r: CommandResponse) = Refused(r.code, (r.data?.word("cause").orEmpty() + " " + r.error.orEmpty()).trim())
     private fun answer(op: String, args: Array<out Pair<String, Any?>>) = ask(c.applicationContext, CommandRequest(null, "capability", NativeCapabilities.objectOf("op" to op, *args)))
 
@@ -77,6 +100,8 @@ internal abstract class Page(protected val host: Host) {
             val seen = LiveWork.begin(app, r); var fine = false
             return try { NativeCapabilities.get(app).handle(r).also { fine = it.success } } finally { LiveWork.end(seen, fine) }
         }
+        /** The same for Debian: its answer, or null when it gave none. */
+        fun heard(app: Context, command: String): String? = quiet(app, "computing", "action" to "exec", "command" to command, "direct" to true)?.takeIf { it["exit_code"]?.takeIf { x -> x.isJsonPrimitive }?.asInt == 0 }?.word("stdout")
         /** Reading a list for the screen is not work to report. */
         fun quiet(app: Context, op: String, vararg args: Pair<String, Any?>): JsonObject? =
             runCatching { NativeCapabilities.get(app).handle(CommandRequest(null, "capability", NativeCapabilities.objectOf("op" to op, *args))).data }.getOrNull()

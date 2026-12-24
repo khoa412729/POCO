@@ -286,10 +286,33 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
         return try{Bitmap.createBitmap(raw,0,0,raw.width,raw.height,m,true)}finally{raw.recycle()}
     }
     private fun nativeOcr(p:JsonObject):JsonObject {
-        val f=stored(p);val i=imageInfo(f)
-        val w=i.get("width").asInt;val h=i.get("height").asInt
         val max=p.get("max_edge")?.asInt?:3000
         needArgument(max in 256..8192,"max_edge")
+        return readPicture(stored(p),max)
+    }
+    /** The words in a picture from the gallery or another app. Nothing of the picture stays here. */
+    fun wordsIn(picture:Uri):String {
+        val f=File.createTempFile("picture-",".part",staged())
+        try {
+            context.contentResolver.openInputStream(picture)?.use{input->f.outputStream().use{BridgeStreams.copy(input,it)}}?:throw IOException("No stream")
+            return readPicture(f,3000).get("text").asString
+        } finally { f.delete() }
+    }
+    /** Takes a file the owner picked into the app under [name], or the next free name like it. */
+    fun take(source:Uri,name:String):File {
+        val temp=File.createTempFile("import-",".part",staged())
+        try {
+            context.contentResolver.openInputStream(source)?.use{input->temp.outputStream().use{BridgeStreams.copy(input,it)}}?:throw IOException("No stream")
+            val dst=file(com.mobilemcp.pro.home.freeName(name,root().list().orEmpty().toSet()))
+            needState(temp.renameTo(dst),"name","A file already has this name")
+            return dst
+        } finally { temp.delete() }
+    }
+    /** Where the app keeps a file of its own, for a copy to or from Debian. */
+    fun place(name:String):File=file(name)
+    private fun readPicture(f:File,max:Int):JsonObject {
+        val i=imageInfo(f)
+        val w=i.get("width").asInt;val h=i.get("height").asInt
         var sample=1
         while(maxOf(w,h)/sample>max && sample<Int.MAX_VALUE/2)sample*=2
         val bitmap=upright(f,i.get("mime").asString,sample)
@@ -420,8 +443,9 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
                     com.mobilemcp.pro.NativePackageInstall.installSet(context,parts,capString(p,"package"),p.get("user_action")?.asBoolean==true)
                 }
                 "apk_release"->lifecycle.release(p)
+                "apk_versions"->lifecycle.versions(p)
                 "apk_download"->synchronized(fileLock){lifecycle.download(p,file(capName(p)))}
-                "apk_inspect"->lifecycle.inspect(stored(p))
+                "apk_inspect"->stored(p).let{if(isPackageFile(it.name) && !it.name.endsWith(".apk",true))lifecycle.inspectArchive(it) else lifecycle.inspect(it)}
                 "apk_track"->lifecycle.track(p)
                 "apk_tracked"->lifecycle.tracked()
                 "apk_untrack"->lifecycle.untrack(p)
