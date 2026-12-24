@@ -75,6 +75,8 @@ internal class PearlScene {
         const val GROUND_H = 680f
         private val SIDES = arrayOf(Triple(-1500f, 0f, 3f), Triple(1f, 1900f, 4f))
         const val FLAT = 9f
+        /** Seconds of quiet before the scene rests. */
+        const val REST = 4f
         private val JADE = ramp(64, floatArrayOf(0f, 1f, 26f, 19f), floatArrayOf(0.2f, 2f, 64f, 45f), floatArrayOf(0.42f, 3f, 116f, 78f),
             floatArrayOf(0.66f, 22f, 174f, 116f), floatArrayOf(0.85f, 122f, 230f, 180f), floatArrayOf(1f, 226f, 255f, 238f))
         private val WIRE = Array(32) { i ->
@@ -97,7 +99,7 @@ internal class PearlScene {
 
     private class Petals(val p: IntArray, val r: FloatArray, val x: FloatArray, val y: FloatArray)
 
-    var shape = Shape(Kind.SPHERE)
+    var shape = Shape(Kind.SPHERE); set(value) { if (value != field) wake(); field = value }
     /** Ways that do not work now. Their side of the sphere breaks off as gold. */
     val off = BooleanArray(Way.values().size)
     /** Ways something is using now. Their streams run fast. */
@@ -112,6 +114,18 @@ internal class PearlScene {
     var lightToX = -0.35f; var lightToY = -0.5f
     /** Seconds since the running step began; only used to gather its shards. */
     var stepSeconds = 0f
+
+    /** Seconds since anything last happened here. When that grows long the scene rests: it slows down and needs fewer frames. */
+    private var quiet = 0f; private var pace = 1f
+    /** Frames a second the scene needs now; 0 asks for all the screen can show. */
+    val need get() = if (quiet < REST) 0 else if (busy) 60 else 30
+    private val busy get() = shape.current >= 0 || atWork.any { it }
+    /** Keeps the scene lively for at least [seconds]. */
+    fun wake(seconds: Float = REST) { quiet = min(quiet, REST - seconds) }
+    fun ways(closed: BooleanArray, used: BooleanArray) {
+        if (!closed.contentEquals(off) || !used.contentEquals(atWork)) wake()
+        closed.copyInto(off); used.copyInto(atWork)
+    }
 
     val data = IntArray(QUADS * STRIDE)
     var used = 0; private set
@@ -162,17 +176,19 @@ internal class PearlScene {
         yaw -= ddx * 0.009f; pitch = (pitch + ddy * 0.009f).coerceIn(-1.2f, 1.2f); vy = -ddx * 0.004f; vp = ddy * 0.002f
     }
 
-    /** One step of [dt] sixtieths of a second. With [snap] every shard goes straight to its place. */
-    fun move(dt: Float, snap: Boolean = false) {
+    /** One step of [dt] sixtieths of a second. With [snap] every shard goes straight to its place. A slow screen may have taken more [seconds] than it moves. */
+    fun move(dt: Float, snap: Boolean = false, seconds: Float = dt / 60) {
         val f = shape; val flat = f.kind != Kind.SPHERE; val broken = off.any { it }
-        t += dt / 60; stepSeconds += dt / 60
+        if (touching || dragging || glint >= 0) quiet = 0f else quiet += seconds
+        pace += ((if (need == 30) 0.5f else 1f) - pace) * min(1f, 0.03f * dt)
+        t += dt / 60 * pace; stepSeconds += dt / 60
         val ease = min(1f, 0.08f * dt); lx += (lightToX - lx) * ease; ly += (lightToY - ly) * ease
         dim += ((if (f.kind == Kind.DUST) 0.34f else 1f) - dim) * min(1f, if (snap) 1f else 0.06f * dt)
         if (!dragging) {
             if (flat || broken) {
                 val y0 = Math.round(yaw / TAU) * TAU + (if (flat) lx * 0.38f else sin(t * 0.5f) * 0.2f); val p0 = if (flat) -ly * 0.3f else 0.1f
                 yaw += (y0 - yaw) * min(1f, 0.07f * dt); pitch += (p0 - pitch) * min(1f, 0.07f * dt)
-            } else { yaw += (0.0045f + vy) * dt; pitch += vp * dt + (0.28f - pitch) * 0.01f * dt }
+            } else { yaw += (0.0045f * pace + vy) * dt; pitch += vp * dt + (0.28f - pitch) * 0.01f * dt }
         }
         vy *= 0.95f.pow(dt); vp *= 0.92f.pow(dt)
         val damp = 0.85f.pow(dt); val lf = if (f.kind == Kind.EMBLEM) leaf(max(1, f.petals)) else null

@@ -100,6 +100,21 @@ class HomeTest {
             }
     }
 
+    @Test fun theSceneRestsWhenNothingHappensAndWakesAtOnce() {
+        val scene = PearlScene(); val none = BooleanArray(Way.values().size); val one = none.copyOf().also { it[0] = true }
+        fun wait(seconds: Int) = repeat(seconds * 30) { scene.move(2f) }
+        assertEquals(0, scene.need); wait(5); assertEquals(30, scene.need)
+        scene.wake(1.5f); assertEquals(0, scene.need); wait(2); assertEquals(30, scene.need)
+        for (event in listOf<() -> Unit>({ scene.pulse(3f) }, { scene.shape = Shape(Kind.GLYPH, Way.ADB) }, { scene.ways(one, none) }, { scene.touching = true; scene.move(1f); scene.touching = false })) {
+            event(); scene.move(1f); assertEquals(0, scene.need); wait(6); assertEquals(30, scene.need)
+        }
+        // A screen that shows one frame a second rests as soon as any other.
+        scene.wake(); repeat(4) { scene.move(2.5f, seconds = 1f) }; assertEquals(30, scene.need)
+        // Saying the same again is not news, and work under way keeps the scene smoother than plain rest.
+        scene.shape = Shape(Kind.GLYPH, Way.ADB); scene.ways(one, none); assertEquals(30, scene.need)
+        scene.ways(none, one); wait(5); assertEquals(60, scene.need)
+    }
+
     @Test fun aFailureIsToldInPlainWords() {
         assertEquals("Chưa làm được. Máy đang không có mạng.", Failed.words("OUTCOME_UNCERTAIN", "UnknownHostException < GaiException Capability failed or outcome uncertain; inspect state"))
         assertEquals("App không chắc đã xong chưa. Xem lại kết quả trước khi thử lại.", Failed.words("OUTCOME_UNCERTAIN", "IOException"))

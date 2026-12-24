@@ -186,7 +186,7 @@ internal class MainActivity : AppCompatActivity(), Host {
         ui.back.setOnClickListener { feel.play("press"); go(Place.TOOLS) }
         // Touching the name shows the frames a second, to check the screen really runs at its full rate.
         ui.name.setOnClickListener {
-            if (ui.pearl.meter == null) ui.pearl.meter = { fps, work -> ui.name.text = "$fps khung/giây · ${"%.1f".format(Locale.ROOT, work)} ms" }
+            if (ui.pearl.meter == null) ui.pearl.meter = { fps, rests -> ui.name.text = "$fps hình/giây" + if (rests) " · nghỉ" else "" }
             else { ui.pearl.meter = null; name() }
         }
         for ((way, view) in ways) view.setOnClickListener {
@@ -250,6 +250,7 @@ internal class MainActivity : AppCompatActivity(), Host {
     override fun onStop() { worker?.shutdownNow(); worker = null; feel.close(); super.onStop() }
     override fun onResume() { super.onResume(); ui.pearl.onResume(); reread() }
     override fun onPause() { ui.pearl.onPause(); super.onPause() }
+    override fun onUserInteraction() { super.onUserInteraction(); if (place == Place.HOME) ui.pearl.wake() }
     override fun onDestroy() { main.removeCallbacksAndMessages(null); sheet?.dismiss(); super.onDestroy() }
 
     override fun reread() { seenAt = 0; look() }
@@ -317,7 +318,7 @@ internal class MainActivity : AppCompatActivity(), Host {
             first?.job != null -> emblem(first.job); else -> at?.way?.let { Shape(Kind.GLYPH, it) } ?: Shape(Kind.SPHERE)
         }
         val closed = BooleanArray(Way.values().size) { s.off(Way.values()[it]) && !s.stopped }; val used = BooleanArray(Way.values().size) { shot.used(Way.values()[it]) }
-        ui.pearl.change { this.shape = shape; closed.copyInto(off); used.copyInto(atWork) }
+        ui.pearl.change { this.shape = shape; ways(closed, used) }
     }
 
     /** Builds a group again only when what it shows has changed. */

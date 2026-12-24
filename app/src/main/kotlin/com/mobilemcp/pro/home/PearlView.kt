@@ -18,6 +18,7 @@ import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import android.opengl.GLUtils
 import android.util.AttributeSet
+import android.view.Choreographer
 import android.view.MotionEvent
 import android.view.Surface
 import androidx.core.graphics.PathParser
@@ -28,13 +29,17 @@ import javax.microedition.khronos.egl.EGL10
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.egl.EGLDisplay
 import javax.microedition.khronos.opengles.GL10
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
-/** Shows [PearlScene] on the graphics chip at the screen's own rate, and turns touch and tilt into light and movement. */
+/**
+ * Shows [PearlScene] on the graphics chip, and turns touch and tilt into light and movement. It draws at the screen's own rate
+ * while anything happens; left alone, it draws only the frames the scene still needs, so an open app costs less battery.
+ */
 internal class PearlView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(context, attrs), GLSurfaceView.Renderer, SensorEventListener {
     private val scene = PearlScene()
     private val still = !ValueAnimator.areAnimatorsEnabled()
@@ -52,9 +57,13 @@ internal class PearlView(context: Context, attrs: AttributeSet? = null) : GLSurf
     private var downX = 0f; private var downY = 0f; private var lastX = 0f; private var lastY = 0f; private var moved = false; private var rolled = 0f
     var onCore: () -> Unit = {}
     var onRoll: () -> Unit = {}
-    /** Frames a second and the milliseconds of work in one, once a second; null when nobody looks. */
-    @Volatile var meter: ((Int, Float) -> Unit)? = null
-    private var work = 0L
+    /** Frames a second, and whether the scene rests, once a second; null when nobody looks. */
+    @Volatile var meter: ((Int, Boolean) -> Unit)? = null
+    /** The frames a second asked for now, 0 for all of them, and how the slower ones are timed: on the first refresh after most of the wait. */
+    @Volatile private var rate = 0; private var shown = false; private var tiltX = 0f; private var tiltY = 0f
+    private val beat = object : Choreographer.FrameCallback {
+        override fun doFrame(at: Long) { val r = rate; if (r > 0 && shown) { requestRender(); Choreographer.getInstance().postFrameCallbackDelayed(this, 1000L / r - 4) } }
+    }
 
     init {
         isClickable = true
@@ -69,6 +78,18 @@ internal class PearlView(context: Context, attrs: AttributeSet? = null) : GLSurf
 
     /** All changes reach the scene on its own thread. */
     fun change(what: PearlScene.() -> Unit) { queueEvent { scene.what(); if (still) scene.move(1f, true) }; requestRender() }
+    fun wake() { change { wake() } }
+
+    /** Draws without a pause, or [next] frames a second, and tells the screen so it can slow down too. Runs on the drawing thread. */
+    private fun slow(next: Int) {
+        rate = next; renderMode = if (next == 0) RENDERMODE_CONTINUOUSLY else RENDERMODE_WHEN_DIRTY; ask()
+        post { Choreographer.getInstance().removeFrameCallback(beat); if (next > 0) beat.doFrame(0) }
+    }
+    /** Asks for the fastest rate this screen has, or the slower one in use; Android may still choose another. */
+    private fun ask() {
+        val best = if (rate > 0) rate.toFloat() else display?.supportedModes?.maxOfOrNull { it.refreshRate } ?: 120f
+        runCatching { holder.surface.takeIf { it.isValid }?.setFrameRate(best, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT) }
+    }
 
     fun arrange(scale: Float, left: Float, top: Float) {
         queueEvent { if (still || goal == null) { this.scale = scale; this.left = left; this.top = top }; goal = floatArrayOf(scale, left, top) }; requestRender()
@@ -79,15 +100,17 @@ internal class PearlView(context: Context, attrs: AttributeSet? = null) : GLSurf
     }
 
     override fun onResume() {
-        super.onResume(); last = 0
+        super.onResume(); shown = true; last = 0; wake()
         if (!still) sensors?.getDefaultSensor(Sensor.TYPE_GRAVITY)?.let { sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
     }
-    override fun onPause() { sensors?.unregisterListener(this); super.onPause() }
+    override fun onPause() { shown = false; sensors?.unregisterListener(this); super.onPause() }
 
     /** Tilting the phone moves the light, as it would over real shell. */
     override fun onSensorChanged(e: SensorEvent) {
         val x = (e.values[0] * -0.16f - 0.2f).coerceIn(-1f, 1f); val y = ((e.values[1] - 7.5f) * 0.14f - 0.4f).coerceIn(-1f, 1f)
-        queueEvent { if (!scene.touching) { scene.lightToX = x; scene.lightToY = y } }
+        // A hand is never quite still; only a real tilt wakes the scene, and only for a moment.
+        val woke = abs(x - tiltX) + abs(y - tiltY) > 0.12f; if (woke) { tiltX = x; tiltY = y }
+        queueEvent { if (!scene.touching) { scene.lightToX = x; scene.lightToY = y }; if (woke) scene.wake(1.5f) }
     }
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
@@ -148,15 +171,12 @@ internal class PearlView(context: Context, attrs: AttributeSet? = null) : GLSurf
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
-        GLES20.glViewport(0, 0, width, height); last = 0
-        // Ask for the fastest rate this screen has; Android may still choose a slower one.
-        val best = display?.supportedModes?.maxOfOrNull { it.refreshRate } ?: 120f
-        runCatching { holder.surface.takeIf { it.isValid }?.setFrameRate(best, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT) }
+        GLES20.glViewport(0, 0, width, height); last = 0; ask()
     }
 
     override fun onDrawFrame(gl: GL10?) {
         val now = System.nanoTime(); val gap = if (last == 0L) 8.3f else (now - last) / 1e6f; last = now
-        if (still) scene.move(1f, true) else min(2.5f, gap / 16.67f).let { scene.move(it); glide(it) }
+        if (still) scene.move(1f, true) else min(2.5f, gap / 16.67f).let { scene.move(it, seconds = gap / 1000); glide(it) }
         scene.draw()
         buffer.clear(); buffer.put(scene.data, 0, scene.used * PearlScene.STRIDE); buffer.flip()
         val w = max(1, width).toFloat(); val h = max(1, height).toFloat()
@@ -164,12 +184,13 @@ internal class PearlView(context: Context, attrs: AttributeSet? = null) : GLSurf
         GLES20.glUniform4f(place, scale * 2 / w, -scale * 2 / h, left * 2 / w - 1, 1 - top * 2 / h)
         GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, scene.used * PearlScene.STRIDE * 4, buffer, GLES20.GL_STREAM_DRAW)
         GLES20.glDrawElements(GLES20.GL_TRIANGLES, scene.used * 6, GLES20.GL_UNSIGNED_SHORT, 0)
+        if (!still && scene.need != rate) slow(scene.need)
         val watch = meter
-        if (watch == null) { frames = 0; since = now; work = 0; return }
-        frames++; work += System.nanoTime() - now
+        if (watch == null) { frames = 0; since = now; return }
+        frames++
         if (now - since > 1_000_000_000L) {
-            val fps = Math.round(frames * 1e9f / (now - since)); val each = work / 1e6f / frames; frames = 0; since = now; work = 0
-            post { watch(fps, each) }
+            val fps = Math.round(frames * 1e9f / (now - since)); frames = 0; since = now
+            val rests = rate == 30; post { watch(fps, rests) }
         }
     }
 
