@@ -51,7 +51,7 @@ Of the 9 long runs across apps, 7 failed:
 
 1. Exact work belongs in the program. Files and sentences came right with the same model.
 2. Choosing between two similar values stays with the model, and E4B is wrong too often there. A sum built on such a value is wrong however well it is typed.
-3. **For the owner to decide:**
+3. **For the owner to decide** (the owner chose C on 25 December):
    - **A, proposed:** the program holds the steps of known tasks, and the local model only picks the task, fills in its words and answers short questions. That is what both E4B and Nano do well, and chains of steps (`job_run`) and saved processes already exist in AI Connector.
    - **B:** one more round in the cloud, in which the model can no longer tap digits one at a time and must choose between similar values on a line. It may repair the sums. The choice of the value is the harder half.
    - **C:** pause phase 5 until a better model fits on the phone.
