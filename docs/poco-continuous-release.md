@@ -44,10 +44,10 @@ After an Android boot or a Wi-Fi return, POCO waits for an addressed Wi-Fi netwo
 Inspect nonempty files in `~/AI-Workspace/Releases/ci/<full-source-sha>/` including build.log, signed.sha256 and deploy.receipt. Preserve prior receipts privately before writing another. Check the signed APK against the accepted digest and certificate. When fresh device reconciliation is needed, give `verify` the **original release commit**, in a checkout of main that contains it:
 
 ```sh
-# Example for 5.4.1
-bash tools/poco-release.sh verify 4930e309ece3bf996afb0e0c7f85fdd58d3ef306
+# Example for 5.5.0
+bash tools/poco-release.sh verify d48975e388b8dd6d86376c44ec554b7319450580
 ```
 
 Use main's script. The one in 4930e30 and older commits still asks for the NOVA 5.2.7 APK, which was deleted on 24 December 2026, so the workflow runs of those commits cannot be repeated either.
 
-This checks the existing installation and writes verify.receipt without installing. With a missing original checksum, verify compares the surviving signed artifact with installed bytes. Reconcile independent evidence before inferring success. A failed workflow can still have installed successfully, as happened on 128. Never repeat an installation merely to recreate a receipt. See [release history](rebirth.md) and the [current handoff](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md).
+This checks the existing installation and writes verify.receipt without installing. With a missing original checksum, verify compares the surviving signed artifact with installed bytes. Reconcile independent evidence before inferring success. A failed workflow can still have installed successfully, as happened on 128. When only the install step failed because ADB was off, as on 25 December 2026 without Wi-Fi, the signed file is still there: once ADB is back, run `bash tools/poco-release.sh install` in a clean checkout of the same commit, through `poco-job` so that a dropped connection does not end it. Never repeat an installation merely to recreate a receipt. See [release history](rebirth.md) and the [current handoff](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md).
