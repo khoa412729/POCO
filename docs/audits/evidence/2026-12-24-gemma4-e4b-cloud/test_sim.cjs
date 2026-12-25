@@ -1,3 +1,4 @@
+process.env.RUN_SET='test';
 // A scripted player instead of a model: every task can be solved on the simulated phone, and a wrong answer does not pass.
 const assert=require('assert'),os=require('os'),fs=require('fs'),path=require('path');const {one}=require('./tasks.cjs'),{makePhone,calcValue}=require('./phone_sim.cjs');const {E,specs}=require('./lib.cjs');const out=fs.mkdtempSync(path.join(os.tmpdir(),'simtest-'));
 // play: list of [tool, args] or a function (last result) -> [tool, args]; the model stops after the list

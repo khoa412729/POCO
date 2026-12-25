@@ -1,3 +1,4 @@
+process.env.RUN_SET='test';
 // The exact parts are checked without a model; a scripted player shows that every task can be solved with them on the simulated phone.
 const assert=require('assert'),os=require('os'),fs=require('fs'),path=require('path');const {partsOf,firstSentence,fill,sortLines}=require('./exact_tools.cjs'),{one,specs}=require('./trial.cjs');
 const out=fs.mkdtempSync(path.join(os.tmpdir(),'exact-'));const num=l=>partsOf(l,'number'),code=l=>partsOf(l,'code');
