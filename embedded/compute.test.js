@@ -7,10 +7,14 @@ const net=require('node:net');
 const os=require('node:os');
 const path=require('node:path');
 const {once}=require('node:events');
-const {spawn}=require('node:child_process');
+const {spawn,spawnSync}=require('node:child_process');
 const {setTimeout:sleep}=require('node:timers/promises');
 const {Server,utils}=require('ssh2');
 
+// ssh2 makes a key that it cannot read once in about two hundred.
+function keyPair() {
+  for(;;){const pair=utils.generateKeyPairSync('ed25519');if(!(utils.parseKey(pair.private) instanceof Error))return pair;}
+}
 async function setup(t,{jobs=true}={}) {
   const home=fs.mkdtempSync(path.join(os.tmpdir(),'pc-'));
   const at=(...names)=>path.join(home,...names);
@@ -21,13 +25,14 @@ async function setup(t,{jobs=true}={}) {
   fs.copyFileSync(path.join(__dirname,'work.cjs'),at('app/work.cjs'));
   fs.symlinkSync(path.join(__dirname,'compute.cjs'),at('app/compute/compute.cjs'));
   fs.writeFileSync(at('app/poco-android.cjs'),'exports.identity=()=>"";exports.call=async()=>({data:{terminal:{resume:false}}});');
-  const host=utils.generateKeyPairSync('ed25519');
-  fs.writeFileSync(at('.nova-debian/client'),utils.generateKeyPairSync('ed25519').private,{mode:0o600});
+  const host=keyPair();
+  fs.writeFileSync(at('.nova-debian/client'),keyPair().private,{mode:0o600});
 
   const env={HOME:home,PATH:at('bin')+':'+process.env.PATH,LANG:'C.UTF-8'};
-  const clients=new Set(),commands=[],forwards=[];
+  const clients=new Set(),commands=[],forwards=[],logins=[];
   const server=new Server({hostKeys:[host.private]},client=>{
     clients.add(client);
+    client.on('ready',()=>logins.push(client));
     const listeners=[],pipes=[];
     client.on('error',()=>{});
     client.on('close',()=>{clients.delete(client);for(const x of listeners)x.close();for(const x of pipes)x.destroy();});
@@ -87,8 +92,20 @@ async function setup(t,{jobs=true}={}) {
     child.stdin.end(JSON.stringify(request));
     return JSON.parse((await child.done).out);
   };
+  // The app's own questions: one request a line, one answer a line, all to one process.
+  const watch=()=>{
+    const child=poco('--watch');
+    let answered=0;
+    child.asks=async request=>{
+      child.stdin.write(JSON.stringify(request)+'\n');
+      const at=answered++;
+      while(child.out.split('\n').length<at+2){assert.equal(child.exitCode,null,child.out+child.err);await sleep(5);}
+      return JSON.parse(child.out.split('\n')[at]);
+    };
+    return child;
+  };
   const until=async check=>{for(let i=0;i<500;i++){const value=check();if(value)return value;await sleep(10);}assert.fail('never happened: '+check);};
-  return {home,at,server,cut,commands,forwards,poco,ask,records,record,until};
+  return {home,at,server,cut,commands,forwards,logins,poco,ask,watch,records,record,until};
 }
 const LINES='echo run >> runs; for i in 1 2 3 4 5 6 7 8; do echo line $i; echo note $i >&2; sleep .1; done; exit 4';
 const all=word=>[1,2,3,4,5,6,7,8].map(i=>word+' '+i+'\n').join('');
@@ -282,5 +299,65 @@ test('the way to Android comes back with the connection',async t=>{
   assert.equal(g.forwards.length,2);
   assert.equal(new Set(g.forwards).size,1);
   assert.equal(fs.existsSync(path.dirname(g.forwards[0])),false);
+});
+test('the app asks everything over one login',async t=>{
+  const g=await setup(t),line=g.watch();
+  for(let i=0;i<3;i++){
+    const seen=await line.asks({action:'probe'});
+    assert.match(seen.stdout,/^\w+\n\S+\n[0-9a-f-]{36}\n/);
+  }
+  assert.deepEqual(await line.asks({action:'exec',command:'echo hi; exit 3',direct:true}),{exit_code:3,signal:null,stdout:'hi\n',stderr:''});
+  assert.equal(g.logins.length,1);
+  line.stdin.end();
+  assert.equal((await line.done).code,0);
+});
+test('a lost login is replaced and the question gets its answer',async t=>{
+  const g=await setup(t),line=g.watch();
+  await line.asks({action:'probe'});
+  g.cut();
+  assert.match((await line.asks({action:'probe'})).stdout,/[0-9a-f-]{36}/);
+  assert.equal(g.logins.length,2);
+});
+test('a login that went silent is replaced',async t=>{
+  const g=await setup(t),line=g.watch();
+  await line.asks({action:'probe'});
+  g.logins[0]._sock.pause();
+  const start=performance.now();
+  assert.match((await line.asks({action:'probe'})).stdout,/[0-9a-f-]{36}/);
+  assert.ok(performance.now()-start<6000);
+  assert.equal(g.logins.length,2);
+});
+test('a command that was sent is not sent again',async t=>{
+  const g=await setup(t),line=g.watch();
+  await line.asks({action:'probe'});
+  const reply=line.asks({action:'exec',command:'echo run >> runs; sleep 5',direct:true});
+  await g.until(()=>fs.existsSync(g.at('runs')));
+  g.cut();
+  assert.equal((await reply).error,'COMMAND_OUTCOME_UNKNOWN');
+  assert.equal((await line.asks({action:'exec',command:'cat runs',direct:true})).stdout,'run\n');
+});
+test('a guest that is gone is told as before, and found again',async t=>{
+  const g=await setup(t),line=g.watch();
+  await line.asks({action:'probe'});
+  const {port}=g.server.address();
+  g.server.close();
+  g.cut();
+  assert.equal((await line.asks({action:'probe'})).error,'ECONNREFUSED');
+  assert.equal((await line.asks({action:'probe'})).error,'ECONNREFUSED');
+  g.server.listen(port,'127.0.0.1');
+  await once(g.server,'listening');
+  assert.equal(typeof (await line.asks({action:'probe'})).stdout,'string');
+});
+test('a key that cannot be read is not kept',t=>{
+  const home=fs.mkdtempSync(path.join(os.tmpdir(),'pc-'));
+  t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
+  const {status,stdout,stderr}=spawnSync(process.execPath,['-e',`
+    const {utils}=require('ssh2'),make=utils.generateKeyPairSync;let made=0;
+    utils.generateKeyPairSync=(...args)=>made++?make(...args):{private:'-----BEGIN OPENSSH PRIVATE KEY-----\\nAAAA\\n-----END OPENSSH PRIVATE KEY-----\\n'};
+    require('./compute.cjs').perform({action:'identity'}).then(r=>console.log(made>1,r.public_key));`],
+    {cwd:__dirname,env:{...process.env,HOME:home},encoding:'utf8'});
+  assert.equal(status,0,stderr);
+  assert.match(stdout,/^true ssh-ed25519 /);
+  assert.ok(!(utils.parseKey(fs.readFileSync(path.join(home,'.nova-debian/client'))) instanceof Error));
 });
 });
