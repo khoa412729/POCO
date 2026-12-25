@@ -52,6 +52,15 @@ class HomeTest {
         assertFalse("android.intent.action.SEND" in SourceScan.manifest())
         assertTrue("\"image_ocr\"->" in SourceScan.source("NativeCapabilities.kt"))
     }
+    /** Android keeps a notification entry until the app deletes it, so a removed feature would stay in the owner's settings. */
+    @Test fun removedFeaturesLeaveNoNotificationEntry() {
+        val start = SourceScan.block("ConnectionForegroundService.kt", "private fun createNotificationChannel()")
+        assertTrue("notificationManager.deleteNotificationChannel(" in start)
+        for (id in listOf("production_vision", "projection_lab")) {
+            assertTrue(id, "\"$id\"" in start)
+            assertEquals(id, 1, SourceScan.all().values.sumOf { it.split("\"$id\"").size - 1 })
+        }
+    }
     @Test fun aMissingDebianIsNotAFault() {
         val s = state(well.copy(debianConfigured = false, debian = "idle"))
         assertFalse(s.off(Way.DEBIAN)); assertEquals("Chưa cài", s.mark(Way.DEBIAN)); assertEquals("Sẵn sàng", s.home().title)
