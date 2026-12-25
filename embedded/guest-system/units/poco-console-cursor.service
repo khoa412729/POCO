@@ -1,0 +1,15 @@
+[Unit]
+Description=POCO: stop the text console's cursor from blinking
+Documentation=https://github.com/khoa412729/POCO/blob/main/embedded/README.md#guest-system-settings
+# Nobody watches this console, and each blink is a drawing for the virtual screen that
+# keeps the phone's processor busy for a tenth of a second, five times a second.
+# The console takes over the screen only after systemd-tmpfiles has run.
+After=getty@tty1.service
+ConditionPathIsReadWrite=/sys/class/graphics/fbcon/cursor_blink
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'echo 0 > /sys/class/graphics/fbcon/cursor_blink'
+
+[Install]
+WantedBy=multi-user.target

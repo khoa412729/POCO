@@ -18,7 +18,7 @@ done
 install -m 0644 "$here/units/poco-clock-epoch.service" "$here/units/poco-clock-epoch.timer" \
   "$here/units/poco-shutdown-sync.service" "$here/units/poco-adb-connect.service" \
   "$here/units/poco-claude-remote.service" "$here/units/poco-codex-remote.service" \
-  "$here/units/poco-jobs.service" /etc/systemd/system/
+  "$here/units/poco-jobs.service" "$here/units/poco-console-cursor.service" /etc/systemd/system/
 install -m 0755 "$here/job/poco-job" /usr/local/bin/
 
 conf=/etc/avahi/avahi-daemon.conf
@@ -40,7 +40,7 @@ else
 fi
 
 systemctl daemon-reload
-systemctl enable --now poco-clock-epoch.timer
+systemctl enable --now poco-clock-epoch.timer poco-console-cursor.service
 systemctl enable poco-shutdown-sync.service poco-adb-connect.service poco-jobs.service
 install -d -m 0755 /usr/local/lib/poco
 install -m 0755 "$here/claude-remote/poco-claude-remote" "$here/codex-remote/poco-codex-remote" /usr/local/lib/poco/
