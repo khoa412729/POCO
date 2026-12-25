@@ -22,7 +22,7 @@ internal class ToolsPage(host: Host) : Page(host) {
         top.fill("${d?.files}") {
             addView(kit.section("Tệp"))
             plate {
-                put(kit.row(R.drawable.ic_files, "Tệp", d?.let { if (it.files == 0) "Chưa có tệp nào" else "${it.files} tệp AI đọc được" }) { open(Place.FILES) })
+                put(kit.row(R.drawable.ic_files, "Xem và chép tệp", d?.let { if (it.files == 0) "Chưa có tệp nào" else "${it.files} tệp AI đọc được" }) { open(Place.FILES) })
             }
         }
         val vm = status?.getAsJsonObject("terminal"); val usable = vm?.yes("available") == true; val peer = PeerWords(status?.getAsJsonObject("peer_relay"))

@@ -38,6 +38,12 @@ class HomeTest {
         val layout = SourceScan.resource("layout/activity_main.xml")
         for (name in HomeState.NAMES.values) assertTrue(name, "android:text=\"$name\"" in layout)
     }
+    @Test fun `a part with one row does not say its name twice`() {
+        val page = SourceScan.source("ToolsPage.kt")
+        assertTrue("section(\"Tệp\")" in page)
+        assertFalse("kit.row(R.drawable.ic_files, \"Tệp\"" in page)
+    }
+
     /** The AI still reads pictures with image_ocr; the owner has no use for a button. */
     @Test fun readingPicturesHasNoButton() {
         val pages = SourceScan.all().filterKeys { it.endsWith("Page.kt") || it == "MainActivity.kt" }
