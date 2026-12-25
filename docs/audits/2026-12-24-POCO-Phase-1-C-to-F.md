@@ -31,6 +31,7 @@ The owner agreed to all of it, the research models and the Wild Rift pictures in
 | `Migration/termux-private/AI-Workspace/Sandbox`: DroidPilot and NOVA trees, probes, five clones of other projects | 0.3 GB | 3,515 source and text files, each compared, in `Checkpoints/old-sandbox-source-20261225.tar.xz` (2.7 MB); commit `64bf001` in `Migration/recovery/recovery/native.bundle` |
 | Runner installer, the runner's old NOVA checkout, two worktrees of 17 December, five stale worktree entries | 0.13 GB | Their commits are on main |
 | Research models and downloaded libraries in Debian, in the app's private folder, in `poco-npu` and in the test app | 14.7 GB | Code, logs, receipts, `p17-small`, `sk17.tar`, the small native tools with their libraries, probe v20. A new trial downloads the models again and rebuilds them |
+| Test app `local.poco.research` v20 with its data: about 3,700 raw request, answer, task and checkpoint files | 80 MB | Its APK in `Knowledge/Local-Intelligence/research-v20`. 186 of its 198 tasks are also in `research-local-intelligence-20261221`; the raw files of the other 12 are gone |
 | 2,162 Wild Rift pictures under `acceptance-runs` | 0.6 GB | JSON receipts and scripts. The receipt of 17 December counts 1,304 accepted pictures in Google Drive |
 | Test files on Android: Shizuku, probes, NOVA screen dumps and pictures, empty folders in Download | 21 MB | `poco-avf-vision-*` in Download, last used on 23 December |
 | Settings of the app-updates pages that 5.5.0 removed | 3 KB | Their text, in the receipt |
