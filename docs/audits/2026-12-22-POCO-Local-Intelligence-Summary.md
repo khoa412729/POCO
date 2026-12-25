@@ -91,7 +91,7 @@ Finished runs since 21 December, on several versions of the tools. These are cou
 | NPU build, compile and run | [NPU record][npu], `evidence/2026-12-22-npu-aot/` |
 | Gemma 4 trials, the simulated phone and the exact tools | [first record][e4b], `evidence/2026-12-24-gemma4-e4b-cloud/`; [second record][exact], `evidence/2026-12-25-gemma4-e4b-tools/` |
 | Earlier research by ChatGPT | [evidence map][map] and the records it lists |
-| On the phone | Research app `local.poco.research` v20, raw runs in `research-local-intelligence-20261221/claude-s2`, small rebuild files and tools in `/data/local/tmp/poco-npu`. All models were [removed on 25 December](2026-12-24-POCO-Phase-1-C-to-F.md#25-december-leftovers-from-before-ai-connector) with the owner's agreement; a new trial downloads and rebuilds them |
+| On the phone | Raw runs in `research-local-intelligence-20261221/claude-s2`, small rebuild files and tools in `/data/local/tmp/poco-npu`. All models were [removed on 25 December](2026-12-24-POCO-Phase-1-C-to-F.md#25-december-leftovers-from-before-ai-connector) with the owner's agreement; a new trial downloads and rebuilds them. The research app `local.poco.research` was uninstalled the same day; its v20 APK is in `Knowledge/Local-Intelligence/research-v20` in Debian |
 
 Tests that need no phone: `node test_steps.cjs` (26), `test_screen.cjs` (11), `test_grounding.cjs` (13), `test_specs.cjs` (7), `test_tap.cjs` (12), `test_tools_e.cjs` (8), `test_sim.cjs` (13), `test_tools.cjs` (21).
 
