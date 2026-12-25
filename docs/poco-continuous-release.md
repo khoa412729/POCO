@@ -9,11 +9,11 @@
 ```sh
 git ls-remote origin refs/heads/main refs/heads/rebirth
 gh run list -R khoa412729/POCO
-gh run view 51611568496 -R khoa412729/POCO --json headSha,status,conclusion,jobs
-gh api repos/khoa412729/POCO/actions/runs/51611568496 --jq '[.run_attempt,.status,.conclusion]'
+gh run view 51728605778 -R khoa412729/POCO --json headSha,status,conclusion,jobs
+gh api repos/khoa412729/POCO/actions/runs/51728605778 --jq '[.run_attempt,.status,.conclusion]'
 ```
 
-The example is the release that installed 5.4.1; the [current handoff](rebirth.md#current-handoff) names the one installed now, and the [archive](archive/rebirth-handoffs.md) the earlier ones. Follow active jobs by ID. Check current runner registration, labels, Debian availability and service separately. A queued smoke does not invalidate an installed release. Preserve runner work, the Terminal task, VM state and private records.
+The example is the release that installed 5.5.1; the [current handoff](rebirth.md#current-handoff) names the one installed now, and the [archive](archive/rebirth-handoffs.md) the earlier ones. Follow active jobs by ID. Check current runner registration, labels, Debian availability and service separately. A queued smoke does not invalidate an installed release. Preserve runner work, the Terminal task, VM state and private records.
 
 ## Runner recovery after a guest restart
 
@@ -44,8 +44,8 @@ After an Android boot or a Wi-Fi return, POCO waits for an addressed Wi-Fi netwo
 Inspect nonempty files in `~/AI-Workspace/Releases/ci/<full-source-sha>/` including build.log, signed.sha256 and deploy.receipt. Preserve prior receipts privately before writing another. Check the signed APK against the accepted digest and certificate. When fresh device reconciliation is needed, give `verify` the **original release commit**, in a checkout of main that contains it:
 
 ```sh
-# Example for 5.5.0
-bash tools/poco-release.sh verify d48975e388b8dd6d86376c44ec554b7319450580
+# Example for 5.5.1
+bash tools/poco-release.sh verify bcbaac1cb03353ef81b6f79575ca49778725c6f6
 ```
 
 Use main's script. The one in 4930e30 and older commits still asks for the NOVA 5.2.7 APK, which was deleted on 24 December 2026, so the workflow runs of those commits cannot be repeated either.
