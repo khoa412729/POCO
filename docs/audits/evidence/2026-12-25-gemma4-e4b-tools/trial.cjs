@@ -24,7 +24,7 @@ specs.t6_second=(run,o)=>{const s=t3(run,o);return {...s,name:'t6_second',
   oracle:async ctx=>{const f=await read(ctx,'page.txt'),want='second=We provide a web service on the example domain hosts to provide basic information on the purpose of the domain.';return {pass:f.trim()===want,expected:want,file:f}}}};
 for(const n of Object.keys(specs))specs[n]=wrap(specs[n]);
 const {one:run}=require(SIM+'tasks.cjs');
-const one=async(kind,model,task,i,out)=>{now.model=model;now.kind=kind;now.asks=0;const s=await run(kind,model,task,i,out);s.asks=now.asks;fs.writeFileSync(path.join(out,kind+'-'+task+'-'+i,'summary.json'),JSON.stringify(s,null,1));return s};
+const one=async(kind,model,task,i,out)=>{now.model=model;now.kind=kind;now.asks=0;const s=await run(kind,model,task,i,out,{max_out:600});s.asks=now.asks;fs.writeFileSync(path.join(out,kind+'-'+task+'-'+i,'summary.json'),JSON.stringify(s,null,1));return s};
 module.exports={one,specs};
 if(require.main===module)(async()=>{const [file,label,threads,out,list]=process.argv.slice(2);const dir=path.join(out,label);fs.mkdirSync(dir,{recursive:true});const m=openModel(process.env.PY||'python3',file,threads,process.env.CTX||12288,path.join(dir,'model.log'));await m.up;
   for(const x of list.split(',')){const [kind,task,i]=x.split(':');if(fs.existsSync(path.join(dir,kind+'-'+task+'-'+i,'summary.json')))continue;const s=await one(kind,m,task,Number(i),dir);console.log(label,kind,task,i,s.pass?'PASS':'fail',s.end,'calls',s.calls,'s',s.s,JSON.stringify(s.file).slice(0,200))}m.stop();process.exit(0)})();

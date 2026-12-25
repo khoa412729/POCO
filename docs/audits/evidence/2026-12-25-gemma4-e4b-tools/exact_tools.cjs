@@ -34,8 +34,8 @@ function exact(base,ask){const get=n=>base.find(t=>t.name===n);const values=ctx=
   // On a screen with its own number keys only numbers can be tapped. A kept value with letters then stands for the only number of its line,
   // and from there on the name holds that number. A kept value beside another number needs a sign between them.
   const keypad=ctx=>{const s=ctx.state.screen;return !!s&&[...'0123456789'].every(d=>s.items.some(x=>x.label===d))};
-  const asKeys=(keys,ctx)=>{const notes=[],text=String(keys??'');const m=text.match(/(\{[^{}]+\})\s*[\d{]|\d\s*(\{[^{}]+\})/);
-    if(m)return {error:'There is no sign between '+(m[1]||m[2])+' and the number beside it. Nothing was tapped. Write every sign of the expression, for example * or +.'};
+  const asKeys=(keys,ctx)=>{const notes=[],text=String(keys??'');const open=text.replace(/(\{[^{}]+\})\s*(?=[\d{])/g,'$1 ? ').replace(/(\d)\s*(?=\{)/g,'$1 ? ');
+    if(open!==text)return {error:'A sign is missing where ? stands: '+norm(open)+' Nothing was tapped. Call again with the sign in place of ?.'};
     for(const [,n] of text.matchAll(/\{([^{}]+)\}/g)){const k=norm(n),v=values(ctx)[k];if(v===undefined||!letter.test(v))continue;const line=lines(ctx)[k],p=[...new Set(partsOf(line,'number'))];
       if(p.length!==1)return {error:'Only numbers and signs can be tapped here, but {'+k+'} is '+JSON.stringify(v)+(p.length?', and its line has several numbers: '+p.join(' | ')+'. Type the one needed.':', without a number.')+' Nothing was tapped.'};
       values(ctx)[k]=p[0];notes.push('{'+k+'} is now '+p[0]+', the only number in '+JSON.stringify(line)+'.')}
