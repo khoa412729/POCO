@@ -22,13 +22,16 @@ internal object Connectivity {
     // Wi-Fi transport, and whether such a network is addressed. Android reverts Wireless
     // debugging written while Wi-Fi is still joining; Internet validation is not required,
     // so a hotspot or LAN without Internet is ready once it has an address.
+    // Each connection has its own number, so the same network after a drop has another one.
+    private class Wifi(val networks: Set<Long>, val current: Long?)
     @Suppress("DEPRECATION")
-    private fun wifi(c: Context): Pair<Boolean, Boolean> {
-        val cm = c.getSystemService(ConnectivityManager::class.java) ?: return false to false
+    private fun wifi(c: Context): Wifi {
+        val cm = c.getSystemService(ConnectivityManager::class.java) ?: return Wifi(emptySet(), null)
         val networks = cm.allNetworks.filter {
             cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
         }
-        return networks.isNotEmpty() to networks.any { cm.getLinkProperties(it)?.linkAddresses?.isNotEmpty() == true }
+        val ready = networks.filter { cm.getLinkProperties(it)?.linkAddresses?.isNotEmpty() == true }
+        return Wifi(networks.map { it.networkHandle }.toSet(), (ready.find { it == cm.activeNetwork } ?: ready.firstOrNull())?.networkHandle)
     }
     private fun phase(c: Context) = prefs(c).getString("restore_phase", null) ?: "none"
     private fun record(c: Context, phase: String) {
@@ -40,28 +43,38 @@ internal object Connectivity {
 
     @Synchronized fun configure(c: Context, enabled: Boolean) {
         prefs(c).edit().putBoolean("autonomous", enabled).remove("restore_phase").putInt("handled_boot", boot(c))
-            .putBoolean("was_wireless", wireless(c) == true).putBoolean("wifi_return", false).apply()
+            .putBoolean("wifi_return", false).apply()
+        remember(c, WirelessMemory(wireless(c) == true, wifi(c).current ?: 0))
     }
 
-    private fun policy(c: Context): ConnectivityPolicy {
+    private fun policy(c: Context, wifi: Wifi = wifi(c)): ConnectivityPolicy {
         val p = prefs(c)
-        val (wifi, ready) = wifi(c)
         return ConnectivityPolicy(p.getBoolean("autonomous", false), p.getBoolean("reconnect", false),
-            wifi, wireless(c), episodeOpen(c),
-            EmbeddedShell.status()["connected"].asBoolean, ready)
+            wifi.networks.isNotEmpty(), wireless(c), episodeOpen(c),
+            EmbeddedShell.status()["connected"].asBoolean, wifi.current != null)
     }
 
     // In memory: a restarted POCO may retry at once or confirm one tick later, which is harmless.
     @Volatile private var retryAt = 0L
     @Volatile private var seenOn = false
+    @Volatile private var offSince = 0L
+    private fun memory(c: Context) = prefs(c).let {
+        WirelessMemory(it.getBoolean("was_wireless", false), it.getLong("wireless_network", 0), offSince)
+    }
+    private fun remember(c: Context, m: WirelessMemory) {
+        val saved = memory(c)
+        offSince = m.offSince
+        if (saved.on != m.on || saved.network != m.network)
+            prefs(c).edit().putBoolean("was_wireless", m.on).putLong("wireless_network", m.network).apply()
+    }
+    private fun unread() { seenOn = false; offSince = 0 }
     private fun episodeOpen(c: Context) = prefs(c).let {
         it.getBoolean("wifi_return", false) || it.getInt("handled_boot", -1) != boot(c) || phase(c) == "rearming"
     }
     // Ends the recovery episode. Keep was_wireless after giving up so a later Wi-Fi return opens a new one.
-    private fun closeEpisode(c: Context, on: Boolean) {
-        val p = prefs(c)
-        p.edit().putInt("handled_boot", boot(c)).putBoolean("wifi_return", false).putInt("restore_attempts", 0)
-            .putBoolean("was_wireless", on || p.getBoolean("was_wireless", false)).apply()
+    private fun closeEpisode(c: Context, on: Boolean, network: Long) {
+        prefs(c).edit().putInt("handled_boot", boot(c)).putBoolean("wifi_return", false).putInt("restore_attempts", 0).apply()
+        remember(c, memory(c).closed(on, network))
     }
     private fun attempts(c: Context) = prefs(c).let {
         if (it.getInt("restore_attempts_boot", -1) == boot(c)) it.getInt("restore_attempts", 0) else 0
@@ -69,13 +82,14 @@ internal object Connectivity {
 
     @Synchronized fun prepare(c: Context, explicit: Boolean = false): ConnectivityPolicy {
         val p = prefs(c)
-        val state = policy(c)
+        val wifi = wifi(c)
+        var state = policy(c, wifi)
         if (!state.enabled || !state.pairedReconnect) {
-            seenOn = false
+            unread()
             return state
         }
         if (!state.wifi) {
-            seenOn = false
+            unread()
             if (p.getBoolean("was_wireless", false) && !p.getBoolean("wifi_return", false))
                 p.edit().putBoolean("wifi_return", true).apply()
             return state
@@ -83,14 +97,21 @@ internal object Connectivity {
         // A reading from before this connection must not confirm the next episode. An explicit
         // restore still writes on a joining network: the owner asked, Android decides.
         if (state.wireless == null || (!state.wifiReady && !explicit)) {
-            seenOn = false
+            unread()
             return state
         }
         val now = android.os.SystemClock.elapsedRealtime()
+        val network = wifi.current ?: 0
+        val reading = memory(c).read(state.wireless == true, wifi.networks, network, now)
+        if (reading.changed && !state.pending) {
+            p.edit().putBoolean("wifi_return", true).apply()
+            state = state.copy(pending = true)
+        }
         val confirmed = seenOn && state.wireless == true
         seenOn = state.wireless == true
         val d = state.restoreDecision(phase(c), attempts(c), explicit, now >= retryAt, canWrite(c), confirmed)
-        if (!d.request) d.phase?.let { record(c, it) }
+        // An off that may yet be Android's is not written down as one.
+        if (!d.request && (d.phase != "off" || reading.settled)) d.phase?.let { record(c, it) }
         if (d.retryDelayMs > 0) retryAt = now + d.retryDelayMs
         var close = d.close
         if (d.request) {
@@ -99,14 +120,13 @@ internal object Connectivity {
             if (result == "denied") return state
             if (result == "rejected") close = state.pending
         }
-        val wasWireless = p.getBoolean("was_wireless", false)
         when {
-            close -> closeEpisode(c, state.wireless == true)
+            close -> closeEpisode(c, state.wireless == true, network)
             d.attempts != attempts(c) -> p.edit().putInt("restore_attempts", d.attempts)
                 .putInt("restore_attempts_boot", boot(c)).apply()
-            !state.pending && state.wireless != wasWireless && ConnectivityPolicy.tracksWireless(phase(c)) ->
-                p.edit().putBoolean("was_wireless", state.wireless == true).apply()
+            !state.pending && ConnectivityPolicy.tracksWireless(phase(c)) -> remember(c, reading.memory)
         }
+        if (d.request) offSince = 0
         return state
     }
 
@@ -139,7 +159,7 @@ internal object Connectivity {
         val phase = phase(c)
         if (phase in setOf("requested", "refresh_requested") || (fresh && phase == ConnectivityPolicy.REVERTED))
             record(c, "verified")
-        if (open && phase != "rearming") closeEpisode(c, true)
+        if (open && phase != "rearming") closeEpisode(c, true, wifi(c).current ?: 0)
     }
 
     @Synchronized fun disconnected(c: Context) {

@@ -10,6 +10,8 @@ internal object SourceScan {
         .associate { it.name to it.readText() }
     fun source(name: String) = files.getValue(name)
     fun all(): Map<String, String> = files
+    fun resource(name: String) = File(module, "src/main/res/$name").readText()
+    fun manifest() = File(module, "src/main/AndroidManifest.xml").readText()
     fun embedded(name: String) = File(module, "../embedded/$name").readText()
 
     /** The text from [start] to the closing bracket of the first `{` after it. */

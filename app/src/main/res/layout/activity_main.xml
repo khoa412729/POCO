@@ -20,7 +20,7 @@
     <LinearLayout android:id="@+id/screen" style="@style/HomeWay">
         <ImageView style="@style/HomeWayIcon" android:src="@drawable/home_screen" />
         <LinearLayout style="@style/HomeWayWords">
-            <TextView style="@style/HomeWayName" android:text="Màn hình" />
+            <TextView style="@style/HomeWayName" android:text="Trợ năng" />
             <TextView android:id="@+id/screenMark" style="@style/HomeWayMark" />
         </LinearLayout>
     </LinearLayout>

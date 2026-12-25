@@ -2,7 +2,7 @@ package com.mobilemcp.pro.service
 
 /**
  * Restore per boot or Wi-Fi return until Android is observed to keep Wireless debugging on.
- * A manual off on a live network, after the episode closed, stays off.
+ * A manual off on a live network, after the episode closed, stays off: see [WirelessMemory].
  */
 internal data class ConnectivityPolicy(
     val enabled: Boolean, val pairedReconnect: Boolean, val wifi: Boolean,
@@ -64,3 +64,27 @@ internal data class RestoreDecision(
     val request: Boolean = false, val phase: String? = null, val attempts: Int = 0,
     val close: Boolean = false, val retryDelayMs: Long = 0
 )
+
+/**
+ * What POCO remembers of Wireless debugging while no recovery episode is open. Android turns the
+ * setting off with every Wi-Fi drop, at times a moment before the drop itself can be read, and the
+ * phone may sleep through a drop and the return. So an off is the owner's only once it has lasted
+ * [SETTLE_MS] on the network ([network], Android's own number for it) where the setting was on.
+ */
+internal data class WirelessMemory(val on: Boolean = false, val network: Long = 0, val offSince: Long = 0) {
+    /** [changed]: Wi-Fi went and came back unseen, so the off is Android's. [settled]: it is the owner's. */
+    data class Reading(val memory: WirelessMemory, val changed: Boolean = false, val settled: Boolean = false)
+
+    fun read(on: Boolean, networks: Set<Long>, current: Long, now: Long): Reading {
+        if (on) return Reading(WirelessMemory(true, if (network in networks) network else current))
+        if (this.on && network != 0L && network !in networks) return Reading(copy(offSince = 0), changed = true)
+        val since = if (offSince == 0L) now else offSince
+        val settled = now - since >= SETTLE_MS
+        return Reading(copy(on = this.on && !settled, offSince = since), settled = settled)
+    }
+
+    /** After an episode, given up ones included: only another Wi-Fi network or return opens the next. */
+    fun closed(on: Boolean, network: Long) = WirelessMemory(on || this.on, network)
+
+    companion object { const val SETTLE_MS = 15_000L }
+}

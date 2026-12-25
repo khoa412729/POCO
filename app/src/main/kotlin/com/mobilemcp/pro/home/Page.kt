@@ -34,8 +34,6 @@ internal interface Host {
     fun steps(job: JobLine)
     fun sounds()
     fun folder()
-    /** Android's own picker, for a photo from the gallery. */
-    fun pick(then: (android.net.Uri) -> Unit)
     fun reread()
 }
 
@@ -86,7 +84,6 @@ internal abstract class Page(protected val host: Host) {
         put(kit.word(value, 16f).apply { setTextIsSelectable(true); setLineSpacing(kit.px(3), 1f) })
         put(kit.pills(kit.pill("Chép", main = true) { copied(title, value) }, kit.pill("Đóng") { host.close() }), 16)
     }
-    protected fun found(words: String) { if (words.isBlank()) { host.feel.play("need"); host.say("Không thấy chữ nào trong ảnh này.") } else { host.feel.play("done"); text("Chữ trong ảnh", words) } }
     /** Something slow to read, looked at beside the state of the phone, at most every [every] milliseconds and never twice at once. */
     protected inner class Beside<T>(private val every: Long, private val work: (Context) -> T?) {
         @Volatile var value: T? = null; private set

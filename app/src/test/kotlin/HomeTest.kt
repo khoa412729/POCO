@@ -31,6 +31,27 @@ class HomeTest {
         assertEquals("Từ xa chưa nối", two.title); assertEquals(Act.PAIR to Act.WIRELESS, two.first to two.second)
         assertTrue(two.sub, two.sub.endsWith(" ADB cũng chưa dùng được."))
     }
+    /** One name for one thing: on the home screen, in its headline and in Android's own settings. */
+    @Test fun theWayToTheScreenIsCalledByItsAndroidName() {
+        assertEquals("Trợ năng", state(well).way(Way.SCREEN).title)
+        assertEquals("Trợ năng đang tắt", state(well.copy(accessibilityEnabled = false, accessibilityBound = false)).way(Way.SCREEN).title)
+        val layout = SourceScan.resource("layout/activity_main.xml")
+        for (name in HomeState.NAMES.values) assertTrue(name, "android:text=\"$name\"" in layout)
+    }
+    @Test fun `a part with one row does not say its name twice`() {
+        val page = SourceScan.source("ToolsPage.kt")
+        assertTrue("section(\"Tệp\")" in page)
+        assertFalse("kit.row(R.drawable.ic_files, \"Tệp\"" in page)
+    }
+
+    /** The AI still reads pictures with image_ocr; the owner has no use for a button. */
+    @Test fun readingPicturesHasNoButton() {
+        val pages = SourceScan.all().filterKeys { it.endsWith("Page.kt") || it == "MainActivity.kt" }
+        assertTrue(pages.size > 5)
+        for ((file, text) in pages) assertFalse(file, "chữ trong ảnh" in text)
+        assertFalse("android.intent.action.SEND" in SourceScan.manifest())
+        assertTrue("\"image_ocr\"->" in SourceScan.source("NativeCapabilities.kt"))
+    }
     @Test fun aMissingDebianIsNotAFault() {
         val s = state(well.copy(debianConfigured = false, debian = "idle"))
         assertFalse(s.off(Way.DEBIAN)); assertEquals("Chưa cài", s.mark(Way.DEBIAN)); assertEquals("Sẵn sàng", s.home().title)
