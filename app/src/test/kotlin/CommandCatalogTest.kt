@@ -99,7 +99,7 @@ class CommandCatalogTest {
         for ((ops, body) in SourceScan.branches(SourceScan.block("EmbeddedRdc.kt", "when (action)"))) for (op in ops)
             found += differences(via.getValue("computing").getValue(op), SourceScan.reads(body))
         none(found)
-        val compute = SourceScan.embedded("compute.cjs").let { it.substring(it.indexOf("async function perform(")) }
+        val compute = SourceScan.embedded("compute.cjs").let { it.substring(it.indexOf("async function answer(")) }
         val node = Regex("""\bp\.([a-z_]+)""").findAll(compute).map { it.groupValues[1] }.toSet() - "action"
         val profile = Regex("""function configure\(\{([a-z,]+)}\)""").find(SourceScan.embedded("compute.cjs"))!!.groupValues[1].split(',')
         val app = labels("EmbeddedRdc.kt", "when (action)")

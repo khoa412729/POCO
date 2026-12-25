@@ -18,7 +18,9 @@ const failure = code => Object.assign(new Error(code),{code});
 function provision() {
   fs.mkdirSync(dir,{recursive:true,mode:0o700});
   if (!fs.existsSync(identity)) {
-    const pair = utils.generateKeyPairSync('ed25519');
+    // ssh2 1.17 makes a key that it cannot read once in about two hundred.
+    let pair;
+    do pair = utils.generateKeyPairSync('ed25519'); while(utils.parseKey(pair.private) instanceof Error);
     try { fs.writeFileSync(identity,pair.private,{mode:0o600,flag:'wx'}); }
     catch(e) { if(e.code!=='EEXIST')throw e; }
   }
@@ -400,25 +402,57 @@ async function reach(windowMs,wake) {
     }
   }
 }
+async function answer(link,p,{stream=false,work}={}) {
+  const c=link.c;
+  if(p.action==='probe'){
+    const direct=JSON.parse(fs.readFileSync(profile)).transport==='avf';
+    const seen=await run(c,'id -un; uname -m; cat /proc/sys/kernel/random/boot_id; systemctl is-active '+(direct?'ssh.service':'nova-debian-bridge.service'));
+    // For the owner's screen: names of the programs at work in the guest, without their arguments.
+    if(work&&seen.exit_code===0)await run(c,work.LIST).then(r=>{seen.work=work.guest(r.stdout);}).catch(()=>{});
+    return seen;
+  }
+  if(p.action==='exercise')return await exercise(c);
+  if(['put','get'].includes(p.action))return await transfer(c,p.action,p.local,p.remote);
+  // A terminal is a live conversation: it ends with its connection.
+  if(p.action==='pty')return await run(c,p.command,{stream,pty:true,stdin:p.stdin});
+  if(p.action==='exec'||p.action==='exec-android'||p.action==='exec-android-tcp')
+    return await execute(link,p.action,p.command,{stream,stdin:p.stdin,direct:p.direct});
+  throw failure('UNKNOWN_ACTION');
+}
 async function perform(p,stream=false,wake,work) {
   if(p.action==='identity')return provision();
   if(p.action==='configure')return configure(p);
-  const link={c:await reach(Number(p.wait_ms||0),wake)},c=link.c;
-  try{
-    if(p.action==='probe'){
-      const direct=JSON.parse(fs.readFileSync(profile)).transport==='avf';
-      const seen=await run(c,'id -un; uname -m; cat /proc/sys/kernel/random/boot_id; systemctl is-active '+(direct?'ssh.service':'nova-debian-bridge.service'));
-      // For the owner's screen: names of the programs at work in the guest, without their arguments.
-      if(work&&seen.exit_code===0)await run(c,work.LIST).then(r=>{seen.work=work.guest(r.stdout);}).catch(()=>{});
-      return seen;
-    }
-    if(p.action==='exercise')return await exercise(c);
-    if(['put','get'].includes(p.action))return await transfer(c,p.action,p.local,p.remote);
-    // A terminal is a live conversation: it ends with its connection.
-    if(p.action==='pty')return await run(c,p.command,{stream,pty:true,stdin:p.stdin});
-    if(p.action==='exec'||p.action==='exec-android'||p.action==='exec-android-tcp')
-      return await execute(link,p.action,p.command,{stream,stdin:p.stdin,direct:p.direct});
-    throw failure('UNKNOWN_ACTION');
-  } finally {link.c.end();}
+  const link={c:await reach(Number(p.wait_ms||0),wake)};
+  try{return await answer(link,p,{stream,work});}
+  finally {link.c.end();}
 }
-module.exports={perform,sameLink,neighborHosts,guestLinks};
+
+/**
+ * Answers one question after another over one login. The app looks at the guest every ten seconds, and
+ * each login of its own ran the guest's session set-up, filled its journal and woke its processor.
+ */
+const SILENT_MS=3000;
+function watcher(work) {
+  let held=null;
+  const drop=()=>{held?.destroy();held=null;};
+  const open=async()=>{
+    const c=await reach(0);
+    c.on('close',()=>{if(held===c)held=null;});
+    return held=c;
+  };
+  return async p=>{
+    for(;;){
+      const kept=held!==null,c=held??await open();
+      // A guest that went away without a word leaves a login that never answers.
+      const timer=kept&&p.action==='probe'?setTimeout(()=>c.destroy(),SILENT_MS):null;
+      try{return await answer({c},p,{work});}
+      catch(e){
+        if(held===c)drop();
+        // Only looking is done again. A command may have run.
+        if(kept&&p.action==='probe')continue;
+        throw e;
+      } finally {clearTimeout(timer);}
+    }
+  };
+}
+module.exports={perform,watcher,sameLink,neighborHosts,guestLinks};

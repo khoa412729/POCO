@@ -284,7 +284,7 @@ internal class MainActivity : AppCompatActivity(), Host {
     private fun render() {
         // Until the phone has been read once there is nothing true to say.
         strip(); val shot = now; ui.panel.isVisible = shot != null; if (shot == null) return; val s = shot.state
-        ui.cut.isVisible = !s.stopped && place == Place.HOME
+        ui.cut.isVisible = !s.stopped && place == Place.HOME; ui.cut.contentDescription = s.cut; ui.cut.tooltipText = s.cut
         page?.let { p -> val line = p.line(shot); if (ui.pageLine.text.toString() != line) ui.pageLine.text = line; p.show(shot, seen) }
         val done = ending; val way = focus; val first = shot.doing.firstOrNull(); val pause = last?.takeIf { first == null && System.currentTimeMillis() - it.second < 12_000 && it.first.job == null }?.first
         val text = when {

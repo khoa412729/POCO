@@ -94,7 +94,7 @@ internal object GuestAdbRestore {
 
     private fun exec(c: Context, command: String) = runCatching {
         RequestDeadline.run(System.currentTimeMillis() + 12000) {
-            EmbeddedRdc.handle(c, NativeCapabilities.objectOf("action" to "exec", "command" to command, "direct" to true))
+            EmbeddedRdc.ask(c, NativeCapabilities.objectOf("action" to "exec", "command" to command, "direct" to true))
         }
     }.getOrNull()
 

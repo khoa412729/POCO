@@ -40,11 +40,21 @@ async function main(){
   if(stream){process.exitCode=r.exit_code??1;return;}
   return r;
 }
-main().then(r=>{if(r)console.log(JSON.stringify(r));}).catch(e=>{
+/** What went wrong, without private words. */
+function trouble(e){
   const syscall=e.syscall||'';
   const scope=e.path?.startsWith(process.env.HOME)?'home':e.path?.startsWith('/data/data/com.termux')?'builder':e.path?'system':undefined;
   const source=String(e.stack).split('\n').slice(1,5).map(s=>s.match(/[a-zA-Z0-9_.-]+\.[cm]?js:\d+/)?.[0]).filter(Boolean);
   // An answer from the app: its code, its sentence and what it measured.
-  if(e.status)console.log(JSON.stringify({error:e.code||e.name,message:e.message,status:e.status,data:e.data}));
-  else console.log(JSON.stringify({error:e.code||e.level||e.name,job:e.job,reason:e.reason,syscall,scope,source}));process.exitCode=1;
-});
+  if(e.status)return {error:e.code||e.name,message:e.message,status:e.status,data:e.data};
+  return {error:e.code||e.level||e.name,job:e.job,reason:e.reason,syscall,scope,source};
+}
+/** The app's own questions, one a line, answered in turn until it closes the input. */
+async function watch(){
+  const ask=require('./compute/compute.cjs').watcher(require('./work.cjs'));
+  for await(const line of require('node:readline').createInterface({input:process.stdin}))
+    console.log(JSON.stringify(await ask(JSON.parse(line)).catch(trouble)));
+  process.exit(0);
+}
+if(action==='--watch')watch();
+else main().then(r=>{if(r)console.log(JSON.stringify(r));}).catch(e=>{console.log(JSON.stringify(trouble(e)));process.exitCode=1;});

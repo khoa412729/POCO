@@ -164,7 +164,13 @@ internal class NodePayload private constructor(val home: File, val tree: File, v
         check(temp.renameTo(file))
     }
 
+    private val line = GuestLine { process(File(tree,"poco.cjs").path,"--watch").redirectError(File("/dev/null")).start() }
+    /** For what the app itself asks Debian, every few seconds and briefly. */
+    fun ask(question: JsonObject): JsonObject = line.ask(question)
+    fun hangUp() = line.close()
+
     fun cancelActive() {
+        line.close()
         for (p in active.toList()) {
             p.destroy()
             if (!p.waitFor(1,TimeUnit.SECONDS)) p.destroyForcibly()

@@ -251,10 +251,18 @@ internal object EmbeddedRdc {
         running = false
         ++attachment
         halt(c)
+        payload?.hangUp()
         payload = null
         PeerRelay.detach()
         VmStartup.close(false)
         ManagedSecondaryDisplay.closeAll(false)
+    }
+
+    /** A short question of the app's own. A client's request goes through [handle] and keeps its own process. */
+    fun ask(c: Context,question: JsonObject): JsonObject {
+        if (ConnectionForegroundService.policy(c.applicationContext).manuallyStopped)
+            return NativeCapabilities.objectOf("error" to "POCO_DISCONNECTED")
+        return payload?.ask(question) ?: NativeCapabilities.objectOf("error" to "RUNTIME_NOT_READY","rdc_phase" to phase)
     }
 
     fun handle(c: Context,p: JsonObject): JsonObject {

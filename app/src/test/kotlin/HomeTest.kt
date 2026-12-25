@@ -31,6 +31,23 @@ class HomeTest {
         assertEquals("Từ xa chưa nối", two.title); assertEquals(Act.PAIR to Act.WIRELESS, two.first to two.second)
         assertTrue(two.sub, two.sub.endsWith(" ADB cũng chưa dùng được."))
     }
+    /** Disconnecting powers Debian off, and what runs in it ends there. The owner reads that before, during and after. */
+    @Test fun disconnectingSaysWhatHappensToDebian() {
+        val alone = well.copy(debianConfigured = false, debian = "idle")
+        assertTrue("Debian" in home(well.copy(service = "SHUTTING_DOWN")).sub)
+        assertFalse("Debian" in home(alone.copy(service = "SHUTTING_DOWN")).sub)
+        assertTrue("Debian đã tắt" in home(well.copy(service = "STOPPED", debian = "idle", debianStop = "poweroff_ssh_closed")).sub)
+        // A stop that Debian did not confirm is not told as one.
+        for (result in listOf("", "not_configured", "poweroff_not_verified", "ssh_unavailable"))
+            assertFalse(result, "Debian đã tắt" in home(well.copy(service = "STOPPED", debian = "idle", debianStop = result)).sub)
+        assertTrue("Debian" in home(well.copy(service = "STOPPED", debian = "idle", debianStop = "poweroff_not_verified")).sub)
+        assertEquals("Ngắt và tắt Debian", state(well).cut)
+        assertEquals("Ngắt kết nối", state(alone).cut)
+        assertTrue("Bấm Ngắt" in state(well).works(Way.DEBIAN))
+        // The notification and the pages use the same words.
+        assertTrue("told.cut" in SourceScan.source("ConnectionForegroundService.kt"))
+        for (page in listOf("ToolsPage.kt", "JobsPage.kt")) assertTrue(page, "stoppedWords" in SourceScan.source(page))
+    }
     /** One name for one thing: on the home screen, in its headline and in Android's own settings. */
     @Test fun theWayToTheScreenIsCalledByItsAndroidName() {
         assertEquals("Trợ năng", state(well).way(Way.SCREEN).title)
