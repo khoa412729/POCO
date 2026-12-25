@@ -1,6 +1,7 @@
 // whole(): one long goal with general tools. steps(): the short-step runner of 22 December. Both end with the oracle of the task.
 const fs=require('fs'),path=require('path'),crypto=require('crypto');const {E,specs,runSteps}=require('./lib.cjs'),{makePhone}=require('./phone_sim.cjs'),{agent,newStats}=require('./loop.cjs');
-const runId=(task,i)=>crypto.createHash('sha256').update('e4b-trial '+task+' '+i).digest('hex').slice(0,32);
+// RUN_SET keeps the tests' folders apart from those of a trial that runs at the same time.
+const runId=(task,i)=>crypto.createHash('sha256').update((process.env.RUN_SET||'e4b-trial')+' '+task+' '+i).digest('hex').slice(0,32);
 const LEFT=['83+','0','12+7'];
 async function one(kind,model,task,i,out,opts={}){const run=runId(task,i),dir=path.join(out,kind+'-'+task+'-'+i);fs.mkdirSync(dir,{recursive:true});const {ctx}=makePhone(run,dir,{left:LEFT[i%3]}),spec=specs[task](run,{}),stats=newStats(),lines=[],log=s=>{lines.push(s);fs.writeFileSync(path.join(dir,'run.log'),lines.join('\n')+'\n')};let r,t=Date.now();
   await spec.setup(ctx);const goal=spec.goal(ctx);log('GOAL '+goal);
