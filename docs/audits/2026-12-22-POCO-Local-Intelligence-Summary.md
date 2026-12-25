@@ -1,20 +1,20 @@
-# POCO Local Intelligence: summary for the next agent (17–24 December 2026)
+# POCO Local Intelligence: summary for the next agent (17–25 December 2026)
 
-Start here before continuing the research, whether you are Codex, ChatGPT or Claude Code. It covers ChatGPT's work (17–21 December) and Claude Code's work (21–24 December). Times are Vietnam time (ICT, UTC+7). Every figure comes from the linked record; if they differ, the record wins.
+Start here before continuing the research, whether you are Codex, ChatGPT or Claude Code. It covers ChatGPT's work (17–21 December) and Claude Code's work (21–25 December). Times are Vietnam time (ICT, UTC+7). Every figure comes from the linked record; if they differ, the record wins.
 
-**Status: resumed by the owner on 24 December for a cloud trial of Gemma 4 E4B, which is done.** The owner chooses what comes next. Nothing from it is running on the phone. Nothing from it was put into the product, except the removal of POCO's own runtime guards (PR #23).
+**Status: two cloud trials of Gemma 4 E4B are done (24 and 25 December).** The owner chooses what comes next. Nothing from it is running on the phone. Nothing from it was put into the product, except the removal of POCO's own runtime guards (PR #23).
 
 ## The goal, and where it sits
 
 The owner's words on 22 December: like ChatGPT or Claude without a network, and able to use the phone as an assistant does through Remote Desktop Commander.
 
-That is phase 5 of the [roadmap](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md#execution-grouping-and-roadmap) (Native Intelligence & Adoption). Phases 1 to 4 are done since 24 December; phase 5 has started with that trial.
+That is phase 5 of the [roadmap](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md#execution-grouping-and-roadmap) (Native Intelligence & Adoption). Phases 1 to 4 are done since 24 December; phase 5 has started with those trials.
 
 ## The answer so far
 
 - **The phone can do its part.** A local model runs with no network at all, and POCO can run commands, handle files, and open, read and tap apps, also on a locked phone.
 - **The model is the weak part.** Gemini Nano (`nano-v4-fast`) is good at short questions and short tasks in one app. It has not finished a task across several apps with general tools.
-- **A larger model did not change that.** On a simulated phone in the cloud, Gemma 4 E4B was right in Settings and the calculator (6 of 6 runs) and finished none of 6 runs across several apps ([record][e4b]). It has not been loaded onto POCO.
+- **A larger model did not change that.** On a simulated phone in the cloud, Gemma 4 E4B was right in Settings and the calculator (6 of 6 runs) and finished none of 6 runs across several apps ([record][e4b]). With tools that do the exact work it finished 2 of 11 ([record][exact]). It has not been loaded onto POCO.
 
 ## What works, with evidence
 
@@ -52,7 +52,7 @@ Finished runs since 21 December, on several versions of the tools. These are cou
 3. **Let it name an element by its text, not by a line number.** 6 of 6 against 0 of 6 on the same screens.
 4. **Keep random text out of the prompt.** Changing only a random folder name in the tool texts turned one wrong tap into the right one.
 5. **Tell it when it repeats a call.** 3 of 3 against 1 of 3 in the calculator task, n=3 each. Whether the product does this is the owner's decision.
-6. **Let the program copy values.** Nano finds the right line, but chose the wrong part of `16 BP2A.250605.031.A3`. Four ways of asking were tried on 9 questions, and none was right every time.
+6. **Let the program copy values.** Nano finds the right line, but chose the wrong part of `16 BP2A.250605.031.A3`. Four ways of asking were tried on 9 questions, and none was right every time. With `read_value` and `{name}` (25 December) the program copies exactly and types a sum exactly, but E4B still chose the wrong value in 5 of 9 long runs across apps.
 7. **Prefer a direct command to reading the screen** where Android offers one. This is a proposal: the runs with tools made for the task passed, those with general tools across apps did not.
 8. **Judge by the real result.** A pass by the final file did not prove that the model had read the screen, and a check of the format accepted invented numbers.
 
@@ -89,19 +89,21 @@ Finished runs since 21 December, on several versions of the tools. These are cou
 |---|---|
 | Agent runs, both one-step probes, short steps | [v20 record][v20], `evidence/2026-12-21-local-agent-v20/`, `evidence/2026-12-22-agent-grounding/`, `evidence/2026-12-22-agent-steps/` |
 | NPU build, compile and run | [NPU record][npu], `evidence/2026-12-22-npu-aot/` |
-| Gemma 4 trial and the simulated phone | [E4B record][e4b], `evidence/2026-12-24-gemma4-e4b-cloud/` |
+| Gemma 4 trials, the simulated phone and the exact tools | [first record][e4b], `evidence/2026-12-24-gemma4-e4b-cloud/`; [second record][exact], `evidence/2026-12-25-gemma4-e4b-tools/` |
 | Earlier research by ChatGPT | [evidence map][map] and the records it lists |
 | On the phone | Research app `local.poco.research` v20, raw runs in `research-local-intelligence-20261221/claude-s2`, compiled models in `/data/local/tmp/poco-npu`; about 11 GB in all since the 1.7B model's separate pieces were removed on 24 December |
 
-Tests that need no phone: `node test_steps.cjs` (26), `test_screen.cjs` (11), `test_grounding.cjs` (13), `test_specs.cjs` (7), `test_tap.cjs` (12), `test_tools_e.cjs` (8).
+Tests that need no phone: `node test_steps.cjs` (26), `test_screen.cjs` (11), `test_grounding.cjs` (13), `test_specs.cjs` (7), `test_tap.cjs` (12), `test_tools_e.cjs` (8), `test_sim.cjs` (13), `test_tools.cjs` (21).
 
 ## Next
 
-- **Now:** the owner chooses. Proposed: let the tools do the exact parts (split a line, sort, cut a sentence), and repeat the six tasks in the cloud. What this can build on stands since 24 December: one shared list of commands and states (`native.catalog`), chains of steps that the phone runs by itself (`job_run`), and jobs in Debian that outlive a dropped connection.
-- **Only if that finishes the tasks across apps:** load E4B onto POCO through LiteRT-LM. The file is 3.5 GB and needs no sign-in. Ask the owner first, because the load may push POCO and the VM out of memory.
-- **Paused, not cancelled:** three more runs of the multi-app task on one fixed version of the tools, and round 3 of the memory study.
+- **Now:** the owner chooses between three ways ([what the second trial means][exact-means]). Proposed: the program holds the steps of known tasks, and the local model picks the task, fills in its words and answers short questions. It can build on one shared list of commands and states (`native.catalog`), chains of steps that the phone runs by itself (`job_run`), saved processes in the app, and jobs in Debian that outlive a dropped connection.
+- **Not now:** loading E4B onto POCO. It was to follow only if E4B finished the tasks across apps, and it did not. The load would still need the owner's yes, because it may push POCO and the VM out of memory.
+- **Paused, not cancelled:** three more runs of the multi-app task with Nano on one fixed version of the tools, and round 3 of the memory study.
 
 [e4b]: 2026-12-24-POCO-Gemma-4-E4B-Cloud-Trial.md
+[exact]: 2026-12-25-POCO-Gemma-4-E4B-Exact-Tools-Trial.md
+[exact-means]: 2026-12-25-POCO-Gemma-4-E4B-Exact-Tools-Trial.md#what-it-means
 [v20]: 2026-12-21-POCO-Generic-Agent-v20-Research.md
 [npu]: 2026-12-22-POCO-NPU-AOT-Research.md
 [map]: 2026-12-19-POCO-Local-Intelligence-Evidence-Map.md

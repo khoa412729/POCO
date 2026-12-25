@@ -60,7 +60,7 @@ The cloud figures are peaks of the process, which kept earlier conversations. PO
 
 1. The larger model repairs the tapping, not the choice between two similar values. In short steps that choice stops E4B where it stopped Nano.
 2. Three of the four kinds of failure are exact work: splitting a line, sorting, cutting a sentence. This supports lesson 6 of the summary, to let the program copy and handle values.
-3. **Proposed next step, for the owner to decide:** give the tools these exact parts and repeat the six tasks in the cloud. Load E4B onto POCO only if it then finishes the tasks across several apps.
+3. **Proposed next step, for the owner to decide:** give the tools these exact parts and repeat the six tasks in the cloud. Load E4B onto POCO only if it then finishes the tasks across several apps. Done on 25 December: [the result](2026-12-25-POCO-Gemma-4-E4B-Exact-Tools-Trial.md).
 
 ## Limits
 
