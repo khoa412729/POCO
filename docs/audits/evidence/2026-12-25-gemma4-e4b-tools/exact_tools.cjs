@@ -19,9 +19,9 @@ function exact(base,ask){const get=n=>base.find(t=>t.name===n);const values=ctx=
     async impl(a,ctx){const what=norm(a.what),kind=kindOf(a.kind),name=norm(a.name).replace(/[{}]/g,'')||what;if(!what)return {error:'what is empty'};if(!kind)return {error:'kind must be one of: '+KINDS.join(', ')};
       const l=await get('observe').impl({},ctx);if(l.result&&l.result.error)return l;const items=ctx.state.screen.items;
       const n=lineNo((await ask('These are the elements on a phone screen. The phone UI language is Vietnamese.\n'+items.map((x,i)=>'#'+i+' '+x.label).join('\n')+(ctx.state.step?'\nThe step being done: '+ctx.state.step:'')+'\nWhich line holds the value of: '+what+' ? Give the line of the value itself, not the line of its name: the value is on the line after the name. Call choose with its line number.',LINE)||{}).line);
-      if(n===null||!items[n])return {error:'No line on this screen was found for '+JSON.stringify(what)};let line=norm(items[n].label);const next=items[n+1]&&norm(items[n+1].label),exactly=kind==='number'||kind==='code';
-      // The model often points at the name of a value. The value then stands on the next line.
-      if(next&&(line.toLowerCase()===what.toLowerCase()||exactly&&!partsOf(line,kind).length&&partsOf(next,kind).length))line=next;let value=line;
+      if(n===null||!items[n])return {error:'No line on this screen was found for '+JSON.stringify(what)};const at=i=>items[i]?norm(items[i].label):'',exactly=kind==='number'||kind==='code';
+      // The model often points at the name of a value. The value then stands on the next line, or after a sum that has no single number.
+      let k=n;if(at(k).toLowerCase()===what.toLowerCase()&&at(k+1))k++;if(exactly&&!partsOf(at(k),kind).length&&partsOf(at(k+1),kind).length)k++;const line=at(k);let value=line;
       if(kind==='first sentence')value=firstSentence(line);
       if(exactly){const p=[...new Set(partsOf(line,kind))];if(!p.length)return {error:'The line '+JSON.stringify(line)+' has no '+kind+'. Ask for another value or another kind.'};
         let i=0;if(p.length>1){i=lineNo((await ask('A phone screen shows this line: '+line+'\nThe value needed is: '+what+'\n'+p.map((x,k)=>'#'+k+' '+x).join('\n')+'\nWhich one is it? Call choose with its line number.',LINE)||{}).line);if(i===null||!p[i])return {error:'The line '+JSON.stringify(line)+' has several: '+p.join(' | ')+'. Say more exactly which one is needed.'}}
