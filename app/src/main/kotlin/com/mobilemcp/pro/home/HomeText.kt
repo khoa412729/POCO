@@ -140,8 +140,8 @@ internal class HomeState(private val ready: Readiness) {
         Way.REMOTE -> if (part(w).state == PartState.NEEDS_OWNER) Act.PAIR else Act.REMOTE_ON
         Way.SCREEN -> Act.ACCESSIBILITY; Way.ADB -> Act.WIRELESS; Way.DEBIAN -> if (absent(w)) Act.PAIR else Act.START_DEBIAN
     }
-    /** The way and what is wrong with it. The screen way is off when its permission is, not when the screen is dark. */
-    private fun named(w: Way) = (if (w == Way.SCREEN && off(w)) "Trợ năng" else NAMES.getValue(w)) + mark(w).let { if (it.isEmpty()) "" else " " + it.replaceFirstChar(Char::lowercase) }
+    /** The way and what is wrong with it. */
+    private fun named(w: Way) = NAMES.getValue(w) + mark(w).let { if (it.isEmpty()) "" else " " + it.replaceFirstChar(Char::lowercase) }
     fun way(w: Way, note: String? = null): HomeText = if (mark(w).isNotEmpty()) HomeText(named(w),
             note ?: why(w), if (part(w).state == PartState.STARTING) Act.RECHECK else fix(w), Act.BACK)
         else HomeText(NAMES.getValue(w), note ?: works(w), if (w == Way.DEBIAN) Act.TERMINAL else Act.RECHECK, Act.BACK)
@@ -166,7 +166,8 @@ internal class HomeState(private val ready: Readiness) {
             else -> HomeText("Đang nối", note ?: "Có đường chưa nối xong.", null)
         }
     }
-    companion object { val NAMES = mapOf(Way.REMOTE to "Từ xa", Way.SCREEN to "Màn hình", Way.ADB to "ADB", Way.DEBIAN to "Debian") }
+    /** The screen way is called by the permission it stands on, as in Android's own settings. */
+    companion object { val NAMES = mapOf(Way.REMOTE to "Từ xa", Way.SCREEN to "Trợ năng", Way.ADB to "ADB", Way.DEBIAN to "Debian") }
 }
 
 /** Why something the owner asked for was not done, in one or two plain sentences. */

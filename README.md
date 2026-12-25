@@ -24,7 +24,6 @@ The existing package and update identity are preserved.
 | Link the remote account, connect ADB, start Debian or open its Terminal, see whether Claude and Codex run in Debian and restart them, get a pairing code for Codex, and turn PeerBridge on or off | **Công cụ → Kết nối** |
 | Install an `.apk`, `.apks` or `.xapk` that is already on the phone | **Công cụ → Tệp**, tap the file, then **Cài vào máy** |
 | Clear what has ended | **Tiến trình**, **Xoá hết** beside each list |
-| Read text in an image | **Công cụ → Đọc chữ trong ảnh**, or share the image to AI Connector |
 | Send, verify, delete or exchange files with an Android folder, or copy them to and from Debian | **Công cụ → Tệp** |
 | Allow Accessibility, notification reading or a shared folder, and choose the sound | **Cài đặt** |
 

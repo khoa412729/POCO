@@ -46,7 +46,6 @@ internal class FilesPage(host: Host) : PackagePage(host) {
         host.feel.play("press"); val mime = mime(name); val pack = isPackageFile(name)
         put(kit.plate().apply {
             if (pack) put(kit.row(R.drawable.ic_install, "Cài vào máy", "Xem tên và phiên bản trước khi cài") { host.close(); offer(name) })
-            if (!pack && (mime.startsWith("image/") || mime == "application/octet-stream")) put(kit.row(R.drawable.ic_search, "Đọc chữ trong ảnh", "Hiện chữ để chép") { host.close(); host.run("Đang đọc chữ trong ảnh…", { cap("image_ocr", "name" to name).word("text") }) { found(it) } })
             if (debianOn) put(kit.row(R.drawable.home_debian, "Chép vào Debian", "Vào thư mục ${Guest.INBOX}") { host.close(); send(name) })
             if (folder != null) put(kit.row(R.drawable.ic_files, "Chép ra thư mục chung", folder) { host.close(); host.run("Đang chép ra $folder…", { cap("tree_export", "name" to name, "destination" to name, "mime" to mime) }) { r -> host.feel.play("done"); host.say(if (r.yes("verified")) "Đã chép và kiểm tra khớp." else "Đã chép ra $folder.") } })
             put(kit.row(R.drawable.ic_share, "Gửi sang ứng dụng khác", "Mở hộp chia sẻ của Android") { host.close(); host.run("Đang mở hộp chia sẻ…", { cap("file_share", "name" to name, "sha256" to cap("file_info", "name" to name).word("sha256"), "mime" to mime) }) {} })

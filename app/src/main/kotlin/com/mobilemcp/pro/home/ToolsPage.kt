@@ -1,14 +1,10 @@
 package com.mobilemcp.pro.home
 
 import android.content.Context
-import android.net.Uri
 import com.google.gson.JsonObject
 import com.mobilemcp.pro.R
 import com.mobilemcp.pro.service.EmbeddedRdc
-import com.mobilemcp.pro.service.LiveWork
-import com.mobilemcp.pro.service.NativeCapabilities
 import com.mobilemcp.pro.service.PartState
-import com.mobilemcp.pro.service.Where
 
 /** What this phone lends the AI, and what the owner can do with each. */
 internal class ToolsPage(host: Host) : Page(host) {
@@ -24,10 +20,9 @@ internal class ToolsPage(host: Host) : Page(host) {
     override fun show(now: Snapshot, seen: Any?) {
         val s = now.state; val d = seen as? Seen; val status = d?.computing
         top.fill("${d?.files}") {
-            addView(kit.section("Tệp và ảnh"))
+            addView(kit.section("Tệp"))
             plate {
                 put(kit.row(R.drawable.ic_files, "Tệp", d?.let { if (it.files == 0) "Chưa có tệp nào" else "${it.files} tệp AI đọc được" }) { open(Place.FILES) })
-                put(kit.row(R.drawable.ic_search, "Đọc chữ trong ảnh", "Chọn ảnh trong máy, hoặc ở ứng dụng khác bấm Chia sẻ rồi chọn AI Connector") { host.feel.play("press"); host.pick { words(it) } })
             }
         }
         val vm = status?.getAsJsonObject("terminal"); val usable = vm?.yes("available") == true; val peer = PeerWords(status?.getAsJsonObject("peer_relay"))
@@ -77,11 +72,6 @@ internal class ToolsPage(host: Host) : Page(host) {
             put(kit.pills(kit.pill("Chép mã", main = true) { copied("Mã ghép Codex", code) }, kit.pill("Đóng") { host.close() }), 16)
         }
     } }
-    /** The words in a picture that was picked, or shared from another app. */
-    fun words(picture: Uri) = host.run("Đang đọc chữ trong ảnh…", {
-        val seen = LiveWork.begin("Đọc chữ trong ảnh", Where.PHONE); var fine = false
-        try { NativeCapabilities.get(c.applicationContext).wordsIn(picture).also { fine = true } } finally { LiveWork.end(seen, fine) }
-    }) { found(it) }
     private fun open(to: Place) { host.feel.play("press"); host.go(to) }
     /** The page to sign in on is made after the remote way starts, a few seconds later. */
     private fun link() { host.feel.play("press"); host.run("Đang lấy trang liên kết…", {

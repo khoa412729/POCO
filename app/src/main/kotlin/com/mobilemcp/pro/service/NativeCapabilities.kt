@@ -290,14 +290,6 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
         needArgument(max in 256..8192,"max_edge")
         return readPicture(stored(p),max)
     }
-    /** The words in a picture from the gallery or another app. Nothing of the picture stays here. */
-    fun wordsIn(picture:Uri):String {
-        val f=File.createTempFile("picture-",".part",staged())
-        try {
-            context.contentResolver.openInputStream(picture)?.use{input->f.outputStream().use{BridgeStreams.copy(input,it)}}?:throw IOException("No stream")
-            return readPicture(f,3000).get("text").asString
-        } finally { f.delete() }
-    }
     /** Where the app keeps a file of its own, for a copy to or from Debian. */
     fun place(name:String):File=file(name)
     private fun readPicture(f:File,max:Int):JsonObject {

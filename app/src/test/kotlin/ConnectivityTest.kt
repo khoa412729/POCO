@@ -125,4 +125,63 @@ class ConnectivityTest {
         assertTrue(cold.warmShell)
         assertFalse(cold.copy(shell = true).warmShell)
     }
+
+    // One reading every five seconds, as the recovery worker takes them on Wi-Fi network 7.
+    private val live = WirelessMemory(on = true, network = 7)
+
+    // 25 December: Android turned the setting off with the Wi-Fi drop, a moment before the drop itself was readable.
+    @Test fun offJustBeforeWifiDropsIsNotTheOwners() {
+        val glimpse = live.read(on = false, networks = setOf(7L), current = 7, now = 100_000)
+        assertFalse(glimpse.settled || glimpse.changed)
+        assertTrue("a drop after it opens a recovery episode", glimpse.memory.on)
+        assertTrue(glimpse.memory.read(false, setOf(7L), 7, 105_000).memory.on)
+    }
+
+    // The phone sleeps between two readings: Wi-Fi went and came back, and only the network's number tells.
+    @Test fun offOnAnotherNetworkIsNotTheOwners() {
+        val back = live.read(on = false, networks = setOf(8L), current = 8, now = 1_600_000)
+        assertTrue(back.changed)
+        assertFalse(back.settled)
+        assertTrue(back.memory.on)
+        // A second Wi-Fi network beside the known one changes nothing.
+        assertFalse(live.read(false, setOf(7L, 8L), 8, 1_600_000).changed)
+    }
+
+    @Test fun offThatLastsOnTheSameNetworkIsTheOwners() {
+        var memory = live
+        for (now in 100_000L until 100_000L + WirelessMemory.SETTLE_MS step 5_000) {
+            val r = memory.read(false, setOf(7L), 7, now)
+            assertFalse(r.settled || r.changed)
+            assertTrue(r.memory.on)
+            memory = r.memory
+        }
+        val r = memory.read(false, setOf(7L), 7, 100_000L + WirelessMemory.SETTLE_MS)
+        assertTrue(r.settled)
+        assertFalse(r.memory.on)
+        // It stays off, on this network and on the next.
+        assertFalse(r.memory.read(false, setOf(8L), 8, 900_000).changed)
+        assertFalse(r.memory.read(false, setOf(8L), 8, 990_000).memory.on)
+    }
+
+    @Test fun onIsRememberedWithItsNetwork() {
+        val on = WirelessMemory().read(on = true, networks = setOf(9L), current = 9, now = 5_000)
+        assertEquals(WirelessMemory(on = true, network = 9), on.memory)
+        assertFalse(on.settled || on.changed)
+        // An off that did not last leaves no trace.
+        val off = on.memory.read(false, setOf(9L), 9, 10_000).memory
+        assertEquals(on.memory, off.read(true, setOf(9L), 9, 15_000).memory)
+        assertFalse(on.memory.read(false, setOf(9L), 9, 900_000).settled)
+        // The first readings after an update, before any network was remembered, are not a change.
+        assertFalse(WirelessMemory(on = true).read(false, setOf(9L), 9, 5_000).changed)
+    }
+
+    @Test fun givingUpOnANetworkWaitsForTheNextOne() {
+        val back = live.read(false, setOf(8L), 8, 5_000)
+        assertTrue(back.changed)
+        val closed = back.memory.closed(on = false, network = 8)
+        assertTrue(closed.on)
+        assertFalse(closed.read(false, setOf(8L), 8, 10_000).changed)
+        assertTrue(closed.read(false, setOf(9L), 9, 15_000).changed)
+        assertEquals(WirelessMemory(on = true, network = 8), WirelessMemory().closed(on = true, network = 8))
+    }
 }

@@ -117,18 +117,6 @@ internal class MainActivity : AppCompatActivity(), Host {
             say(if (runCatching { NativeCapabilities.rememberTree(this, uri, data.flags) }.isSuccess) "Đã chọn thư mục chung." else "Android không cho dùng thư mục này. Chọn thư mục khác."); reread()
         }
     }
-    private var picked: ((android.net.Uri) -> Unit)? = null
-    private fun took(uri: android.net.Uri?) { val then = picked; picked = null; if (uri != null) then?.invoke(uri) ?: say("Màn hình vừa mở lại nên chưa nhận được. Chọn lại lần nữa nhé.") }
-    private val photos = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { took(it) }
-    override fun pick(then: (android.net.Uri) -> Unit) {
-        picked = then; photos.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-    }
-    /** A picture shared from another app. Reading it needs no way in, so one the owner cut stays cut. */
-    private fun shared(intent: Intent): Boolean {
-        if (intent.action != Intent.ACTION_SEND) return false
-        val picture = androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, android.net.Uri::class.java) ?: return true
-        sheet?.dismiss(); go(Place.TOOLS); (page as? ToolsPage)?.words(picture); return true
-    }
     private val back = object : OnBackPressedCallback(false) { override fun handleOnBackPressed() = go(if (place.inner) Place.TOOLS else Place.HOME) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -159,11 +147,11 @@ internal class MainActivity : AppCompatActivity(), Host {
         onBackPressedDispatcher.addCallback(this, back)
         go(Place.of(savedInstanceState?.getString("page") ?: intent.getStringExtra("page")), first = true)
         // Opening the app connects. A screen rebuilt after a turn or a theme change leaves things as the owner left them.
-        if (savedInstanceState == null && !shared(intent) && ConnectionForegroundService.state != "SHUTTING_DOWN") connect()
+        if (savedInstanceState == null && ConnectionForegroundService.state != "SHUTTING_DOWN") connect()
     }
     override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putString("page", place.name) }
     override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent); if (shared(intent)) return
+        super.onNewIntent(intent)
         intent.getStringExtra("page")?.let { if (!prefs.getString("token", null).isNullOrEmpty()) sheet?.dismiss(); go(Place.of(it)) }
         if (ConnectionForegroundService.state == "STOPPED") connect()
     }
