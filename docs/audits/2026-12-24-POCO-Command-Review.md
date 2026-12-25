@@ -105,3 +105,18 @@ Typing through the keyboard on a hidden display still fails while the owner uses
 The pages were looked at in the emulator only, because tests do not open the app in front of the owner. The picture of the hidden screen could not be seen there: Android leaves an emulator's extra display out of what accessibility reads. On the phone the screenshot command for such a window works, so the picture waits for the owner's first look.
 
 **Found after the install.** A command that the AI sends to Debian without a name stood in **Tiến trình** as its raw text, starting with a line of the app's own. 5.4.1 says what it does ("Đẩy mã lên GitHub", "Xem tệp") and leaves the text to the sheet. It was installed at 22:19 the same evening. The new names have not been looked at on a screen.
+
+**5.5.0-poco/138** was installed at 07:23 on 25 December from [d48975e](https://github.com/khoa412729/POCO/commit/d48975e). The installed SHA-256 `ab1cdd8f…5a64d` equals the signed artifact.
+
+| Checked on the phone after 5.5.0 | Result |
+| --- | --- |
+| Taken-out commands (`apk_update_health`, `stream_status`) | Both answer `UNKNOWN_COMMAND` |
+| Every part of the app's readiness (remote access, screen, ADB, shell, Debian, jobs, permissions) | Ready |
+| PeerBridge | On and running, no restart since the install. It was not switched off on the phone |
+| Debian, Claude Remote Control, Codex Remote Control, `ttyd`, the runner | Same boot as before, none restarted |
+| Runtime files in Debian | All 79 tracked files match |
+| `poco-job remove` on a finished job of this check | Removed |
+| `device_receipts.py` | Passed |
+| Tests in Debian | 134 runtime tests and 41 tests of `poco-job` and the Codex service pass from the checkout. In the runtime's own folder 5 of the 134 stop, because they read the app's Kotlin files, which are not there |
+
+The new rows, the switch and the buttons that clear lists were seen in the emulator only.
