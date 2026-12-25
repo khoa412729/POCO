@@ -380,6 +380,7 @@ ActivityTaskSupervisor state:
 
     @Test fun ownerReadsWhyTheSessionWasKept() {
         assertTrue(VmStartup.openMessage("terminal_on_background_display").contains("giữ nguyên phiên"))
+        assertTrue(VmStartup.openMessage("terminal_on_background_display").contains("Chạm biểu tượng Terminal của Android cũng làm Debian tắt"))
         assertTrue(VmStartup.openMessage("IllegalStateException").contains("IllegalStateException"))
     }
 }

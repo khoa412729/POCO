@@ -143,8 +143,9 @@ internal object VmStartup {
         "terminal_started" -> "Debian đã tắt. Đã mở Terminal để khởi động lại."
         "terminal_not_foreground" -> "Đã yêu cầu đưa Terminal lên nhưng chưa thấy nó ở màn hình chính."
         "terminal_task_unclear" -> "Không xác định được cửa sổ Terminal đang giữ phiên Debian. AI Connector giữ nguyên phiên và không đưa cửa sổ nào lên."
-        "terminal_on_background_display" -> "Debian đang chạy trên màn hình nền của AI Connector. Màn hình này có mật độ điểm ảnh khác màn hình chính. " +
+        "terminal_on_background_display" -> "Debian đang chạy trên màn hình nền của AI Connector, khác màn hình chính về mật độ điểm ảnh, cảm ứng và dải màu. " +
             "Chuyển sang sẽ khiến Android tạo lại cửa sổ Terminal và Terminal tắt Debian, nên AI Connector giữ nguyên phiên. " +
+            "Chạm biểu tượng Terminal của Android cũng làm Debian tắt. " +
             "Hãy dùng Debian qua AI Connector hoặc SSH, hoặc tắt Debian rồi mở lại Terminal."
         "vm_starting" -> "Debian đang khởi động. Hãy thử lại sau ít giây."
         "vm_stopping" -> "Debian đang tắt. Hãy thử lại khi đã tắt hẳn."
