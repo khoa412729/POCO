@@ -10,6 +10,8 @@ const firstSentence=l=>(norm(l).match(/^.*?[.!?](?= \p{Lu}|$)/u)||[norm(l)])[0];
 const fill=(text,values)=>{const missing=[];const out=String(text??'').replace(/\{([\p{L}_][\p{L}\d_ ]*)\}/gu,(m,n)=>{const v=values[norm(n)];if(v===undefined){missing.push(norm(n));return m}return v});
   return missing.length?{error:'No value is kept under the name '+missing.join(', ')+'. Kept: '+(Object.keys(values).join(', ')||'none')+'. Call read_value first.'}:{text:out}};
 const sortLines=s=>{const end=/\n$/.test(s);return s.split('\n').filter((x,i,a)=>x||i<a.length-1).sort().join('\n')+(end?'\n':'')};
+// sort, uniq and sed print a changed copy; the model takes the file itself for changed
+const printsOnly=c=>String(c??'').split(/&&|;|\n/).map(x=>x.trim()).find(x=>/^(sort|uniq|sed)\s+.*\S/.test(x)&&!/[|>]/.test(x)&&!/\s-(\w*o|i)\b|--output|--in-place/.test(x));
 const KINDS=['number','code','text','first sentence'],kindOf=k=>{k=norm(k).toLowerCase();return k===''||k==='all'?'text':KINDS.find(x=>k===x||k===x.replace(' ','_'))};
 const LINE=[{name:'line',description:'Line number',required:true}];
 // base: the tools of the short-step runner (step_tools.make); ask: one short question to the same model
@@ -42,5 +44,6 @@ function exact(base,ask){const get=n=>base.find(t=>t.name===n);const values=ctx=
     return {note:notes.join(' ')}};
   const mine={read_value,write_file};for(const [n,k] of [['tap_keys','keys'],['type_text','text']]){const f=filling(get(n),k,describe(get(n),k));
     mine[n]={...f,async impl(a,ctx){const c=keypad(ctx)&&(n==='tap_keys'||/^[\d\s.,+\-−*x×/÷()%=^]*$/.test(String(a[k]??'').replace(/\{[^{}]+\}/g,'')))?asKeys(a[k],ctx):{};if(c.error)return {error:c.error};const r=await f.impl(a,ctx);return c.note&&r.result?{...r,result:{note:c.note,...r.result}}:r}}}
+  const sh=get('shell');if(sh)mine.shell={...sh,async impl(a,ctx){const r=await sh.impl(a,ctx),c=printsOnly(a.command);return c&&r.result?{...r,result:{...r.result,note:JSON.stringify(c)+' only printed a changed copy. The file is as it was before. To change it, write the output to the file.'}}:r}};
   return base.map(t=>mine[t.name]||t)}
-module.exports={exact,partsOf,firstSentence,fill,sortLines,kindOf};
+module.exports={exact,printsOnly,partsOf,firstSentence,fill,sortLines,kindOf};
