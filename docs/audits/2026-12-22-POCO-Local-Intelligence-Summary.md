@@ -2,7 +2,7 @@
 
 Start here before continuing the research, whether you are Codex, ChatGPT or Claude Code. It covers ChatGPT's work (17–21 December) and Claude Code's work (21–25 December). Times are Vietnam time (ICT, UTC+7). Every figure comes from the linked record; if they differ, the record wins.
 
-**Status: two cloud trials of Gemma 4 E4B are done (24 and 25 December).** The owner chooses what comes next. Nothing from it is running on the phone. Nothing from it was put into the product, except the removal of POCO's own runtime guards (PR #23).
+**Status: paused by the owner on 25 December, until a better model fits on the phone.** Two cloud trials of Gemma 4 E4B are done (24 and 25 December). Nothing from it is running on the phone. Nothing from it was put into the product, except the removal of POCO's own runtime guards (PR #23).
 
 ## The goal, and where it sits
 
@@ -97,8 +97,9 @@ Tests that need no phone: `node test_steps.cjs` (26), `test_screen.cjs` (11), `t
 
 ## Next
 
-- **Now:** the owner chooses between three ways ([what the second trial means][exact-means]). Proposed: the program holds the steps of known tasks, and the local model picks the task, fills in its words and answers short questions. It can build on one shared list of commands and states (`native.catalog`), chains of steps that the phone runs by itself (`job_run`), saved processes in the app, and jobs in Debian that outlive a dropped connection.
-- **Not now:** loading E4B onto POCO. It was to follow only if E4B finished the tasks across apps, and it did not. The load would still need the owner's yes, because it may push POCO and the VM out of memory.
+- **Paused since 25 December.** The owner chose C of the [three ways after the second trial][exact-means]: wait for a better model. Do not start new trials without the owner's word.
+- **When a better model appears:** run it on the simulated phone first, with `trial.cjs` and `kind_probe.cjs` of 25 December. Ask the owner before loading it onto POCO, because the load may push POCO and the VM out of memory.
+- **Not chosen, still possible:** the program holds the steps of known tasks, and the local model only picks the task, fills in its words and answers short questions. It could build on the shared list of commands and states (`native.catalog`), chains of steps that the phone runs by itself (`job_run`), saved processes in the app, and jobs in Debian that outlive a dropped connection.
 - **Paused, not cancelled:** three more runs of the multi-app task with Nano on one fixed version of the tools, and round 3 of the memory study.
 
 [e4b]: 2026-12-24-POCO-Gemma-4-E4B-Cloud-Trial.md
