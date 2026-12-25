@@ -70,21 +70,28 @@ internal data class RestoreDecision(
  * setting off with every Wi-Fi drop, at times a moment before the drop itself can be read, and the
  * phone may sleep through a drop and the return. So an off is the owner's only once it has lasted
  * [SETTLE_MS] on the network ([network], Android's own number for it) where the setting was on.
+ * Android also turns it off when the phone moves to another access point of the same network, which
+ * keeps its number. Android's record of who wrote the setting tells that apart from the owner.
  */
 internal data class WirelessMemory(val on: Boolean = false, val network: Long = 0, val offSince: Long = 0) {
-    /** [changed]: Wi-Fi went and came back unseen, so the off is Android's. [settled]: it is the owner's. */
+    /** [changed]: Wi-Fi went and came back unseen or Android wrote the off, so it is Android's. [settled]: it is the owner's. */
     data class Reading(val memory: WirelessMemory, val changed: Boolean = false, val settled: Boolean = false)
 
-    fun read(on: Boolean, networks: Set<Long>, current: Long, now: Long): Reading {
+    fun read(on: Boolean, networks: Set<Long>, current: Long, now: Long, byAndroid: () -> Boolean = { false }): Reading {
         if (on) return Reading(WirelessMemory(true, if (network in networks) network else current))
         if (this.on && network != 0L && network !in networks) return Reading(copy(offSince = 0), changed = true)
         val since = if (offSince == 0L) now else offSince
         val settled = now - since >= SETTLE_MS
+        if (settled && this.on && byAndroid()) return Reading(copy(offSince = 0), changed = true)
         return Reading(copy(on = this.on && !settled, offSince = since), settled = settled)
     }
 
     /** After an episode, given up ones included: only another Wi-Fi network or return opens the next. */
     fun closed(on: Boolean, network: Long) = WirelessMemory(on || this.on, network)
 
-    companion object { const val SETTLE_MS = 15_000L }
+    companion object {
+        const val SETTLE_MS = 15_000L
+        /** From a line of `dumpsys settings`. Android leaves the name of whoever turned it off; its own is `android`. */
+        fun offByAndroid(line: String) = Regex("""\bname:adb_wifi_enabled pkg:android value:0\b""").containsMatchIn(line)
+    }
 }

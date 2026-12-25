@@ -163,6 +163,28 @@ class ConnectivityTest {
         assertFalse(r.memory.read(false, setOf(8L), 8, 990_000).memory.on)
     }
 
+    /** Moving between access points of one network: Android turns it off, and the network keeps its number. */
+    @Test fun offThatAndroidWroteIsNotTheOwners() {
+        val late = 100_000L + WirelessMemory.SETTLE_MS
+        val early = live.read(false, setOf(7L), 7, 100_000) { error("not asked before the off has lasted") }
+        val r = early.memory.read(false, setOf(7L), 7, late) { true }
+        assertTrue(r.changed); assertFalse(r.settled); assertTrue(r.memory.on)
+        // Unreadable, or written by anyone else, it is the owner's as before.
+        val own = early.memory.read(false, setOf(7L), 7, late) { false }
+        assertTrue(own.settled); assertFalse(own.changed); assertFalse(own.memory.on)
+        // Already known to be off: nothing to put back.
+        assertFalse(own.memory.read(false, setOf(7L), 7, late + 60_000) { true }.changed)
+    }
+    @Test fun whoTurnedItOffIsReadFromAndroidsOwnRecord() {
+        fun line(pkg: String, value: Int) = "_id:21294 name:adb_wifi_enabled pkg:$pkg value:$value default:1 defaultSystemSet:true"
+        assertTrue(WirelessMemory.offByAndroid(line("android", 0)))
+        for (other in listOf(line("com.android.settings", 0), line("com.mobilemcp.pro", 0), line("android", 1), line("android.x", 0), "", "adb_wifi_enabled"))
+            assertFalse(other, WirelessMemory.offByAndroid(other))
+        // After giving up on Android's own reverts it is not asked, so POCO does not write for ever.
+        val prepare = SourceScan.block("Connectivity.kt", "@Synchronized fun prepare(")
+        assertTrue("ConnectivityPolicy.tracksWireless(phase(c)) && offByAndroid(c)" in prepare)
+        assertTrue("EmbeddedShell.status()[\"connected\"].asBoolean" in SourceScan.block("Connectivity.kt", "private fun offByAndroid("))
+    }
     @Test fun onIsRememberedWithItsNetwork() {
         val on = WirelessMemory().read(on = true, networks = setOf(9L), current = 9, now = 5_000)
         assertEquals(WirelessMemory(on = true, network = 9), on.memory)

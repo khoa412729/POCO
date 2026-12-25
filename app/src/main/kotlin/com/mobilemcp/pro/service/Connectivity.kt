@@ -33,6 +33,14 @@ internal object Connectivity {
         val ready = networks.filter { cm.getLinkProperties(it)?.linkAddresses?.isNotEmpty() == true }
         return Wifi(networks.map { it.networkHandle }.toSet(), (ready.find { it == cm.activeNetwork } ?: ready.firstOrNull())?.networkHandle)
     }
+    /** Only the shell may read this, and it outlives the ADB connection. Without it an off that lasts is the owner's. */
+    private fun offByAndroid(c: Context): Boolean {
+        if (!EmbeddedShell.status()["connected"].asBoolean) return false
+        return runCatching {
+            WirelessMemory.offByAndroid(ManagedSecondaryDisplay.shell(c, listOf("/system/bin/sh", "-c",
+                "dumpsys -t 5 settings | grep -m1 'name:$WIFI_ADB '")))
+        }.getOrDefault(false)
+    }
     private fun phase(c: Context) = prefs(c).getString("restore_phase", null) ?: "none"
     private fun record(c: Context, phase: String) {
         prefs(c).edit().putString("restore_phase", phase).apply()
@@ -102,7 +110,9 @@ internal object Connectivity {
         }
         val now = android.os.SystemClock.elapsedRealtime()
         val network = wifi.current ?: 0
-        val reading = memory(c).read(state.wireless == true, wifi.networks, network, now)
+        val reading = memory(c).read(state.wireless == true, wifi.networks, network, now) {
+            ConnectivityPolicy.tracksWireless(phase(c)) && offByAndroid(c)
+        }
         if (reading.changed && !state.pending) {
             p.edit().putBoolean("wifi_return", true).apply()
             state = state.copy(pending = true)
