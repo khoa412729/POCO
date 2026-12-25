@@ -100,6 +100,9 @@ class ConnectionForegroundService : Service() {
                 android.util.Log.w("POCOServer", "Lifecycle resume unavailable: " + e.javaClass.simpleName)
             }
         }
+        private const val DEBIAN_STOP = "last_debian_shutdown"
+        /** How the last disconnect ended Debian, see [VmStartup.shutdown]. */
+        internal fun debianStop(c: Context) = preferences(c).getString(DEBIAN_STOP,null).orEmpty()
         const val CHANNEL_ID = "mcp_server_channel"
         const val NOTIFICATION_ID = 1001
         const val EXTRA_PORT = "extra_port"
@@ -151,6 +154,7 @@ class ConnectionForegroundService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        prefs.edit().remove(DEBIAN_STOP).apply()
         startSource = if (provided != null) "manual" else intent?.getStringExtra(SOURCE) ?: "sticky"
         state = "STARTING"
         startForeground(NOTIFICATION_ID, notification())
@@ -174,7 +178,7 @@ class ConnectionForegroundService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val (words, doing) = told
+        val told = told; val words = told.title to told.text; val doing = told.doing
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(words.first)
             .setContentText(words.second)
@@ -184,7 +188,7 @@ class ConnectionForegroundService : Service() {
             .setSmallIcon(android.R.drawable.ic_menu_share)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Ngắt kết nối", stopIntent)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, told.cut, stopIntent)
         // Something is running: how long it has been, and for a job how many of its steps are done.
         if (doing != null) builder.setSubText("Đang chạy").setUsesChronometer(true).setShowWhen(true).setWhen(doing.since)
         else builder.setShowWhen(false)
@@ -200,11 +204,14 @@ class ConnectionForegroundService : Service() {
     }
 
     /** What the notification says, read beside the main thread, and the work it is about. */
-    @Volatile private var told: Pair<Pair<String,String>, com.mobilemcp.pro.home.Doing?> = ("Đang nối" to "Đang mở các đường vào máy.") to null
+    private class Told(val title: String, val text: String, val cut: String, val doing: com.mobilemcp.pro.home.Doing? = null) {
+        val key get() = "$title|$text|$cut|${doing?.since}|${doing?.job?.done}"
+    }
+    @Volatile private var told = Told("Đang nối", "Đang mở các đường vào máy.", "Ngắt kết nối")
     private fun tell() {
         val shot = com.mobilemcp.pro.home.Snapshot.read(this); val doing = shot.doing.firstOrNull(); val more = shot.doing.size - 1
         val words = shot.state.home(shot.doing)
-        told = (words.title to (if (doing == null && !shot.state.stopped) "Không có gì đang chạy. " else "") + words.sub + (if (doing != null && more > 0) " Cùng lúc còn $more tiến trình nữa." else "")) to doing
+        told = Told(words.title, (if (doing == null && !shot.state.stopped) "Không có gì đang chạy. " else "") + words.sub + (if (doing != null && more > 0) " Cùng lúc còn $more tiến trình nữa." else ""), shot.state.cut, doing)
     }
     private var reading = false
     private var lastNotification: String? = null
@@ -223,7 +230,7 @@ class ConnectionForegroundService : Service() {
                     try { tell() } catch (e: Exception) { android.util.Log.w("POCOServer", "Notification: " + e.javaClass.simpleName) }
                     main.post {
                         reading = false
-                        val key = told.let { (words, doing) -> "$words|${doing?.since}|${doing?.job?.done}" }
+                        val key = told.key
                         if (key != lastNotification && state != "STOPPED") {
                             lastNotification = key
                             getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID,notification())
@@ -249,7 +256,7 @@ class ConnectionForegroundService : Service() {
         if (state == "SHUTTING_DOWN") return
         preferences(this).edit().putBoolean(STOPPED,true).commit()
         state = "SHUTTING_DOWN"
-        told = ("Đang ngắt" to "Đang đóng các đường vào máy.") to null
+        told = Told("Đang ngắt", com.mobilemcp.pro.home.HomeState.closing(EmbeddedRdc.status(this)["debian_configured"].asBoolean), told.cut)
         ++generation
         main.removeCallbacksAndMessages(null)
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID,notification())
@@ -270,7 +277,7 @@ class ConnectionForegroundService : Service() {
             step("rdc_debian") {
                 val result = EmbeddedRdc.shutdown(this)
                 if (result !in setOf("poweroff_ssh_closed","not_configured")) errors.add("debian:$result")
-                preferences(this).edit().putString("last_debian_shutdown",result).commit()
+                preferences(this).edit().putString(DEBIAN_STOP,result).commit()
             }
             step("shell") { EmbeddedShell.stop() }
             step("adb") { WirelessAdb.disconnect(this,true) }

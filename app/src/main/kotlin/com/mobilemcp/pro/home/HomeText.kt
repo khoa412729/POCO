@@ -100,6 +100,13 @@ internal class HomeState(private val ready: Readiness) {
     val overall: Overall = ready.overall.state
     val stopped get() = overall == Overall.STOPPED || overall == Overall.SHUTTING_DOWN
     fun absent(w: Way) = part(w).code == "NOT_CONFIGURED"
+    /** Disconnecting also powers Debian off, so whatever offers it says so. */
+    val cut get() = if (absent(Way.DEBIAN)) "Ngắt kết nối" else "Ngắt và tắt Debian"
+    val stoppedWords get() = when {
+        absent(Way.DEBIAN) -> "AI không vào được máy này nữa."
+        ready.debianStopped -> "AI không vào được máy này nữa. Debian đã tắt."
+        else -> "AI không vào được máy này nữa. Debian có thể vẫn còn chạy."
+    }
     fun off(w: Way) = part(w).state in setOf(PartState.OFF, PartState.NEEDS_OWNER, PartState.FAILED) && !absent(w)
     fun starting(w: Way) = part(w).state == PartState.STARTING
     /** The word for a way that does not work now; empty when it does. */
@@ -134,7 +141,7 @@ internal class HomeState(private val ready: Readiness) {
         Way.REMOTE -> "Claude và ChatGPT gửi lệnh vào máy qua đường này."
         Way.SCREEN -> "AI đọc nội dung màn hình rồi chạm và gõ thay bạn."
         Way.ADB -> "Nhờ đường này AI chạy được lệnh shell và mở ứng dụng ở màn hình nền."
-        Way.DEBIAN -> "Máy Linux chạy ngay trong điện thoại, nơi AI cất tệp và dùng công cụ."
+        Way.DEBIAN -> "Máy Linux chạy ngay trong điện thoại, nơi AI cất tệp và dùng công cụ. Bấm Ngắt sẽ tắt nó cùng mọi việc đang chạy trong đó."
     }
     private fun fix(w: Way): Act = when (w) {
         Way.REMOTE -> if (part(w).state == PartState.NEEDS_OWNER) Act.PAIR else Act.REMOTE_ON
@@ -149,8 +156,8 @@ internal class HomeState(private val ready: Readiness) {
     fun home(doing: List<Doing> = emptyList(), note: String? = null): HomeText {
         val closed = Way.values().filter { off(it) }; val first = doing.firstOrNull()
         return when {
-            overall == Overall.SHUTTING_DOWN -> HomeText("Đang ngắt", "Đang đóng các đường vào máy.", null)
-            overall == Overall.STOPPED -> HomeText("Đã ngắt", note ?: "AI không vào được máy này nữa. Kết nối lại lúc nào cũng được.", Act.RECONNECT)
+            overall == Overall.SHUTTING_DOWN -> HomeText("Đang ngắt", closing(!absent(Way.DEBIAN)), null)
+            overall == Overall.STOPPED -> HomeText("Đã ngắt", note ?: "$stoppedWords Kết nối lại lúc nào cũng được.", Act.RECONNECT)
             first?.job != null -> HomeText(first.title, first.about, Act.STOP_JOB, Act.STEPS)
             first != null -> HomeText(first.title, note ?: first.about, Act.WORK)
             overall == Overall.STARTING -> HomeText("Đang nối", note ?: "Đang mở các đường vào máy.", null)
@@ -167,7 +174,10 @@ internal class HomeState(private val ready: Readiness) {
         }
     }
     /** The screen way is called by the permission it stands on, as in Android's own settings. */
-    companion object { val NAMES = mapOf(Way.REMOTE to "Từ xa", Way.SCREEN to "Trợ năng", Way.ADB to "ADB", Way.DEBIAN to "Debian") }
+    companion object {
+        val NAMES = mapOf(Way.REMOTE to "Từ xa", Way.SCREEN to "Trợ năng", Way.ADB to "ADB", Way.DEBIAN to "Debian")
+        fun closing(debian: Boolean) = if (debian) "Đang tắt Debian và đóng các đường vào máy." else "Đang đóng các đường vào máy."
+    }
 }
 
 /** Why something the owner asked for was not done, in one or two plain sentences. */

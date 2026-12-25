@@ -20,6 +20,8 @@ internal data class Signals(
     val adb: Boolean = false, val adbRemembered: Boolean = true, val adbRecovering: Boolean = false,
     val wifi: Boolean = true, val wirelessDebugging: Boolean = true, val restore: String = "none", val shell: Boolean = false,
     val debianConfigured: Boolean = false, val debian: String = "idle",
+    // How the last disconnect ended Debian. Empty while connected.
+    val debianStop: String = "",
     val jobs: Int = 0, val compute: Int = 0, val remoteProcesses: Int = 0,
     val sharedFolder: Boolean = false, val notifications: Boolean = false)
 
@@ -35,6 +37,7 @@ internal class Headline(val state: Overall, val light: Light) { val title get() 
  * It only describes; no command is held back because of it.
  */
 internal class Readiness(private val s: Signals) {
+    val debianStopped get() = s.debianStop == "poweroff_ssh_closed"
     val parts: Map<String, Part> = linkedMapOf(
         "remote_access" to remoteAccess(), "screen" to screen(s.accessibilityEnabled, s.accessibilityBound, s.locked, s.window),
         "adb" to adb(), "app_shell" to appShell(), "debian" to debian(), "jobs" to jobs(), "permissions" to permissions())
@@ -150,6 +153,7 @@ internal class Readiness(private val s: Signals) {
                 wifi = link.yes("wifi"), wirelessDebugging = link.yes("wireless_debugging"), restore = link["last_restore"].asString,
                 shell = link.yes("embedded_shell"),
                 debianConfigured = rdc.yes("debian_configured"), debian = rdc.getAsJsonObject("terminal")["launch"].asString,
+                debianStop = ConnectionForegroundService.debianStop(c),
                 jobs = NativeJobEngine.get(c).activeCount(), compute = rdc["active_compute"].asInt,
                 remoteProcesses = rdc["active_remote_processes"].asInt,
                 sharedFolder = NativeCapabilities.treeUri(c) != null, notifications = NativeCapabilities.accessGranted(c)))

@@ -12,7 +12,7 @@ ADB comes back by itself after a phone restart and after a Wi-Fi return ([checke
 
 ## Use the Android app
 
-The home screen shows, in Vietnamese, whether the AI can reach the phone and which of the four ways in (remote, screen, ADB, Debian) is closed, the job that is running with its steps, and the latest jobs. **Ngắt** disconnects and **Kết nối lại** connects again. **Tiến trình** lists what runs now with its step, sender and elapsed time, what waits in the background, the four ways in and what ran before. **Công cụ** holds the connections and the files. **Cài đặt** holds Android's permissions, the sound and the licences. While something runs, every other page shows it in a strip above the tabs, and the notification shows it outside the app. The speaker button chooses among four metals and three lengths of ringing, plays them, or silences the sounds; vibration follows the phone's own touch setting. Touching the app's name shows the frames drawn each second. A client can pass `title` and `sender` with `job_run` so that the owner sees a name instead of a step count.
+The home screen shows, in Vietnamese, whether the AI can reach the phone and which of the four ways in (remote, screen, ADB, Debian) is closed, the job that is running with its steps, and the latest jobs. **Ngắt** disconnects and powers Debian off, which ends the Claude and Codex sessions and the commands running in it; **Kết nối lại** connects again, and starts Debian too when **Debian tự chạy cùng app** is on. **Tiến trình** lists what runs now with its step, sender and elapsed time, what waits in the background, the four ways in and what ran before. **Công cụ** holds the connections and the files. **Cài đặt** holds Android's permissions, the sound and the licences. While something runs, every other page shows it in a strip above the tabs, and the notification shows it outside the app. The speaker button chooses among four metals and three lengths of ringing, plays them, or silences the sounds; vibration follows the phone's own touch setting. Touching the app's name shows the frames drawn each second. A client can pass `title` and `sender` with `job_run` so that the owner sees a name instead of a step count.
 
 The existing package and update identity are preserved.
 
@@ -29,7 +29,7 @@ The existing package and update identity are preserved.
 
 The app distinguishes an enabled accessibility service from an active connection and an available window. The paired listener can enumerate apps, run native capabilities and retrieve job receipts during a binding gap. Window actions distinguish a disabled setting from an enabled service waiting for Android to reconnect. When a job needs a UI observation, it can wait within the original step budget. Status and cancellation stay available.
 
-Opening the app connects it and lets it resume after unlock on boot, an app update or an Accessibility reconnect. **Ngắt** pauses that until **Kết nối lại** or the next time the app is opened.
+Opening the app connects it and lets it resume after unlock on boot, an app update or an Accessibility reconnect. **Ngắt** pauses that until **Kết nối lại** or the next time the app is opened on the phone; nothing can undo it from outside.
 
 ## Choose a runtime
 

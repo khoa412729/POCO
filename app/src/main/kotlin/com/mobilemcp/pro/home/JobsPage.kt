@@ -43,10 +43,10 @@ internal class JobsPage(host: Host) : Page(host) {
     override fun show(now: Snapshot, seen: Any?) {
         latest = now; total = now.total; val extra = seen as? Seen; val shots = extra?.screens.orEmpty(); val screens = shots.joinToString { "${it.window.window}${it.window.app}" }
         logged = if (now.state.stopped) emptyList() else extra?.linux.orEmpty().filter { it.running }; val (doing, inside) = Guest.once(now.doing, logged); val busy = doing.isNotEmpty() || inside.isNotEmpty()
-        live.fill(doing.joinToString { it.title + it.about + it.since + it.job?.done } + inside.joinToString { it.first.id + it.second } + now.state.stopped + (if (busy) screens else "")) {
+        live.fill(doing.joinToString { it.title + it.about + it.since + it.job?.done } + inside.joinToString { it.first.id + it.second } + now.state.stopped + now.state.stoppedWords + (if (busy) screens else "")) {
             addView(kit.section("Đang chạy"))
             plate {
-                if (now.state.stopped) { put(kit.row(R.drawable.home_power, "Đã ngắt kết nối", "AI không vào được máy này nữa.", Look.OFF)); put(kit.under(kit.pill(Act.RECONNECT.label, main = true) { host.act(Act.RECONNECT) })) }
+                if (now.state.stopped) { put(kit.row(R.drawable.home_power, "Đã ngắt kết nối", now.state.stoppedWords, Look.OFF)); put(kit.under(kit.pill(Act.RECONNECT.label, main = true) { host.act(Act.RECONNECT) })) }
                 else if (!busy) put(kit.row(R.drawable.ic_check, "Không có gì đang chạy", "AI làm gì trên máy này sẽ hiện ở đây ngay lúc đó."))
                 for (d in doing) put(work(d))
                 for ((j, afar) in inside) put(kit.row(R.drawable.home_debian, j.title, (j.tools?.let { "$it · " } ?: "") + "Trong Debian" + (if (afar) " · gửi từ xa" else "") + ". Chạm để xem hoặc dừng", Look.RUN, Since(c, j.created).apply { dress() }) { inDebian(j) })
