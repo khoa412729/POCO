@@ -19,7 +19,26 @@
 - **Removed later that day, with the owner's agreement:** the APKs of the 20 oldest releases (57 files, 3.2 GB). The three newest (`c64da7b`, `dcf73a6`, `48bef4c`) and the signing reference stay, and so do all logs and receipts.
 - **Removed after 13:00 the same day, with the owner's agreement (3.2 GB):** 10 app builds from 5.2.0 to 5.2.5 in `Checkpoints/android-staging-20261219`, the two 5.2.7 terminal test builds, the APKs of `c64da7b`, `dcf73a6` and `48bef4c`, npm's cache, the rebuildable LiteRT caches in Debian and in `poco-npu/cache`, 71 sandboxes of agent test runs and the old `nova-*` test logs and screen dumps on Android. The APKs of `4781ec6`, `57055d1` and `eb3c83e` and the signing reference `NOVA-5.2.7-arm64.apk` stay. The list is in `Checkpoints/cleanup-20261224.receipt`; Android's install logs moved to `Checkpoints/android-staging-20261219/nova-update-logs`.
 - **Removed at 13:16, with the owner's agreement (684 MB):** 20 older builds of the research app (v20, the installed one, stays in `research-v20`), the unsigned APKs of `4781ec6`, `57055d1` and `eb3c83e` (the signed ones stay), and the three Xiaomi AI APKs copied from the phone's own system apps. Same receipt.
-- **Also removed:** the 15 compiled pieces of the 1.7B model (`p17`, 2.9 GB). Each was first rebuilt from the joined model with an identical SHA-256; offsets, headers and logs are in `p17-small` (1 MB). The models themselves (5.7 GB) stay for phase 5.
+- **Also removed:** the 15 compiled pieces of the 1.7B model (`p17`, 2.9 GB). Each was first rebuilt from the joined model with an identical SHA-256; offsets, headers and logs are in `p17-small` (1 MB). The models themselves (5.7 GB) stayed for phase 5 until 25 December, see below.
+
+### 25 December: leftovers from before AI Connector
+
+The owner agreed to all of it, the research models and the Wild Rift pictures included. Sizes and paths are in `Checkpoints/cleanup-20261225.receipt` in Debian.
+
+| Removed | Size | Kept |
+| --- | --- | --- |
+| APKs of `10b1a89`, `d43f54c`, `eb3c83e`, `57055d1` and `4781ec6`, and the unsigned ones of `bcbaac1`, `d48975e` and `4930e30` | 1.0 GB | Signed APKs of 5.5.1, 5.5.0 and 5.4.1; every log, receipt and checksum |
+| `Migration/termux-private/AI-Workspace/Sandbox`: DroidPilot and NOVA trees, probes, five clones of other projects | 0.3 GB | 3,515 source and text files, each compared, in `Checkpoints/old-sandbox-source-20261225.tar.xz` (2.7 MB); commit `64bf001` in `Migration/recovery/recovery/native.bundle` |
+| Runner installer, the runner's old NOVA checkout, two worktrees of 17 December, five stale worktree entries | 0.13 GB | Their commits are on main |
+| Research models and downloaded libraries in Debian, in the app's private folder, in `poco-npu` and in the test app | 14.7 GB | Code, logs, receipts, `p17-small`, `sk17.tar`, the small native tools with their libraries, probe v20. A new trial downloads the models again and rebuilds them |
+| 2,162 Wild Rift pictures under `acceptance-runs` | 0.6 GB | JSON receipts and scripts. The receipt of 17 December counts 1,304 accepted pictures in Google Drive |
+| Test files on Android: Shizuku, probes, NOVA screen dumps and pictures, empty folders in Download | 21 MB | `poco-avf-vision-*` in Download, last used on 23 December |
+| Settings of the app-updates pages that 5.5.0 removed | 3 KB | Their text, in the receipt |
+
+- `Migration/termux-private/poco-workspace` still holds the live runtime, and `Repositories/POCO` holds eight branches that exist nowhere else. Do not delete them.
+- Android's free space went from 275 to 290 GiB, and Debian's disk holds 9.8 GiB instead of 15.
+- Afterwards the runtime was connected with every part ready, no Debian service had failed and no job was open.
+- Android's notification settings still list "Production Vision" and "Streaming Vision Lab", two features removed long ago. The source now deletes both entries when the service starts, so they go with the next app version. All 216 Android tests pass on the phone's own build tools; the new one failed before the change.
 
 ## D. Shared primitives
 

@@ -342,5 +342,7 @@ class ConnectionForegroundService : Service() {
         }
         val notificationManager = getSystemService(NotificationManager::class.java)
         notificationManager.createNotificationChannel(channel)
+        // Android keeps the entry of a removed feature in the app's notification settings until the app deletes it.
+        for (id in listOf("production_vision", "projection_lab")) notificationManager.deleteNotificationChannel(id)
     }
 }
