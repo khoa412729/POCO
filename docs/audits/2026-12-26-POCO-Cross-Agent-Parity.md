@@ -34,7 +34,7 @@ Each was a new session with no history, given one Vietnamese sentence that named
 | Claude with Desktop Commander only | Battery level and temperature every 15 seconds for two minutes, in the background | Right. It started a `poco-job` in Debian, reported the first reading and ended after 47 s, with the job still running |
 | Another one, which knew nothing of the job | "How did the battery measurement turn out?" | Right, 42 s. It found the job in the list and read all nine readings. It also asked another open Claude session on the phone, which was not needed; the skill now names `poco-job list` |
 | Codex in Debian | Battery, free storage, the time set in the Clock's timer | Right, 49 s, on the second try (02:20 on 27 December, Vietnam time). It chose the skill in its first sentence, read battery and storage from Android and the timer on a hidden display, and closed it. It also read the old Universal HCI plugin. The first try had ended at the ChatGPT usage limit |
-| ChatGPT in the owner's app, after the owner pasted the project text and removed the two old plugins | The same question as Codex | Right, 1 min 11 s at 02:28 on 27 December. Its first call was `--skill-context`, then `android core`, then the Clock on a hidden display. `tap "Hẹn giờ"` failed once because the page title says the same as the tab; `app_session.py` now takes the button |
+| ChatGPT in the owner's app, after the owner set up the project | The same question as Codex | Right, 1 min 11 s at 02:28 on 27 December. Its first call was `--skill-context`, then `android core`, then the Clock on a hidden display. `tap "Hẹn giờ"` failed once because the page title says the same as the tab; `app_session.py` now takes the button |
 
 ## Checked by hand on the same day
 
@@ -59,7 +59,7 @@ Through Desktop Commander unless noted.
 | Apps on hidden displays, OCR, pictures | Verified earlier (Wild Rift, Drive, Settings, Messenger drafts) | Verified on five apps |
 | Looking at a picture itself | Yes | Yes, through Desktop Commander's `read_file` or a file in Debian |
 | Release to the phone | By the workflow, with the owner's yes | The same; done several times since 20 December |
-| Loading the knowledge without being told | The same skill, tested once in each. The plugins of 13 December are gone | Skill, tested in new sessions |
+| Loading the knowledge without being told | The same skill, tested once in each. Codex in Debian no longer has the plugins of 13 December | Skill, tested in new sessions |
 
 ## Not verified
 
