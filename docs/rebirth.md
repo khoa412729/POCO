@@ -34,7 +34,7 @@ Phase 3 is done: on 24 December the owner's own use from the Claude app with Des
 - Without Wi-Fi Android has no Wireless debugging, so a session in Debian cannot control Android.
 - A Xiaomi system app opened on the background display can still put an advertisement on the owner's main screen. Themes did on 22 December. The advertisement belongs to `com.miui.msa.global`, so closing the app does not remove it.
 - Android binds the IME to the top-focused display, which is the owner's. On POCO's own displays use Accessibility `set_text` or the SDK's `text_ascii`, both verified on 19 December. A native `commit_input` there would take the owner's keyboard focus.
-- A `VirtualSession` test display with the default size (720x1280 at 240 dpi) cuts off the Calculator's second tab, so its label cannot be read. Use the phone's own size for that app: `app_session.py open com.miui.calculator 1268x2756/520`. POCO's own display (2756x1268 at 520 dpi), which plans use, is not affected.
+- A `VirtualSession` test display with the default size (720x1280 at 240 dpi) can cut off the Calculator's second tab, so that its label cannot be read. With the scientific keys open it was there on 26 December. If it is missing, use the phone's own size: `app_session.py open com.miui.calculator 1268x2756/520`. POCO's own display (2756x1268 at 520 dpi), which plans use, is not affected.
 
 Use [Debian](../embedded/README.md) and [continuous release](poco-continuous-release.md) for current operations. The Termux builder, source locations, acceptance scripts and test counts below describe the earlier installation.
 

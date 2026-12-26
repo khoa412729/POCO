@@ -31,6 +31,8 @@ Each was a new session with no history, given one Vietnamese sentence that named
 | Claude Code in Debian | 128 × 3,5 in the Calculator, the three most viewed YouTube videos on a subject, a picture of the results | Right. It used two hidden displays at once, looked at the picture, and closed both. It stumbled on two forms of a step, which `app_session.py` now accepts |
 | Claude with Desktop Commander only, no shell and no project folder, as in Claude Chat | First sentence of a Wikipedia article in Chrome, and the music volume | Right, 66 s. It left the article's tab open in Chrome; the card now says how to close it |
 | Claude Code in Debian | Table of size, rating and downloads of five apps, saved as CSV | Right, 169 s. It waited in vain for words that the page does not use, on all five pages, then looked and went on. A step that finds nothing now says what the page does have |
+| Claude with Desktop Commander only | Battery level and temperature every 15 seconds for two minutes, in the background | Right. It started a `poco-job` in Debian, reported the first reading and ended after 47 s, with the job still running |
+| Another one, which knew nothing of the job | "How did the battery measurement turn out?" | Right, 42 s. It found the job in the list and read all nine readings. It also asked another open Claude session on the phone, which was not needed; the skill now names `poco-job list` |
 | Codex in Debian | Battery, free storage, the time set in the Clock's timer | Not finished: the ChatGPT usage limit was reached. It first read the old Universal HCI plugin, before `AGENTS.md` on `main` named the skill. Codex does list the skill |
 
 ## Checked by hand on the same day
