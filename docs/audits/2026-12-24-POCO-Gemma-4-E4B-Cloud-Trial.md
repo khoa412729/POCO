@@ -54,7 +54,24 @@ For the Android version each model was right in 2 of 12 answers. Mostly it gave 
 | E4B, published for a Galaxy S26 Ultra, CPU | 195 tokens/s | 17.7 tokens/s | 3.3 GB |
 | E4B, published for a Galaxy S26 Ultra, GPU | 1,293 tokens/s | 22.1 tokens/s | 0.7 GB beside the GPU's |
 
-The cloud figures are peaks of the process, which kept earlier conversations. POCO had 4.0 and 2.2 GB available at two readings that day with the Debian VM running, so Android might close POCO or the VM while E4B is loaded. That has not been measured.
+The cloud figures are peaks of the process, which kept earlier conversations. POCO had 4.0 and 2.2 GB available at two readings that day with the Debian VM running, so Android might close POCO or the VM while E4B is loaded. Measured on 26 December, below.
+
+## On POCO itself, 26 December
+
+At the owner's word, E4B ran once on the phone, 07:17 to 07:21 ICT (UTC+7), in Google AI Edge Gallery 1.0.25 on its GPU. The app was on POCO's own display, with the Debian VM and AI Connector 5.5.2 running, on battery. The file is the app's own download (3,659,530,240 bytes), not the file used in the cloud.
+
+| Measure | Result |
+|---|---|
+| Loading | 48.7 s, by the app |
+| Reads | 2.8 and 27.9 tokens/s in two questions |
+| First word | 18.9 and 2.4 s |
+| Writes | 2.2 and 9.3 tokens/s |
+| Memory | 5.2 GB, by the app. The phone's available memory fell from about 3.4 GB to 0.56 GB, and was 4.5 GB after the chat was left |
+| Battery temperature | 37.8 °C before, 41.6 °C just after |
+
+- **It fits, at the cost of everything else.** AI Connector and the VM stayed alive, and the VM answered throughout. Android closed the owner's background apps, among them a game and the browser, and closed and restarted Xiaomi services more than 200 times in four minutes. The load average reached 42.
+- **Answers:** three questions in Vietnamese. A polite message of at most 30 words was good Vietnamese and three words over (33). A discount of 20% and then 10% on 500,000 began with 340,000, was then worked out correctly as 360,000, and ended by blaming the question for the difference. Asked for only the Android version in `16 BP2A.250605.031.A3`, it answered `Android 16 BP2A.250605.031.A3`, version and build number together. In the cloud it confused the same two.
+- **Limits:** one run, three questions in one chat, the app's default sampling (temperature 1). Reading the screen during the answers added load, so an undisturbed run may be faster. AI Connector was not used as the model's tool.
 
 ## What it means
 
@@ -66,7 +83,7 @@ The cloud figures are peaks of the process, which kept earlier conversations. PO
 
 - The phone is simulated. Its screens stand still, and apps that were not recorded only have a name.
 - Three runs, no sampling, one wording of each task.
-- Power, heat and speed on POCO are not measured.
+- Power on POCO is not measured. Speed, memory and temperature come from [one short run](#on-poco-itself-26-december).
 
 ## Evidence
 

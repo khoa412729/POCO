@@ -14,7 +14,7 @@ That is phase 5 of the [roadmap](https://github.com/khoa412729/Fundamentals/blob
 
 - **The phone can do its part.** A local model runs with no network at all, and POCO can run commands, handle files, and open, read and tap apps, also on a locked phone.
 - **The model is the weak part.** Gemini Nano (`nano-v4-fast`) is good at short questions and short tasks in one app. It has not finished a task across several apps with general tools.
-- **A larger model did not change that.** On a simulated phone in the cloud, Gemma 4 E4B was right in Settings and the calculator (6 of 6 runs) and finished none of 6 runs across several apps ([record][e4b]). With tools that do the exact work it finished 2 of 11 ([record][exact]). It has not been loaded onto POCO.
+- **A larger model did not change that.** On a simulated phone in the cloud, Gemma 4 E4B was right in Settings and the calculator (6 of 6 runs) and finished none of 6 runs across several apps ([record][e4b]). With tools that do the exact work it finished 2 of 11 ([record][exact]). On POCO itself it runs, but takes nearly all free memory ([26 December](2026-12-24-POCO-Gemma-4-E4B-Cloud-Trial.md#on-poco-itself-26-december)).
 
 ## What works, with evidence
 
@@ -69,7 +69,7 @@ Finished runs since 21 December, on several versions of the tools. These are cou
 
 ## Not known
 
-- How fast Gemma 4 E4B is on POCO, and whether it fits beside POCO and the VM.
+- How fast Gemma 4 E4B is on POCO with nothing else running. One run beside POCO and the VM gave 2 to 9 tokens/s and pushed the owner's other apps out of memory ([26 December](2026-12-24-POCO-Gemma-4-E4B-Cloud-Trial.md#on-poco-itself-26-december)).
 - Power use of any model.
 - Success rates: most counts above come from changing versions of the tools.
 - Whether an app, not only the shell, can use the NPU route.
