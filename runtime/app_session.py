@@ -10,7 +10,8 @@ session, `do` sends steps to it from any later call, `run` does both in one call
   python3 app_session.py list
 
 Each STEP is one shell argument. TARGET is a text on the screen, an id such as n12 from the last
-`look`, or a point X,Y. "TEXT#2" is the second of several equal texts.
+`look`, or a point X,Y. "TEXT#2" is the second of several equal texts. An item without words goes
+by what `look` shows for it, such as "(Button)" or "#view_id".
 
   look [FILTER]            what is on the page, one line per item, once it stands still
   text [all]               only the words, in reading order; `all` scrolls to the end
@@ -61,6 +62,11 @@ def norm(value):
 
 def label(node):
     return next((" ".join(DIRECTION_MARKS.sub("", str(node[k])).split()) for k in WORDS if node.get(k)), "")
+
+
+def marks_of(node):
+    """What `look` shows for an item without words: its kind, and its id in the app."""
+    return "(" + str(node.get("class", "")).rsplit(".", 1)[-1] + ")", "#" + str(node.get("view_id") or "").rsplit("/", 1)[-1]
 
 
 def center(node):
@@ -125,16 +131,14 @@ def describe(nodes):
         marks += [k for k in ("selected", "focused") if node.get(k)]
         if not node.get("enabled", True):
             marks.append("disabled")
-        if not said:
-            said = "(" + str(node.get("class", "")).rsplit(".", 1)[-1] + ")"
-        where = str(node.get("view_id") or "").rsplit("/", 1)[-1]
-        lines.append(" ".join([node["id"], "%d,%d" % center(node), json.dumps(said, ensure_ascii=False),
-                               *marks] + (["#" + where] if where else [])))
+        kind, where = marks_of(node)
+        lines.append(" ".join([node["id"], "%d,%d" % center(node), json.dumps(said or kind, ensure_ascii=False),
+                               *marks] + ([where] if where != "#" else [])))
     return lines
 
 
 def find(nodes, target):
-    """The items a target means: the exact text first, then a text that contains it."""
+    """The items a target means: the exact text first, then a text that contains it, then the marks of `look`."""
     if re.fullmatch(r"n\d+", target):
         return [n for n in nodes if n["id"] == target]
     text, _, position = target.rpartition("#")
@@ -144,6 +148,8 @@ def find(nodes, target):
     hits = [n for n in nodes if wanted in [norm(n.get(k)) for k in WORDS]]
     if not hits:
         hits = [n for n in nodes if any(wanted in norm(n.get(k)) for k in WORDS)]
+    if not hits:
+        hits = [n for n in nodes if wanted == norm(marks_of(n)[1]) or not label(n) and wanted == norm(marks_of(n)[0])]
     if position:
         return hits[int(position) - 1:int(position)]
     return hits
