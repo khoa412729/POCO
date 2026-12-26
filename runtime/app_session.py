@@ -14,8 +14,10 @@ Each STEP is one shell argument. TARGET is a text on the screen, an id such as n
 
   look [FILTER]            what is on the page, one line per item, once it stands still
   text [all]               only the words, in reading order; `all` scrolls to the end
-  tap TARGET               hold TARGET for a long press
+  tap TARGET [TARGET ...]  several targets are touched in turn without reading the page again
+  hold TARGET              long press
   type TARGET "TEXT"       replace a field's text and read it back; `-` is the only field
+  go URL                   open a link or deep link in this app, on the same display
   key back|enter|NAME      any Android KEYCODE_ name
   scroll down|up [TEXT]    one page, or until TEXT is on the page
   wait TEXT [SECONDS]
@@ -211,16 +213,15 @@ class App:
     def one(self, target, press=True):
         nodes = (self.frame or self.page())["nodes"]
         hits = find(nodes, target)
-        if press:
-            unique = {}
-            for node in hits:
-                at = press_target(nodes, node) or node
-                unique.setdefault(at["id"], at)
-            hits = list(unique.values())
-        if len(hits) != 1:
-            raise StepFailed("Not on this page: " + target if not hits else "Several match; add #1, #2 or use an id:\n" +
-                             "\n".join(describe(hits) or [n["id"] for n in hits]))
-        return hits[0]
+        # Two texts of one row mean the same row.
+        found = {}
+        for node in hits:
+            at = press and press_target(nodes, node) or node
+            found.setdefault(at["id"], at)
+        if len(found) != 1:
+            raise StepFailed("Several match; add #1, #2 or use an id:\n" + "\n".join(describe(hits)) if hits
+                             else "Not on this page: " + target)
+        return next(iter(found.values()))
 
     def step(self, words):
         name, *args = words
@@ -260,7 +261,16 @@ class App:
                 seen += fresh
         return "\n".join(seen)
 
-    def do_tap(self, target, action="click"):
+    def do_tap(self, target, *more):
+        if more:
+            # Several buttons of one page, such as a keypad: read once, then touch each in turn.
+            points = [center(self.one(t)) for t in (target, *more)]
+            for x, y in points:
+                self.press("%d,%d" % (x, y))
+            return f"{len(points)} touches"
+        return self.press(target)
+
+    def press(self, target, action="click"):
         if re.fullmatch(r"\d+,\d+", target):
             x, y = map(int, target.split(","))
             self.frame = None
@@ -271,12 +281,12 @@ class App:
             return f"{x},{y}"
         node = self.one(target)
         if not node.get("clickable"):
-            return self.do_tap("%d,%d" % center(node), action)
+            return self.press("%d,%d" % center(node), action)
         self.act(action, node)
         return json.dumps(label(node) or target, ensure_ascii=False)
 
     def do_hold(self, target):
-        return self.do_tap(target, "long_click")
+        return self.press(target, "long_click")
 
     def do_type(self, target, text):
         nodes = (self.frame or self.page())["nodes"]
@@ -291,6 +301,17 @@ class App:
         if not any(norm(n.get("text")) == norm(text) for n in after):
             raise StepFailed("The field does not show the text. Look before typing again")
         return "the field shows the text"
+
+    def do_go(self, url):
+        import ui_agent
+        self.frame = None
+        display = self.ask("status")["display"]
+        try:
+            ui_agent.invoke("capability", {"op": "intent_view", "url": url, "package": self.package,
+                                           "display_id": display})
+        except RuntimeError as error:
+            raise StepFailed(str(error)) from None
+        return url
 
     def do_key(self, name):
         self.frame = None
