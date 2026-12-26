@@ -83,6 +83,12 @@ def press_target(nodes, node):
     return min(around, key=area, default=None)
 
 
+def within(node, other):
+    """The other item is a button with the same words around this one: the same control twice."""
+    return (other is not node and other.get("clickable") and label(other) == label(node) and holds(other, node)
+            and area(other) > area(node))
+
+
 def visible(node):
     """A web page also lists what is outside the window, flattened onto its edge."""
     left, top, right, bottom = node["bounds"]
@@ -97,7 +103,7 @@ def describe(nodes):
         useful = node.get("editable") or node.get("checkable") or node.get("clickable") and not any(
             label(n) and n is not node and holds(node, n) for n in nodes)
         around = press_target(nodes, node)
-        repeated = said and around and around is not node and label(around) == said and not node.get("checkable")
+        repeated = said and not node.get("checkable") and any(within(node, n) for n in nodes)
         if not said and not useful or repeated:
             continue
         marks = []
@@ -245,6 +251,7 @@ class App:
         for node in hits:
             at = press and press_target(nodes, node) or node
             found.setdefault(at["id"], at)
+        found = {i: n for i, n in found.items() if not any(within(n, other) for other in found.values())}
         if len(found) != 1:
             raise StepFailed("Several match; add #1, #2 or use an id:\n" + "\n".join(describe(hits)) if hits
                              else "Not on this page: " + target)

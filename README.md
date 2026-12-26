@@ -78,6 +78,17 @@ python unified_runtime.py --execute '[{"id":"ready","op":"interaction_status","a
 - `core` reports listener startup source and policy, the current Accessibility binding generation and counts for window captures, retries and recovered callbacks. Counters reset with the Android process.
 - After recovery, read the current UI with `observe`, `frame` or `perceive` before acting. A status query alone leaves the input guard active. `REOBSERVE_REQUIRED` with `action_dispatched=false` means input was withheld. If the display owner died during input, `action_dispatched=null` and `outcome_uncertain=true` mean the action may have reached Android. Check the job receipt or actual app state before deciding whether to proceed.
 
+### Driving one app
+
+`app_session.py` turns an auto session into short text steps, so that an AI client can read, think and act over many separate calls without writing its own driver. `open` holds the hidden display, `do` sends steps from any later call and `close` ends it:
+
+```sh
+python3 app_session.py open com.android.deskclock &          # needs Android: exec-android or poco_connect.py --run
+python3 app_session.py do com.android.deskclock look 'tap "Bấm giờ"' look close      # plain exec is enough
+```
+
+`python3 app_session.py` alone lists the steps. It is a client of `--auto-session` and adds no route, limit or permission. An auto session takes an optional size, `--auto-session paired PACKAGE 1268x2756/520`, and its `observe` takes `"settled": true` to wait until the page stands still. Measured times and what to use when are in [runtime knowledge](runtime/RUNTIME-LEARNED.md#driving-an-app-from-separate-calls).
+
 ### Shared runtime primitives
 
 Use the capability catalog (`python3 unified_runtime.py --discover`) and [runtime knowledge](runtime/RUNTIME-LEARNED.md) for isolated display capture, region OCR, semantic ordered-list navigation, transition recovery, document picker perception, verified artifact staging and independent pipelines. The completed champion-specific workflow has been retired; its historical receipts remain on the device. The common implementations do not depend on it.

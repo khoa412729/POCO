@@ -10,7 +10,7 @@ import ui_agent as u,universal_runtime as rt,realtime_runtime as rr
 import agent_gateway as gw,autonomous_runtime as ar
 BASE=u.BASE
 VERSION="7.0.0"
-ADOPTION_REVISION=8
+ADOPTION_REVISION=9
 def category(op):
     try:return gw.CAPABILITIES[op][0]
     except KeyError:raise ValueError("Unknown capability") from None
@@ -73,7 +73,8 @@ def catalog():
             'unicode': 'display_scoped_accessibility',
             'automatic_routing': 'Auto paired prefers Embedded Shell, then enrolled ADB. Explicit --physical-session for a foreground target.',
             'paired_target': 'Use paired for the enrolled phone or specify its ADB target',
-            'auto_entrypoint': '--auto-session SERIAL PACKAGE',
+            'auto_entrypoint': '--auto-session SERIAL PACKAGE [WIDTHxHEIGHT/DPI]',
+            'steps': 'app_session.py: open, do and close with short text steps from separate calls',
             'local_entrypoint': '--local-session SERIAL PACKAGE',
             'local_transport': 'embedded_shell_binder via authenticated terminal',
             'automatic_recovery': 'auto switches between requests, reobserve before input, no replay',
@@ -357,6 +358,9 @@ def uhci_context(full=False):
     if full and result["available"]:
         for key,rel in (("instructions","SKILL.md"),("interaction","references/interaction.md"),("app_cards","references/app-cards.md")):
             result[key]=(folder/rel).read_text(encoding="utf8")
+    # The entry guide for this phone stands beside the general one.
+    entry=folder.parent/"poco"/"SKILL.md"
+    if full and entry.is_file():result["poco"]=entry.read_text(encoding="utf8")
     return result
 
 DISPATCHING={"set_text","act","job-run","tap","key","swipe","pinch","text_ascii"}

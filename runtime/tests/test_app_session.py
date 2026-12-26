@@ -94,6 +94,13 @@ class Acting(unittest.TestCase):
         self.assertTrue(run(app, 'tap "Wi-Fi#2"')[0])
         self.assertEqual(app.phone.sent[-1]["params"]["node"], "n5")
 
+    def test_a_button_inside_a_button_with_the_same_words_is_one_control(self):
+        tab = [node(1, [0, 0, 180, 80], "Hẹn giờ", clickable=True), node(2, [40, 50, 140, 70], "Hẹn giờ", clickable=True)]
+        app = session(tab)
+        self.assertEqual(len(apps.describe(tab)), 1)
+        self.assertTrue(run(app, 'tap "Hẹn giờ"')[0])
+        self.assertEqual(app.phone.sent[-1]["params"]["node"], "n1")
+
     def test_text_without_a_button_is_touched_where_it_stands(self):
         app = session([node(1, [0, 100, 200, 140], "Chơi")])
         self.assertTrue(run(app, "tap Chơi")[0])
@@ -188,6 +195,24 @@ class Hosting(unittest.TestCase):
                 apps.host("app")
         self.assertIn("Target active", self.ask("app", ["look"])[1])
         self.assertIn("No open session", self.ask("app", ["look"], patience=0)[1])
+
+
+class Knowledge(unittest.TestCase):
+    def test_skill_context_also_gives_the_entry_guide_of_this_phone(self):
+        with tempfile.TemporaryDirectory() as home, patch.object(Path, "home", return_value=Path(home)):
+            skills = Path(home) / "AI-Workspace/Knowledge/Skills"
+            (skills / "universal-hci/references").mkdir(parents=True)
+            for name in ("SKILL.md", "references/interaction.md", "references/app-cards.md"):
+                (skills / "universal-hci" / name).write_text("general")
+            self.assertNotIn("poco", runtime.uhci_context(True))
+            (skills / "poco").mkdir()
+            (skills / "poco/SKILL.md").write_text("Máy POCO", encoding="utf8")
+            self.assertEqual(runtime.uhci_context(True)["poco"], "Máy POCO")
+            self.assertNotIn("poco", runtime.uhci_context())
+
+    def test_every_step_is_in_the_help(self):
+        for name in (n[3:] for n in vars(apps.App) if n.startswith("do_")):
+            self.assertRegex(apps.__doc__, rf"(?m)^  {name} ")
 
 
 class Protocol(unittest.TestCase):
