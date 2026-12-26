@@ -117,7 +117,10 @@ class Acting(unittest.TestCase):
         self.assertIn('"128×3,5"', run(app, "look 128×3,5")[1])
         self.assertIn("1 items", run(app, "look Hẹn giờ")[1])
         self.assertTrue(run(app, "wait Hẹn giờ 2", "scroll down Hẹn giờ")[0])
-        self.assertIn("Did not appear: Hẹn sau", run(app, "wait Hẹn sau 0")[1])
+        out = run(app, "wait Hẹn sau 0")[1]
+        self.assertIn("Did not appear: Hẹn sau", out)
+        self.assertIn("The page has: Hẹn giờ | Hẹn | 128×3,5", out)
+        self.assertIn("The page has: Hẹn giờ", run(app, "tap Khác")[1])
 
     def test_a_keypad_is_read_once(self):
         app = session([node(i, [i * 100, 0, i * 100 + 50, 50], str(i), clickable=True) for i in range(5)])

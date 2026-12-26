@@ -56,6 +56,10 @@ Research-only checkpoint; continued experiments do not imply adopting any backen
 - [Gemma 4 E4B on a simulated phone (2026-12-24)](2026-12-24-POCO-Gemma-4-E4B-Cloud-Trial.md) — the tasks given to Nano, repeated in the cloud with E4B and E2B: E4B is right in Settings and the calculator (6 of 6) and finishes none of 6 runs across several apps. Nothing was loaded onto the phone.
 - [Gemma 4 E4B with tools that do the exact work (2026-12-25)](2026-12-25-POCO-Gemma-4-E4B-Exact-Tools-Trial.md): the same tasks with tools that copy values, sort and cut sentences. Files 2 of 2, tasks across apps 2 of 11. The owner closed phase 5 on 26 December, after [one run on the phone](2026-12-24-POCO-Gemma-4-E4B-Cloud-Trial.md#on-poco-itself-26-december).
 
+## Agents using the phone
+
+- [What each AI client can do with POCO (2026-12-26)](2026-12-26-POCO-Cross-Agent-Parity.md): Claude compared with ChatGPT and Codex, what was missing, `app_session.py` and the shared POCO skill, new sessions given only a request, what is not verified, and the real limits.
+
 ## Remote access
 
 - [Reaching the phone without Desktop Commander (2026-12-24)](2026-12-24-POCO-Phase-3-Remote-Access-Survey.md): phase 3 survey and result. What depends on it, four choices, and what was set up and checked after the owner chose.

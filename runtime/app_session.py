@@ -142,6 +142,12 @@ def find(nodes, target):
     return hits
 
 
+def instead(nodes, most=15):
+    """What a page does say, for a step that did not find its words."""
+    said = list(dict.fromkeys(label(n)[:50] for n in nodes if label(n) and visible(n)))
+    return ("\nThe page has: " + " | ".join(said[:most]) + (" | ..." if len(said) > most else "")) if said else ""
+
+
 def join(read, before, page):
     """Add the next page of a list to what was read. Equal rows stay; the overlap is counted once."""
     same = zip(before, page)
@@ -256,7 +262,7 @@ class App:
         found = {i: n for i, n in found.items() if not any(within(n, other) for other in found.values())}
         if len(found) != 1:
             raise StepFailed("Several match; add #1, #2 or use an id:\n" + "\n".join(describe(hits)) if hits
-                             else "Not on this page: " + target)
+                             else "Not on this page: " + target + instead(nodes))
         return next(iter(found.values()))
 
     def step(self, words):
@@ -416,7 +422,7 @@ class App:
                 if getattr(error, "code", None) not in {"WINDOW_UNAVAILABLE", "GEOMETRY_UNAVAILABLE"}:
                     raise
             if time.monotonic() > until:
-                raise StepFailed("Did not appear: " + target)
+                raise StepFailed("Did not appear: " + target + instead(self.frame["nodes"] if self.frame else []))
             time.sleep(.5)
 
     def picture(self):
