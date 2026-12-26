@@ -275,6 +275,9 @@ class App:
         found = {i: n for i, n in found.items() if not any(within(n, other) for other in found.values())}
         # What is in the window goes before what a web page keeps outside it.
         found = {i: n for i, n in found.items() if visible(n)} or found
+        # A title often repeats the words of the button that is meant.
+        if press:
+            found = {i: n for i, n in found.items() if n.get("clickable")} or found
         if len(found) > 1 and not any(map(visible, found.values())):
             spot(hits[0])
         if len(found) != 1:

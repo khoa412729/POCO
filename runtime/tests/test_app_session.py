@@ -101,6 +101,19 @@ class Acting(unittest.TestCase):
         self.assertTrue(run(app, 'tap "Hẹn giờ"')[0])
         self.assertEqual(app.phone.sent[-1]["params"]["node"], "n1")
 
+    def test_a_button_goes_before_a_title_with_the_same_words(self):
+        # The Clock on its timer page: the title, then the chosen tab, whose texts only its row can press.
+        row = node(3, [540, 1200, 720, 1280], clickable=True, **{"class": "android.widget.LinearLayout"})
+        page = [node(1, [40, 90, 200, 150], "Hẹn giờ"), row, node(4, [560, 1210, 700, 1250], "Hẹn giờ", selected=True),
+                node(5, [570, 1230, 690, 1270], "Hẹn giờ", selected=True)]
+        app = session(page)
+        self.assertTrue(run(app, "tap 'Hẹn giờ'")[0])
+        self.assertEqual(app.phone.sent[0]["params"]["node"], "n3")
+        # Two plain texts, or two buttons, still need an answer.
+        self.assertIn("Several match", run(session([page[0], node(6, [40, 300, 200, 350], "Hẹn giờ")]), "tap 'Hẹn giờ'")[1])
+        other = node(7, [0, 400, 720, 480], "Hẹn giờ", clickable=True)
+        self.assertIn("Several match", run(session([*page, other]), "tap 'Hẹn giờ'")[1])
+
     def test_text_without_a_button_is_touched_where_it_stands(self):
         app = session([node(1, [0, 100, 200, 140], "Chơi")])
         self.assertTrue(run(app, "tap Chơi")[0])
