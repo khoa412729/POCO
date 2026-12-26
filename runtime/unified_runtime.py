@@ -4,7 +4,7 @@ The caller supplies a typed plan, not arbitrary executable code. A plan is
 bound to its digest; only pending typed dependencies are sealed between verified steps.
 There is no remote capture consent, unattended worker or action replay.
 """
-import fcntl,hashlib,json,sys,time,uuid
+import fcntl,hashlib,json,re,sys,time,uuid
 from pathlib import Path
 import ui_agent as u,universal_runtime as rt,realtime_runtime as rr
 import agent_gateway as gw,autonomous_runtime as ar
@@ -365,7 +365,7 @@ def session_lost(sess):
     try:return sess.needs_recreation()
     except Exception:return True
 
-def serve_virtual(serial,package,*,sdk_controls=False,auto=False,local=False,physical=False):
+def serve_virtual(serial,package,*,sdk_controls=False,auto=False,local=False,physical=False,size=None):
     # Explicit backend selection; the physical gateway is unchanged.
     import virtual_backend as vb
     started=time.monotonic()
@@ -383,7 +383,7 @@ def serve_virtual(serial,package,*,sdk_controls=False,auto=False,local=False,phy
     if local:
         route["transport"]="embedded_local"
     sess=(vb.PhysicalSession(serial,package,call=invoke) if physical else
-          vb.VirtualSession(serial,package,sdk_controls=sdk_controls,embedded=local,auto=auto))
+          vb.VirtualSession(serial,package,*(size or ()),sdk_controls=sdk_controls,embedded=local,auto=auto))
     try:
         sess.__enter__()
         commands=["status","set_text","observe","act","job-run","close"]
@@ -435,7 +435,9 @@ def serve_virtual(serial,package,*,sdk_controls=False,auto=False,local=False,phy
                     params=dict(req.get("params",{}))
                     params.setdefault("package",package)
                     params["display_id"]=sess.did
-                    out=invoke(op,params)
+                    if op=="observe" and req.get("settled"):
+                        out=rt.settled_content(u.Agent(params["package"],invoke,display_id=sess.did))
+                    else:out=invoke(op,params)
                     sess.check()
                 elif op=="job-run":
                     import copy
@@ -522,8 +524,11 @@ def main():
             if not isinstance(plan,dict) or not isinstance(plan.get("job_id"),str):raise ValueError("Explicit job_id required")
             native("job-run",plan);return
         native("job-status" if mode=="--native-status" else "job-cancel",{"job_id":sys.argv[2]});return
-    if len(sys.argv)==4 and sys.argv[1] in ("--virtual-session","--virtual-sdk-session","--auto-session","--local-session","--physical-session"):
-        serve_virtual(sys.argv[2],sys.argv[3],sdk_controls=sys.argv[1]!="--virtual-session",auto=sys.argv[1]=="--auto-session",local=sys.argv[1]=="--local-session",physical=sys.argv[1]=="--physical-session");return
+    if len(sys.argv) in (4,5) and sys.argv[1] in ("--virtual-session","--virtual-sdk-session","--auto-session","--local-session","--physical-session"):
+        # Some layouts need the phone's own size: WIDTHxHEIGHT/DPI, for example 1268x2756/520.
+        size=re.fullmatch(r"(\d+)x(\d+)/(\d+)",sys.argv[4]) if len(sys.argv)==5 else None
+        if len(sys.argv)==5 and (size is None or sys.argv[1]=="--physical-session"):raise ValueError("Display size: WIDTHxHEIGHT/DPI on a hidden display")
+        serve_virtual(sys.argv[2],sys.argv[3],sdk_controls=sys.argv[1]!="--virtual-session",auto=sys.argv[1]=="--auto-session",local=sys.argv[1]=="--local-session",physical=sys.argv[1]=="--physical-session",size=size and tuple(map(int,size.groups())));return
     if sys.argv[1:]==['--skill-context']:print(json.dumps(uhci_context(True),ensure_ascii=True));return
     if (len(sys.argv)==3 and sys.argv[1] in {"--adaptive-validate","--adaptive-execute"}) or (len(sys.argv)==4 and sys.argv[1]=="--adaptive-resume"):
         import adaptive_task as at
