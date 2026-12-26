@@ -33,7 +33,7 @@ Take the first way that can do the job:
 - `text all` joins the pages of a list and keeps equal rows. In Chrome `text` returns the whole page without scrolling, because a web page also lists what lies outside the window.
 - Text goes in with `type` (Accessibility, Vietnamese included), then `key enter`: this ran a YouTube search on a hidden display.
 - `tap 1 2 8 nhân 3` reads the page once and touches each key. Separate taps read the page again each time.
-- Two sessions ran side by side, YouTube and the Calculator. The Calculator needs the phone's own size, `open com.miui.calculator 1268x2756/520`, to show its second tab.
+- Two sessions ran side by side, YouTube and the Calculator. If the default 720x1280 cuts something off, open the app at the phone's own size, as in `open com.miui.calculator 1268x2756/520`. The Calculator's second tab was once cut off this way (recorded on 22 December); on 26 December, with the scientific keys open, it was there.
 - `Target active on physical display` means that the owner has this app open, even behind the lock screen. Read the fact another way or wait. `--physical-session` works on the owner's screen and is only for a task that means it.
 - `Launcher component not resolved` means that the app has no icon of its own, such as DocumentsUI. tests/device_primitives.py shows how to open it on a display that another app started.
 - The owner's own page of the app moves to the hidden display and back: after `close` the app stands in Recents on the page where it was left. In Chrome, `key back` closed the tab that `go` had opened. Leave the app as you found it.
