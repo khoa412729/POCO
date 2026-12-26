@@ -150,6 +150,29 @@ class Acting(unittest.TestCase):
         self.assertEqual(app.phone.sent[-1]["params"]["effect"], "edit")
         self.assertFalse(run(session(empty), 'type - "Bưởi Năm Roi"')[0])
 
+    def test_text_outside_the_window_is_scrolled_to_and_not_touched_at_the_edge(self):
+        web = node(1, [0, 0, 720, 1200], scrollable=True)
+        before = [web, node(2, [0, 0, 100, 50], "Trên"), node(3, [0, 1200, 300, 1200], "Dưới")]
+        after = [web, node(2, [0, 0, 100, 0], "Trên"), node(3, [0, 600, 300, 640], "Dưới")]
+        app = session(before, after)
+        self.assertTrue(run(app, "scroll down Dưới")[0])
+        self.assertEqual([r["params"]["action"] for r in app.phone.sent], ["scroll_forward"])
+        for step in ("tap Dưới", "tap Trên Dưới", "hold Dưới"):
+            app = session(before)
+            passed, out = run(app, step)
+            self.assertFalse(passed)
+            self.assertIn("outside the window", out)
+            self.assertEqual(app.phone.sent, [])
+
+    def test_a_refused_raw_operation_stops_the_rest(self):
+        app = session([node(1, [0, 0, 100, 50], "Nút", clickable=True)])
+        app.phone.refuse = [{"ok": False, "error": "Point outside the display"}]
+        passed, out = run(app, '{"op":"tap","x":9999,"y":1}', "tap Nút")
+        self.assertFalse(passed)
+        self.assertIn("Point outside the display", out)
+        self.assertEqual([r["op"] for r in app.phone.sent], ["tap"])
+        self.assertTrue(run(session(ROW), '{"op":"status"}')[0])
+
     def test_scrolling_stops_at_the_end_of_a_list(self):
         page = [node(1, [0, 0, 700, 1200], scrollable=True), node(2, [0, 0, 100, 50], "A")]
         after = [page[0], node(3, [0, 0, 100, 50], "B")]

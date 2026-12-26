@@ -97,6 +97,13 @@ def visible(node):
     return right - left > 2 and bottom - top > 2
 
 
+def spot(node):
+    """Where to touch an item. What lies outside the window has only a point on its edge."""
+    if not visible(node):
+        raise StepFailed(f'"{label(node)}" is outside the window; scroll to it first')
+    return center(node)
+
+
 def describe(nodes):
     """One line per item that says something or can be used; plain containers are left out."""
     lines = []
@@ -309,7 +316,7 @@ class App:
             return self.press(whole)
         if more:
             # Several buttons of one page, such as a keypad: read once, then touch each in turn.
-            points = [tuple(map(int, t.split(","))) if POINT.fullmatch(t) else center(self.one(t))
+            points = [tuple(map(int, t.split(","))) if POINT.fullmatch(t) else spot(self.one(t))
                       for t in (target, *more)]
             for x, y in points:
                 self.press("%d,%d" % (x, y))
@@ -327,7 +334,7 @@ class App:
             return f"{x},{y}"
         node = self.one(target)
         if not node.get("clickable"):
-            return self.press("%d,%d" % center(node), action)
+            return self.press("%d,%d" % spot(node), action)
         self.act(action, node)
         return json.dumps(label(node) or target, ensure_ascii=False)
 
@@ -400,7 +407,7 @@ class App:
 
     def do_scroll(self, direction, *words):
         target = " ".join(words)
-        while not (target and find((self.frame or self.page())["nodes"], target)):
+        while not (target and any(map(visible, find((self.frame or self.page())["nodes"], target)))):
             moved = self.turn(direction)
             if not target:
                 return direction if moved else "already at the end"
@@ -456,7 +463,10 @@ def perform(app, steps, write):
         try:
             if step.lstrip().startswith("{"):
                 app.frame = None
-                out = json.dumps(app.send(json.loads(step)), ensure_ascii=False)
+                reply = app.send(json.loads(step))
+                out = json.dumps(reply, ensure_ascii=False)
+                if reply.get("ok") is False:
+                    raise StepFailed(out)
                 name = "raw"
             else:
                 words = shlex.split(step)
