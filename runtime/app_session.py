@@ -75,14 +75,21 @@ def holds(outer, inner):
 
 def press_target(nodes, node):
     """The smallest pressable item around a text. The text itself is often only a label in a row."""
-    around = [n for n in nodes if n.get("clickable") and n.get("enabled", True) and holds(n, node)]
+    around = [n for n in nodes if n.get("clickable") and n.get("enabled", True) and holds(n, node)
+              and (n is node or not str(n.get("class")).endswith("WebView"))]
     return min(around, key=area, default=None)
+
+
+def visible(node):
+    """A web page also lists what is outside the window, flattened onto its edge."""
+    left, top, right, bottom = node["bounds"]
+    return right - left > 2 and bottom - top > 2
 
 
 def describe(nodes):
     """One line per item that says something or can be used; plain containers are left out."""
     lines = []
-    for node in nodes:
+    for node in filter(visible, nodes):
         said = label(node)
         useful = node.get("editable") or node.get("checkable") or node.get("clickable") and not any(
             label(n) and n is not node and holds(node, n) for n in nodes)
@@ -239,14 +246,17 @@ class App:
         frame = self.page()
         lines = [x for x in describe(frame["nodes"]) if only is None or norm(only) in norm(x)]
         width, height = frame["geometry"]["display_size"]
-        more = " (more items than were read)" if frame.get("truncated") else ""
+        outside = sum(1 for n in frame["nodes"] if label(n) and not visible(n))
+        more = f", {outside} more outside the window (`text` has them)" if outside else ""
+        more += ", more than were read" if frame.get("truncated") else ""
         return "\n".join([f"{frame['package']} {width}x{height}, {len(lines)} items{more}", *lines])
 
     def words(self):
         result = []
         for node in self.page()["nodes"]:
             said = label(node)
-            if said and (not result or result[-1] != said):
+            # A row often repeats the words of its parts.
+            if said and not (result and (said == result[-1] or len(said) > 3 and said in result[-1])):
                 result.append(said)
         return result
 
