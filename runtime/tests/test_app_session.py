@@ -164,6 +164,13 @@ class Acting(unittest.TestCase):
             self.assertIn("outside the window", out)
             self.assertEqual(app.phone.sent, [])
 
+    def test_of_equal_texts_the_one_in_the_window_is_meant(self):
+        far = [node(2, [0, 1200, 300, 1200], "Xem"), node(3, [0, 1200, 90, 1200], "Xem")]
+        self.assertIn("outside the window", run(session(far), "tap Xem")[1])
+        app = session([node(1, [0, 0, 100, 100], "Xem"), *far])
+        self.assertTrue(run(app, "tap Xem")[0])
+        self.assertEqual((app.phone.sent[-1]["x"], app.phone.sent[-1]["y"]), (50, 50))
+
     def test_a_refused_raw_operation_stops_the_rest(self):
         app = session([node(1, [0, 0, 100, 50], "Nút", clickable=True)])
         app.phone.refuse = [{"ok": False, "error": "Point outside the display"}]

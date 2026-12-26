@@ -267,6 +267,10 @@ class App:
             at = press and press_target(nodes, node) or node
             found.setdefault(at["id"], at)
         found = {i: n for i, n in found.items() if not any(within(n, other) for other in found.values())}
+        # What is in the window goes before what a web page keeps outside it.
+        found = {i: n for i, n in found.items() if visible(n)} or found
+        if len(found) > 1 and not any(map(visible, found.values())):
+            spot(hits[0])
         if len(found) != 1:
             raise StepFailed("Several match; add #1, #2 or use an id:\n" + "\n".join(describe(hits)) if hits
                              else "Not on this page: " + target + instead(nodes))
