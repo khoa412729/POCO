@@ -84,12 +84,14 @@ def describe(nodes):
         said = label(node)
         useful = node.get("editable") or node.get("checkable") or node.get("clickable") and not any(
             label(n) and n is not node and holds(node, n) for n in nodes)
-        if not said and not useful:
+        around = press_target(nodes, node)
+        repeated = said and around and around is not node and label(around) == said and not node.get("checkable")
+        if not said and not useful or repeated:
             continue
         marks = []
         if node.get("editable"):
             marks.append("field")
-        elif press_target(nodes, node):
+        elif around:
             marks.append("press")
         if node.get("checkable"):
             marks.append("on" if node.get("checked") else "off")
