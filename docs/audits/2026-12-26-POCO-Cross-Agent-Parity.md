@@ -33,7 +33,7 @@ Each was a new session with no history, given one Vietnamese sentence that named
 | Claude Code in Debian | Table of size, rating and downloads of five apps, saved as CSV | Right, 169 s. It waited in vain for words that the page does not use, on all five pages, then looked and went on. A step that finds nothing now says what the page does have |
 | Claude with Desktop Commander only | Battery level and temperature every 15 seconds for two minutes, in the background | Right. It started a `poco-job` in Debian, reported the first reading and ended after 47 s, with the job still running |
 | Another one, which knew nothing of the job | "How did the battery measurement turn out?" | Right, 42 s. It found the job in the list and read all nine readings. It also asked another open Claude session on the phone, which was not needed; the skill now names `poco-job list` |
-| Codex in Debian | Battery, free storage, the time set in the Clock's timer | Not finished: the ChatGPT usage limit was reached. It first read the old Universal HCI plugin, before `AGENTS.md` on `main` named the skill. Codex does list the skill |
+| Codex in Debian | Battery, free storage, the time set in the Clock's timer | Right, 49 s, on the second try (02:20 on 27 December, Vietnam time). It chose the skill in its first sentence, read battery and storage from Android and the timer on a hidden display, and closed it. It also read the old Universal HCI plugin. The first try had ended at the ChatGPT usage limit |
 
 ## Checked by hand on the same day
 
@@ -62,7 +62,7 @@ Through Desktop Commander unless noted.
 
 ## Not verified
 
-- Codex with the new skill to the end of a task.
+- Codex on a longer task. It has done the one above.
 - ChatGPT itself. The [text for its project instructions](https://github.com/khoa412729/Fundamentals/blob/main/ai-skills/local/universal-hci/references/chatgpt-instructions.md) is ready; only the owner can paste it and remove the two old plugins.
 - Claude Chat in the owner's own app. The test above has the same tools but ran in Debian.
 - Wild Rift by Claude. The app plays sound and needs much memory, so it was not started without the owner. The evidence is the run of 17 December.
