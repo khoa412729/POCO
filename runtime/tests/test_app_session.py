@@ -106,6 +106,19 @@ class Acting(unittest.TestCase):
         self.assertTrue(run(app, "tap Chơi")[0])
         self.assertEqual(app.phone.sent, [{"op": "tap", "x": 100, "y": 120}])
 
+    def test_words_without_quotes_and_points(self):
+        page = [node(1, [0, 0, 100, 100], "Hẹn giờ", clickable=True), node(2, [100, 0, 200, 100], "Hẹn", clickable=True),
+                node(3, [200, 0, 300, 100], "\u202d128×3,5", clickable=True)]
+        app = session(page)
+        self.assertTrue(run(app, "tap Hẹn giờ")[0])
+        self.assertEqual(app.phone.sent[-1]["params"]["node"], "n1")
+        self.assertTrue(run(app, "tap 10,20 Hẹn 30,40")[0])
+        self.assertEqual([(r["x"], r["y"]) for r in app.phone.sent[-3:]], [(10, 20), (150, 50), (30, 40)])
+        self.assertIn('"128×3,5"', run(app, "look 128×3,5")[1])
+        self.assertIn("1 items", run(app, "look Hẹn giờ")[1])
+        self.assertTrue(run(app, "wait Hẹn giờ 2", "scroll down Hẹn giờ")[0])
+        self.assertIn("Did not appear: Hẹn sau", run(app, "wait Hẹn sau 0")[1])
+
     def test_a_keypad_is_read_once(self):
         app = session([node(i, [i * 100, 0, i * 100 + 50, 50], str(i), clickable=True) for i in range(5)])
         self.assertTrue(run(app, "tap 1 2 1")[0])

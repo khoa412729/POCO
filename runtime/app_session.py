@@ -47,6 +47,8 @@ import uuid
 BASE = Path(__file__).resolve().parent
 FOLDER = Path(tempfile.gettempdir()) / f"poco-apps-{os.getuid()}"
 WORDS = ("text", "description", "hint")
+POINT = re.compile(r"\d+,\d+")
+DIRECTION_MARKS = re.compile("[\u200e\u200f\u202a-\u202e\u2066-\u2069]")  # Unseen; the Calculator adds them.
 
 
 class StepFailed(Exception):
@@ -54,11 +56,11 @@ class StepFailed(Exception):
 
 
 def norm(value):
-    return " ".join(unicodedata.normalize("NFC", str(value or "")).casefold().split())
+    return " ".join(unicodedata.normalize("NFC", DIRECTION_MARKS.sub("", str(value or ""))).casefold().split())
 
 
 def label(node):
-    return next((" ".join(str(node[k]).split()) for k in WORDS if node.get(k)), "")
+    return next((" ".join(DIRECTION_MARKS.sub("", str(node[k])).split()) for k in WORDS if node.get(k)), "")
 
 
 def center(node):
@@ -269,9 +271,9 @@ class App:
                 raise StepFailed("Wrong number of values for " + name) from None
             raise
 
-    def do_look(self, only=None):
+    def do_look(self, *only):
         frame = self.page()
-        lines = [x for x in describe(frame["nodes"]) if only is None or norm(only) in norm(x)]
+        lines = [x for x in describe(frame["nodes"]) if norm(" ".join(only)) in norm(x)]
         width, height = frame["geometry"]["display_size"]
         outside = sum(1 for n in frame["nodes"] if label(n) and not visible(n))
         more = f", {outside} more outside the window (`text` has them)" if outside else ""
@@ -295,16 +297,21 @@ class App:
         return "\n".join(read)
 
     def do_tap(self, target, *more):
+        # Words without quotes that are one text on the page mean that text.
+        whole = norm(" ".join((target, *more)))
+        if more and any(whole == norm(n.get(k)) for n in (self.frame or self.page())["nodes"] for k in WORDS):
+            return self.press(whole)
         if more:
             # Several buttons of one page, such as a keypad: read once, then touch each in turn.
-            points = [center(self.one(t)) for t in (target, *more)]
+            points = [tuple(map(int, t.split(","))) if POINT.fullmatch(t) else center(self.one(t))
+                      for t in (target, *more)]
             for x, y in points:
                 self.press("%d,%d" % (x, y))
             return f"{len(points)} touches"
         return self.press(target)
 
     def press(self, target, action="click"):
-        if re.fullmatch(r"\d+,\d+", target):
+        if POINT.fullmatch(target):
             x, y = map(int, target.split(","))
             self.frame = None
             if action == "click":
@@ -329,8 +336,8 @@ class App:
         receipt = self.ask("job-run", plan={"job_id": uuid.uuid4().hex, "steps": steps})
         return f"{len(receipt['receipts'])} of {len(steps)} shown, {receipt['elapsed_ms']} ms on the phone"
 
-    def do_hold(self, target):
-        return self.press(target, "long_click")
+    def do_hold(self, target, *more):
+        return self.press(" ".join((target, *more)), "long_click")
 
     def do_type(self, target, text):
         nodes = (self.frame or self.page())["nodes"]
@@ -385,7 +392,8 @@ class App:
             self.ask("swipe", x1=width // 2, y1=start, x2=width // 2, y2=end, duration=500)
         return [(label(n), n["bounds"]) for n in self.page()["nodes"]] != before
 
-    def do_scroll(self, direction, target=None):
+    def do_scroll(self, direction, *words):
+        target = " ".join(words)
         while not (target and find((self.frame or self.page())["nodes"], target)):
             moved = self.turn(direction)
             if not target:
@@ -394,8 +402,12 @@ class App:
                 raise StepFailed("Reached the end without " + target)
         return "found " + target
 
-    def do_wait(self, target, seconds="15"):
-        until = time.monotonic() + float(seconds)
+    def do_wait(self, target, *more):
+        seconds = 15.0
+        if more and re.fullmatch(r"\d+(\.\d+)?", more[-1]):
+            *more, seconds = *more[:-1], float(more[-1])
+        target = " ".join((target, *more))
+        until = time.monotonic() + seconds
         while True:
             try:
                 if find(self.page(settled=False)["nodes"], target):
