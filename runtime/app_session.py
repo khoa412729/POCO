@@ -29,6 +29,7 @@ Each STEP is one shell argument. TARGET is a text on the screen, an id such as n
 
 Steps run in order and stop at the first that fails; the exit code is then 1.
 """
+from difflib import SequenceMatcher
 import json
 import os
 from pathlib import Path
@@ -131,6 +132,23 @@ def find(nodes, target):
     if position:
         return hits[int(position) - 1:int(position)]
     return hits
+
+
+def join(read, before, page):
+    """Add the next page of a list to what was read. Equal rows stay; the overlap is counted once."""
+    same = zip(before, page)
+    top = next((i for i, (a, b) in enumerate(same) if a != b), min(len(before), len(page)))
+    room = min(len(before), len(page)) - top
+    foot = next((i for i in range(room) if before[-1 - i] != page[-1 - i]), room)
+    old, new = before[top:len(before) - foot], page[top:len(page) - foot]
+    end = len(read) - foot
+    # The end of one page is the start of the next. Failing that, take the longest part they share.
+    for size in range(min(len(old), len(new)), 0, -1):
+        if old[-size:] == new[:size]:
+            return read[:end] + new[size:] + read[end:]
+    shared = SequenceMatcher(None, old, new, autojunk=False).find_longest_match()
+    kept = shared.a + shared.size if shared.size else len(old)
+    return read[:end - len(old) + kept] + new[shared.b + shared.size:] + read[end:]
 
 
 class App:
@@ -263,15 +281,11 @@ class App:
         return result
 
     def do_text(self, extent=None):
-        seen = self.words()
-        if extent == "all":
-            while self.turn("down"):
-                page = self.words()
-                fresh = [x for x in page if x not in seen]
-                if not fresh:
-                    break
-                seen += fresh
-        return "\n".join(seen)
+        read = page = self.words()
+        while extent == "all" and self.turn("down"):
+            before, page = page, self.words()
+            read = join(read, before, page)
+        return "\n".join(read)
 
     def do_tap(self, target, *more):
         if more:
