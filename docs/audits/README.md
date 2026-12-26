@@ -54,7 +54,7 @@ Research-only checkpoint; continued experiments do not imply adopting any backen
 - [Compiling an LLM for the MT6899 NPU (2026-12-22)](2026-12-22-POCO-NPU-AOT-Research.md) — the generic Qwen3-0.6B is rejected for its format; an own INT8/INT16 build runs fully on the phone's NPU: a 678-token prompt in 0.95 s (CPU 4.1 s), 30 tokens/s decode (CPU 60), about 1/50 of the CPU time. Shell only, 1,024-token context. Qwen3-1.7B also compiled on the phone and runs beside POCO and the Debian VM, at about 8 tokens/s, once a spare copy of 3 GB is released.
 
 - [Gemma 4 E4B on a simulated phone (2026-12-24)](2026-12-24-POCO-Gemma-4-E4B-Cloud-Trial.md) — the tasks given to Nano, repeated in the cloud with E4B and E2B: E4B is right in Settings and the calculator (6 of 6) and finishes none of 6 runs across several apps. Nothing was loaded onto the phone.
-- [Gemma 4 E4B with tools that do the exact work (2026-12-25)](2026-12-25-POCO-Gemma-4-E4B-Exact-Tools-Trial.md): the same tasks with tools that copy values, sort and cut sentences. Files 2 of 2, tasks across apps 2 of 11. E4B is not loaded onto the phone, and the owner paused phase 5 until a better model fits.
+- [Gemma 4 E4B with tools that do the exact work (2026-12-25)](2026-12-25-POCO-Gemma-4-E4B-Exact-Tools-Trial.md): the same tasks with tools that copy values, sort and cut sentences. Files 2 of 2, tasks across apps 2 of 11. The owner closed phase 5 on 26 December, after [one run on the phone](2026-12-24-POCO-Gemma-4-E4B-Cloud-Trial.md#on-poco-itself-26-december).
 
 ## Remote access
 

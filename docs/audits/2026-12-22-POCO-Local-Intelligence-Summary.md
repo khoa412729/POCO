@@ -2,7 +2,9 @@
 
 Start here before continuing the research, whether you are Codex, ChatGPT or Claude Code. It covers ChatGPT's work (17–21 December) and Claude Code's work (21–25 December). Times are Vietnam time (ICT, UTC+7). Every figure comes from the linked record; if they differ, the record wins.
 
-**Status: paused by the owner on 25 December, until a better model fits on the phone.** Two cloud trials of Gemma 4 E4B are done (24 and 25 December). Nothing from it is running on the phone. Nothing from it was put into the product, except the removal of POCO's own runtime guards (PR #23).
+**Status: closed by the owner on 26 December, without reaching the goal below.** Reopen it only at the owner's word. Gemma 4 E4B was tried twice in the cloud (24 and 25 December) and once on the phone (26 December). The research put nothing into the product, except the removal of POCO's own runtime guards (PR #23).
+
+**What others have (GitHub, 26 December):** a search by keyword, mostly of project pages. Offline chat on Android is common ([PocketPal](https://github.com/a-ghorbani/pocketpal-ai), [MNN Chat](https://github.com/alibaba/MNN)). For control of the phone, the widely used agents leave the thinking to a model elsewhere ([Mika](https://github.com/wangzan101/Mika), [OmniBot](https://github.com/omnimind-ai/OmniBot)). [PokeClaw](https://github.com/agents-io/PokeClaw) runs Gemma 4 E2B on the phone. It reports 4 of 4 short single tasks on a Pixel 8 Pro at about 2.5 minutes each, and lists flows across apps under its cloud mode. No measured figures for this phone's chip were found.
 
 ## The goal, and where it sits
 
