@@ -4,7 +4,7 @@ import sys
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import rescue
@@ -109,6 +109,15 @@ class RescueTest(unittest.TestCase):
             self.assertEqual(rescue.claude_remote(), ("starting", "3"))
             run.return_value.stdout = log + CONNECTED
             self.assertEqual(rescue.claude_remote(), ("connected", "3"))
+
+    def test_a_start_with_a_late_clock_is_read_from_this_boot_alone(self):
+        # Over several boots journalctl lost the line that a boot wrote before its clock was set.
+        def journalctl(command, **_):
+            said = CONNECTED if "-b" in command else ""
+            return Mock(stdout=f"Started {rescue.UNIT} - x\n" + said)
+        with patch.object(rescue.subprocess, "run", journalctl), \
+                patch.object(rescue, "systemctl", lambda *_: {"ActiveState": "active", "NRestarts": "0"}):
+            self.assertEqual(rescue.claude_remote(), ("connected", "0"))
 
     def test_only_the_listed_actions_run(self):
         with self.assertRaises(SystemExit), patch("sys.stderr", io.StringIO()):

@@ -45,7 +45,7 @@ def phone(repair):
 
 def journal():
     """What the server has logged since it last started. It holds session links: never print it."""
-    text = subprocess.run(["sudo", "-n", "journalctl", "-u", UNIT, "-n", "500", "-o", "cat", "--no-pager"],
+    text = subprocess.run(["sudo", "-n", "journalctl", "-b", "-u", UNIT, "-n", "500", "-o", "cat", "--no-pager"],
                           capture_output=True, text=True, timeout=20).stdout
     return text.rpartition(f"Started {UNIT}")[2]
 
