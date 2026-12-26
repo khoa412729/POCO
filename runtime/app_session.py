@@ -16,6 +16,7 @@ Each STEP is one shell argument. TARGET is a text on the screen, an id such as n
   text [all]               only the words, in reading order; `all` scrolls to the end
   tap TARGET [TARGET ...]  several targets are touched in turn without reading the page again
   hold TARGET              long press
+  chain "TARGET => TEXT" ...  known presses the phone makes by itself, each once TEXT shows; fastest
   type TARGET "TEXT"       replace a field's text and read it back; `-` is the only field
   go URL                   open a link or deep link in this app, on the same display
   key back|enter|NAME      any Android KEYCODE_ name
@@ -40,6 +41,7 @@ import sys
 import tempfile
 import time
 import unicodedata
+import uuid
 
 BASE = Path(__file__).resolve().parent
 FOLDER = Path(tempfile.gettempdir()) / f"poco-apps-{os.getuid()}"
@@ -295,6 +297,17 @@ class App:
         self.act(action, node)
         return json.dumps(label(node) or target, ensure_ascii=False)
 
+    def do_chain(self, *links):
+        steps = []
+        for link in links:
+            target, arrow, shows = (part.strip() for part in link.partition("=>"))
+            if not (target and arrow and shows):
+                raise StepFailed('Write each link as "TARGET => TEXT that then shows"')
+            steps.append({"action": "click", "target": {"label": target}, "post": {"label": shows}})
+        self.frame = None
+        receipt = self.ask("job-run", plan={"job_id": uuid.uuid4().hex, "steps": steps})
+        return f"{len(receipt['receipts'])} of {len(steps)} shown, {receipt['elapsed_ms']} ms on the phone"
+
     def do_hold(self, target):
         return self.press(target, "long_click")
 
@@ -420,8 +433,13 @@ def perform(app, steps, write):
 def host(package, size=None):
     """Hold the session and serve one caller at a time until a caller says close."""
     FOLDER.mkdir(mode=0o700, exist_ok=True)
-    address = FOLDER / package
-    app = App(package, size)
+    address, failure = FOLDER / package, FOLDER / (package + ".failed")
+    failure.unlink(missing_ok=True)
+    try:
+        app = App(package, size)
+    except StepFailed as error:
+        failure.write_text(str(error))
+        raise
     try:
         address.unlink(missing_ok=True)
         with socket.socket(socket.AF_UNIX) as server:
@@ -461,6 +479,11 @@ def client(package, steps, patience=30):
             break
         except OSError:
             link.close()
+            failure = FOLDER / (package + ".failed")
+            if failure.exists():
+                print(f"{package} did not open: {failure.read_text()}")
+                failure.unlink()
+                return False
             if time.monotonic() > until:
                 print(f"No open session for {package}. Start one with: app_session.py open {package}")
                 return False
@@ -480,7 +503,7 @@ def client(package, steps, patience=30):
 def main(argv):
     mode, args = (argv[0], argv[1:]) if argv else (None, [])
     if mode == "list" and not args:
-        print("\n".join(sorted(p.name for p in FOLDER.glob("*"))) if FOLDER.exists() else "")
+        print("\n".join(sorted(p.name for p in FOLDER.glob("*") if p.is_socket())) or "No open sessions")
     elif mode == "open" and len(args) in (1, 2):
         host(*args)
     elif mode == "do" and len(args) > 1:
