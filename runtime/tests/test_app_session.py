@@ -106,6 +106,15 @@ class Acting(unittest.TestCase):
         self.assertTrue(run(app, "tap Chơi")[0])
         self.assertEqual(app.phone.sent, [{"op": "tap", "x": 100, "y": 120}])
 
+    def test_an_item_without_words_is_named_the_way_look_shows_it(self):
+        plain = node(5, [0, 200, 90, 290], clickable=True, **{"class": "android.widget.Button"})
+        for target, item in (("#switch", "n4"), ("(TextView)", "n4"), ("(Button)", "n5"), ("(Button)#1", "n5")):
+            app = session([*ROW, plain])
+            self.assertTrue(run(app, "tap " + target)[0], target)
+            self.assertEqual(app.phone.sent[0]["params"]["node"], item)
+        # Words on the page still go first.
+        self.assertEqual(apps.find([*ROW, node(6, [0, 300, 90, 390], "#switch")], "#switch")[0]["id"], "n6")
+
     def test_words_without_quotes_and_points(self):
         page = [node(1, [0, 0, 100, 100], "Hẹn giờ", clickable=True), node(2, [100, 0, 200, 100], "Hẹn", clickable=True),
                 node(3, [200, 0, 300, 100], "\u202d128×3,5", clickable=True)]
