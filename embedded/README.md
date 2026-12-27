@@ -115,7 +115,7 @@ The existing guest uses private AVF SSH with a pinned host key and account. Use 
 
 ### PeerBridge relay
 
-PeerBridge reaches the guest's restricted `peerbridge-sshd.service` through a small Node relay in the app's home, `peerbridge-relay/relay.cjs`, on LAN port 48765. The relay holds no secret. The peer checks the pinned SSH host key end to end. The owner turns it on or off with **Công cụ → PeerBridge**; the command for it is `node "$POCO" android capability '{"op":"computing","action":"peer_relay","enabled":true}'`. While it is on, POCO keeps it running whenever the app's runtime is attached, including after boot and after an update.
+PeerBridge reaches the guest's restricted `peerbridge-sshd.service` through a small Node relay in the app's home, `peerbridge-relay/relay.cjs`, on LAN port 48765. The relay holds no secret. The peer checks the pinned SSH host key end to end. The owner turns it on or off with **Công cụ → PeerBridge**; the command for it is `node "$POCO" android capability '{"op":"computing","action":"peer_relay","enabled":true}'`. While it is on, POCO keeps it running whenever the app's runtime is attached, including after boot and after an update. After a phone restart that means after the first unlock. **Ngắt** stops the relay with everything else, and it stays stopped, across a phone restart too, until the app is opened or **Kết nối lại** is pressed. This is why the relay was off after the phone restart of 27 December 2026.
 
 - POCO starts the file only if it exists and nothing listens on the port. It leaves a relay started by hand alone.
 - A relay that exits is restarted after 1, 2, 4 … 60 s. Its output goes to `relay.log`, rotated once past 1 MiB.
