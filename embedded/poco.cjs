@@ -21,7 +21,8 @@ async function main(){
     }catch(e){state.child=diagnostic(e);}
     return state;
   }
-  if(!api&&p.action==='codex'){
+  // Native Codex is a streaming shell command, not a JSON computing action.
+  if(action==='codex'){
     const child=require('node:child_process').spawn(process.execPath,[require('node:path').join(__dirname,'codex.cjs'),...args],{stdio:'inherit'});
     process.exitCode=await new Promise((resolve,reject)=>{child.once('error',reject);child.once('exit',(code)=>resolve(code??1));});return;
   }
