@@ -23,6 +23,9 @@ stage="${POCO_BUILD_PAYLOAD:-$E/poco-payload}"
 if [ -z "${POCO_CODEX_ARCHIVE:-}" ] && [ -f "$E/codex-android-0.180.0.tar.gz" ]; then
   export POCO_CODEX_ARCHIVE="$E/codex-android-0.180.0.tar.gz"
 fi
+if [ -z "${POCO_CLAUDE_ARCHIVE:-}" ] && [ -f "$E/claude-android-2.1.357.tar.gz" ]; then
+  export POCO_CLAUDE_ARCHIVE="$E/claude-android-2.1.357.tar.gz"
+fi
 npm_config_offline=true python3 embedded/prepare.py "$stage"
 version=$(sed -n 's/.*gradle-\([0-9.]*\)-bin.zip.*/\1/p' gradle/wrapper/gradle-wrapper.properties)
 launcher=$(find "$GRADLE_USER_HOME/wrapper/dists" -name "gradle-launcher-$version.jar" -print -quit)

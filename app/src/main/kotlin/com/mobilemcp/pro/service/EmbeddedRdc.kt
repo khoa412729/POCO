@@ -49,7 +49,7 @@ internal object EmbeddedRdc {
         "active_remote_processes" to if (phase == "connected") (payload?.remoteProcessCount() ?: 0) else 0,
         "debian_configured" to File(c.noBackupFilesDir,"computing/home/.nova-debian/profile.json").isFile,
         "terminal" to VmStartup.status(c),
-        "peer_relay" to PeerRelay.status(c), "native_codex" to NativeCodex.status(c),
+        "peer_relay" to PeerRelay.status(c), "native_codex" to NativeCodex.status(c), "native_claude" to NativeClaude.status(c),
         "last_remote_shutdown" to shutdownReceipt(c))
 
     /** What clients far away have running here now. */

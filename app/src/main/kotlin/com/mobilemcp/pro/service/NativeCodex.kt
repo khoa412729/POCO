@@ -20,9 +20,14 @@ internal object NativeCodex {
         if (!packaged(c)) return emptyMap()
         val home = home(c).apply { mkdirs() }
         File(home, "tmp").mkdirs()
+        systemTrust(ca(c))
+        return mapOf("POCO_CODEX_BINARY" to binary(c).path, "POCO_CODEX_HELPER" to helper(c).path,
+            "POCO_CODEX_HOME" to home.path, "POCO_CODEX_CA" to ca(c).path)
+    }
+
+    internal fun systemTrust(dst: File) {
         val roots = KeyStore.getInstance("AndroidCAStore").apply { load(null) }
-        val dst = ca(c)
-        val temp = File(home, "android-system-ca.tmp")
+        val temp = File(dst.parentFile, "android-system-ca.tmp")
         var count = 0
         temp.bufferedWriter().use { writer ->
             val names = roots.aliases()
@@ -37,8 +42,6 @@ internal object NativeCodex {
             }
         }
         check(count > 0 && temp.renameTo(dst))
-        return mapOf("POCO_CODEX_BINARY" to binary(c).path, "POCO_CODEX_HELPER" to helper(c).path,
-            "POCO_CODEX_HOME" to home.path, "POCO_CODEX_CA" to dst.path)
     }
 
     fun status(c: Context) = NativeCapabilities.objectOf(
