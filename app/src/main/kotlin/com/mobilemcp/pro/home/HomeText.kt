@@ -64,7 +64,7 @@ internal class Doing(val title: String, val about: String, val since: Long, val 
 internal class Past(val title: String, val result: String, val at: Long, val fine: Boolean, val where: Where, val job: JobLine? = null) {
     companion object {
         fun of(jobs: List<JobLine>, work: List<Work>): List<Past> = (jobs.filter { !it.running }.map { Past(it.title, it.result, it.updated, it.finished, Where.SCREEN, it) } +
-            work.map { Past(it.title, (WorkWords.tools(it.names)?.let { t -> "$t · " } ?: "") + it.where.label + (it.from?.let { f -> " · gửi $f" } ?: "") + (if (it.times > 1) " · ${it.times} lần" else "") + (if (it.fine) "" else " · không xong"), it.until, it.fine, it.where) }).sortedByDescending { it.at }
+            work.map { Past(it.title, (WorkWords.tools(it.names)?.let { t -> "$t · " } ?: "") + it.where.label + (it.from?.let { f -> " · gửi $f" } ?: "") + (if (it.times > 1) " · ${it.times} lần" else "") + (if (!it.outcomeKnown) " · đã kết thúc, chưa rõ kết quả" else if (it.fine) "" else " · không xong"), it.until, it.fine, it.where) }).sortedByDescending { it.at }
         /** The same for something that began then, or was kept then. */
         fun since(at: Long, now: Long = System.currentTimeMillis()): String = if (now - at < 60_000) "mới đây" else ago(at, now)
         fun ago(at: Long, now: Long = System.currentTimeMillis()): String {
@@ -75,16 +75,17 @@ internal class Past(val title: String, val result: String, val at: Long, val fin
 }
 
 /** Everything the screens show, read at one moment so they never disagree. */
-internal class Snapshot(val state: HomeState, val jobs: List<JobLine>, all: List<Doing>, val past: List<Past>, val total: Int = jobs.size) {
+internal class Snapshot(val state: HomeState, val jobs: List<JobLine>, all: List<Doing>, val past: List<Past>, val total: Int = jobs.size, val computing: JsonObject = JsonObject()) {
     val doing = all.filter { !it.waiting }; val waiting = all.filter { it.waiting }
     companion object {
         /** Reads the whole state of the phone once. It touches files and the system, so never on the screen's own thread. */
         fun read(app: android.content.Context): Snapshot {
-            val state = HomeState(Readiness.now(app))
+            val computing = EmbeddedRdc.status(app)
+            val state = HomeState(Readiness.now(app, computing = computing))
             val listed = runCatching { NativeJobEngine.get(app).list(NativeCapabilities.objectOf("limit" to 12)) }.getOrNull()
             val jobs = listed?.getAsJsonArray("items")?.map { it.asJsonObject }?.map { r -> JobLine(r, r.word("app").takeIf { it.isNotEmpty() }?.let { LiveWork.app(app, it) }) }?.filter { it.state != "UNREADABLE" }.orEmpty()
             val work = runCatching { LiveWork.all(EmbeddedRdc.remoteWork()) }.getOrDefault(emptyList())
-            return Snapshot(state, jobs, Doing.of(jobs, work), Past.of(jobs, LiveWork.recent()), listed?.get("total")?.asInt ?: jobs.size)
+            return Snapshot(state, jobs, Doing.of(jobs, work), Past.of(jobs, LiveWork.recent()), listed?.get("total")?.asInt ?: jobs.size, computing)
         }
     }
     fun used(w: Way) = if (w == Way.REMOTE) doing.any { it.afar } else doing.any { it.way == w }
@@ -97,6 +98,7 @@ internal class HomeText(val title: String, val sub: String, val first: Act?, val
 /** Words for what [Readiness] measured. It concludes nothing of its own. */
 internal class HomeState(private val ready: Readiness) {
     fun part(w: Way): Part = ready.parts.getValue(when (w) { Way.REMOTE -> "remote_access"; Way.SCREEN -> "screen"; Way.ADB -> "adb"; Way.DEBIAN -> "debian" })
+    fun part(name: String): Part = ready.parts.getValue(name)
     val overall: Overall = ready.overall.state
     val stopped get() = overall == Overall.STOPPED || overall == Overall.SHUTTING_DOWN
     fun absent(w: Way) = part(w).code == "NOT_CONFIGURED"
@@ -160,17 +162,17 @@ internal class HomeState(private val ready: Readiness) {
             overall == Overall.STOPPED -> HomeText("Đã ngắt", note ?: "$stoppedWords Kết nối lại lúc nào cũng được.", Act.RECONNECT)
             first?.job != null -> HomeText(first.title, first.about, Act.STOP_JOB, Act.STEPS)
             first != null -> HomeText(first.title, note ?: first.about, Act.WORK)
-            overall == Overall.STARTING -> HomeText("Đang nối", note ?: "Đang mở các đường vào máy.", null)
+            overall == Overall.STARTING -> HomeText("Đang nối", note ?: "Đang khởi động kết nối và môi trường thực thi.", null)
             overall == Overall.RECONNECTING -> HomeText("Đang nối lại", note ?: "Mạng vừa đổi. App đang tự nối lại, bạn không cần làm gì.", null)
             closed.isNotEmpty() -> {
                 // What the owner alone can put right comes first; the second button puts the next thing right.
                 val order = closed.sortedBy { part(it).state != PartState.NEEDS_OWNER }; val w = order.first(); val rest = order.drop(1)
                 fun list(of: List<Way>) = of.map { NAMES.getValue(it) }.let { n -> if (n.size < 2) n.joinToString() else n.dropLast(1).joinToString() + " và " + n.last() }
-                HomeText(named(w), note ?: (why(w) + (if (rest.isEmpty()) " Các đường khác vẫn dùng được." else " ${list(rest)} cũng chưa dùng được.")), fix(w), rest.firstOrNull()?.let { fix(it) })
+                HomeText(named(w), note ?: (why(w) + (if (rest.isEmpty()) " Các thành phần còn lại vẫn có trạng thái riêng." else " ${list(rest)} cũng chưa dùng được.")), fix(w), rest.firstOrNull()?.let { fix(it) })
             }
             overall == Overall.WORKING -> HomeText("Đang làm", note ?: "AI đang chạy lệnh trên máy này. Bạn cứ dùng máy bình thường.", Act.WORK)
-            overall == Overall.READY -> HomeText("Sẵn sàng", note ?: (if (absent(Way.DEBIAN)) "AI vào được máy qua ba đường." else "AI vào được máy qua cả bốn đường."), if (absent(Way.DEBIAN)) null else Act.TERMINAL)
-            else -> HomeText("Đang nối", note ?: "Có đường chưa nối xong.", null)
+            overall == Overall.READY -> HomeText("Sẵn sàng", note ?: (if (absent(Way.DEBIAN)) "Hạ tầng Android sẵn sàng. Trạng thái agent được kiểm tra riêng." else "Hạ tầng Android và Debian sẵn sàng. Trạng thái agent được kiểm tra riêng."), if (absent(Way.DEBIAN)) null else Act.TERMINAL)
+            else -> HomeText("Đang nối", note ?: "Có thành phần chưa sẵn sàng.", null)
         }
     }
     /** The screen way is called by the permission it stands on, as in Android's own settings. */

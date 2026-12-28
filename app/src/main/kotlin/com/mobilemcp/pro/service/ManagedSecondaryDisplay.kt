@@ -34,7 +34,7 @@ internal object ManagedSecondaryDisplay {
             "$pkg is open on the owner's screen, so it cannot open on the hidden display. Pass display_id 0 to use it there")
     }
     private fun connected(yes:Boolean) {
-        if(!yes) throw Refusal(FailureCode.DISPLAY_UNAVAILABLE,null,"AI Connector is disconnected, so it has no hidden display")
+        if(!yes) throw Refusal(FailureCode.DISPLAY_UNAVAILABLE,null,"POCO Harness is disconnected, so it has no hidden display")
     }
     internal fun shell(c:Context,args:List<String>):String = EmbeddedShell.spawn(c,args).use { p ->
         p.stdin.close()

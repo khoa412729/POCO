@@ -15,6 +15,7 @@ import com.mobilemcp.pro.service.NativeCapabilities
 import com.mobilemcp.pro.service.NativeJobEngine
 import com.mobilemcp.pro.service.PartState
 import com.mobilemcp.pro.service.SavedJob
+import com.mobilemcp.pro.service.Where
 import com.mobilemcp.pro.service.routeCommand
 import java.util.UUID
 
@@ -24,9 +25,9 @@ internal class JobsPage(host: Host) : Page(host) {
     override fun line(now: Snapshot) = when (val n = Guest.once(now.doing, logged).run { first.size + second.size }) { 0 -> "Không có gì đang chạy"; 1 -> "Một tiến trình đang chạy"; else -> "$n tiến trình đang chạy cùng lúc" }
     private var logged: List<GuestJob> = emptyList()
 
-    private val live = Slot(); private val hidden = Slot(); private val kept = Slot(); private val linux = Slot(); private val behind = Slot(); private val over = Slot()
+    private val filter = Slot(); private val live = Slot(); private val hidden = Slot(); private val kept = Slot(); private val linux = Slot(); private val behind = Slot(); private val over = Slot()
     private var query = ""; private var only: Boolean? = null; private var more = 0; private var older: List<JobLine> = emptyList(); private var total = 0
-    private var latest: Snapshot? = null; private var wide = false
+    private var latest: Snapshot? = null; private var wide = false; private var sourceFilter: Where? = null
     private val search = kit.field("Tìm theo tên hoặc ứng dụng").apply { doAfterTextChanged { query = it.toString().trim(); rows() } }
     private val wipe = kit.link("Xoá hết") { clear("Xoá lịch sử tiến trình?", "Mọi tiến trình đã xong hoặc đã dừng sẽ mất khỏi danh sách. Cái đang chạy và cái bạn đã lưu để chạy lại vẫn còn.", "Đã xoá lịch sử tiến trình.") { NativeJobEngine.get(c.applicationContext).forget(); older = emptyList(); more = 0 } }
     private val chips = LinearLayout(c); private val head = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
@@ -42,12 +43,18 @@ internal class JobsPage(host: Host) : Page(host) {
 
     override fun show(now: Snapshot, seen: Any?) {
         latest = now; total = now.total; val extra = seen as? Seen; val shots = extra?.screens.orEmpty(); val screens = shots.joinToString { "${it.window.window}${it.window.app}" }
-        logged = if (now.state.stopped) emptyList() else extra?.linux.orEmpty().filter { it.running }; val (doing, inside) = Guest.once(now.doing, logged); val busy = doing.isNotEmpty() || inside.isNotEmpty()
-        live.fill(doing.joinToString { it.title + it.about + it.since + it.job?.done } + inside.joinToString { it.first.id + it.second } + now.state.stopped + now.state.stoppedWords + (if (busy) screens else "")) {
+        logged = if (now.state.stopped) emptyList() else extra?.linux.orEmpty().filter { it.running }; val (allDoing, allInside) = Guest.once(now.doing, logged); val busy = allDoing.isNotEmpty() || allInside.isNotEmpty()
+        val doing = allDoing.filter { sourceFilter == null || it.where == sourceFilter }; val inside = if (sourceFilter == null || sourceFilter == Where.DEBIAN) allInside else emptyList()
+        filter.fill(sourceFilter ?: "all") {
+            addView(kit.section("Môi trường"))
+            put(kit.pills(*listOf(null to "Tất cả", Where.PHONE to "Android native", Where.SCREEN to "Màn hình", Where.SHELL to "ADB", Where.DEBIAN to "Debian", Where.NETWORK to "Mạng").map { (w, label) -> kit.pill(label, main = sourceFilter == w) { sourceFilter = w; host.reread() } }.toTypedArray()))
+        }
+        live.fill(sourceFilter.toString() + doing.joinToString { it.title + it.about + it.since + it.job?.done } + inside.joinToString { it.first.id + it.second } + now.state.stopped + now.state.stoppedWords + (if (busy) screens else "")) {
             addView(kit.section("Đang chạy"))
             plate {
                 if (now.state.stopped) { put(kit.row(R.drawable.home_power, "Đã ngắt kết nối", now.state.stoppedWords, Look.OFF)); put(kit.under(kit.pill(Act.RECONNECT.label, main = true) { host.act(Act.RECONNECT) })) }
                 else if (!busy) put(kit.row(R.drawable.ic_check, "Không có gì đang chạy", "AI làm gì trên máy này sẽ hiện ở đây ngay lúc đó."))
+                else if (doing.isEmpty() && inside.isEmpty()) put(kit.row(null, "Không có tác vụ trong môi trường này"))
                 for (d in doing) put(work(d))
                 for ((j, afar) in inside) put(kit.row(R.drawable.home_debian, j.title, (j.tools?.let { "$it · " } ?: "") + "Trong Debian" + (if (afar) " · gửi từ xa" else "") + ". Chạm để xem hoặc dừng", Look.RUN, Since(c, j.created).apply { dress() }) { inDebian(j) })
                 if (busy) for (s in shots) screen(s)
@@ -56,7 +63,7 @@ internal class JobsPage(host: Host) : Page(host) {
         hidden.fill(if (busy) "" else screens) { if (!busy && shots.isNotEmpty()) { addView(kit.section("Màn hình ẩn")); plate { for (s in shots) screen(s) } } }
         for (s in shots) { views[s.window.window]?.show(called(s), s); large?.takeIf { it.first == s.window.window }?.second?.show(called(s), s) }
         val s = now.state
-        debian(extra?.linux.orEmpty().filter { !it.running }); saved(extra?.saved.orEmpty())
+        debian(extra?.linux.orEmpty().filter { !it.running && (sourceFilter == null || sourceFilter == Where.DEBIAN) }); saved(extra?.saved.orEmpty())
         behind.fill(Way.values().joinToString { s.word(it, now.used(it)) + s.why(it) } + now.waiting.joinToString { it.title + it.since }) {
             if (now.waiting.isNotEmpty()) {
                 addView(kit.section("Chờ sẵn trong nền"))
@@ -65,7 +72,7 @@ internal class JobsPage(host: Host) : Page(host) {
                 }
             }
             if (s.stopped) return@fill
-            addView(kit.section("Đường vào máy"))
+            addView(kit.section("Hạ tầng thực thi"))
             plate {
                 for (w in Way.values()) {
                     val bad = s.off(w); val p = s.part(w)
@@ -74,7 +81,7 @@ internal class JobsPage(host: Host) : Page(host) {
                 }
             }
         }
-        val quick = now.past.filter { it.job == null }
+        val quick = now.past.filter { it.job == null && (sourceFilter == null || it.where == sourceFilter) }
         over.fill(quick.take(if (wide) 40 else 5).joinToString { it.title + it.result + Past.ago(it.at) } + wide + quick.size) {
             if (quick.isEmpty()) return@fill
             addView(kit.section("Lệnh vừa chạy", kit.link("Xoá hết") { LiveWork.forget(); wide = false; host.feel.play("off"); host.say("Đã xoá danh sách lệnh."); host.reread() }))
@@ -161,7 +168,7 @@ internal class JobsPage(host: Host) : Page(host) {
             textSize = 15f; if (only == value) { background = kit.touch(kit.sheen(Ink.PEARLS, 24), true); setTextColor(Ink.DARK) }; isSelected = only == value; stateDescription = if (only == value) "Đang chọn" else "Chưa chọn"
         }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = kit.dp(8) })
         val ids = now.jobs.map { it.id }.toSet(); val all = now.jobs.filter { !it.running } + older.filter { it.id !in ids && !it.running }
-        val fit = all.filter { (only == null || it.finished == only) && (query.isEmpty() || it.title.contains(query, true) || it.app.orEmpty().contains(query, true) || it.sender.orEmpty().contains(query, true) || it.id.startsWith(query, true)) }
+        val fit = all.filter { (sourceFilter == null || sourceFilter == Where.SCREEN) && (only == null || it.finished == only) && (query.isEmpty() || it.title.contains(query, true) || it.app.orEmpty().contains(query, true) || it.sender.orEmpty().contains(query, true) || it.id.startsWith(query, true)) }
         val rest = total - now.jobs.size - more
         // A short list is read, not searched.
         val many = all.size > 5 || query.isNotEmpty() || only != null; search.isVisible = many; chips.isVisible = many; wipe.isVisible = all.isNotEmpty()

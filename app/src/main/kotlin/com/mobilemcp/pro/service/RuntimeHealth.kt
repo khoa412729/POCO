@@ -41,7 +41,7 @@ internal object RuntimeHealth {
     fun bindingFailure(id: String?, enabled: Boolean): CommandResponse {
         val code = bindingCode(enabled)
         val message = if (enabled) "Accessibility temporarily unavailable" else
-            "Accessibility is disabled. Enable AI Connector in Settings."
+            "Accessibility is disabled. Enable POCO Harness in Settings."
         val data = JsonObject().apply {
             addProperty("code",code)
             addProperty("enabled",enabled)

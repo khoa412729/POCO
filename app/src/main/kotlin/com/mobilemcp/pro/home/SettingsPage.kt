@@ -19,8 +19,15 @@ internal class SettingsPage(host: Host) : Page(host) {
     private data class Seen(val touch: Boolean, val listen: Boolean, val tell: Boolean, val folder: String?)
     override fun read(app: Context): Any? = Seen(RuntimeHealth.accessibilityEnabled(app), NativeCapabilities.accessGranted(app), app.getSystemService(NotificationManager::class.java).areNotificationsEnabled(), folder(app))
 
-    private val rights = Slot(); private val sound = Slot(); private val about = Slot()
+    private val operating = Slot(); private val rights = Slot(); private val sound = Slot(); private val about = Slot()
     override fun show(now: Snapshot, seen: Any?) {
+        operating.fill("operating") {
+            addView(kit.section("Vận hành"))
+            plate {
+                put(kit.row(R.drawable.home_remote, "Kết nối và agent AI", "Quản lý Desktop Commander, PeerBridge, Remote Control và kiểm tra đăng nhập native") { host.go(Place.TOOLS) })
+                put(kit.row(R.drawable.home_power, "Phạm vi ngắt", "Ngắt Desktop Commander riêng trong Công cụ; Ngắt tất cả dừng kết nối và tắt Debian; dừng từng việc trong Tiến trình.") { host.go(Place.TOOLS) })
+            }
+        }
         val s = seen as? Seen; val screen = now.state.part(Way.SCREEN)
         rights.fill("$s|${screen.state}") {
             addView(kit.section("Quyền Android"))
