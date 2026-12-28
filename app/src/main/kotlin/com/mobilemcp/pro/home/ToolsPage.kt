@@ -25,11 +25,11 @@ internal class ToolsPage(host: Host) : Page(host) {
                 put(kit.row(R.drawable.ic_files, "Xem và chép tệp", d?.let { if (it.files == 0) "Chưa có tệp nào" else "${it.files} tệp AI đọc được" }) { open(Place.FILES) })
             }
         }
-        val vm = status?.getAsJsonObject("terminal"); val usable = vm?.yes("available") == true; val peer = PeerWords(status?.getAsJsonObject("peer_relay"))
+        val vm = status?.getAsJsonObject("terminal"); val usable = vm?.yes("available") == true; val peer = PeerWords(status?.getAsJsonObject("peer_relay")); val nativeCodex = status?.getAsJsonObject("native_codex")
         fun look(w: Way) = if (s.stopped || s.absent(w)) Look.OFF else if (s.off(w)) Look.WAIT else if (now.used(w)) Look.RUN else Look.GOOD
         fun about(w: Way) = if (s.stopped) "Đã ngắt" else if (s.off(w) || s.part(w).state == PartState.STARTING) s.why(w) else if (now.used(w)) "Đang chạy: " + (now.doing.firstOrNull { if (w == Way.REMOTE) it.afar else it.way == w }?.title ?: "") else "Sẵn sàng"
         ready = s.part(Way.DEBIAN).state == PartState.READY; val here = status == null || status.yes("packaged"); val unlinked = s.part(Way.REMOTE).state == PartState.NEEDS_OWNER && !s.stopped
-        links.fill(Way.values().joinToString { about(it) + look(it) + s.absent(it) } + "$usable|$ready|$here|$unlinked|${vm?.yes("resume")}|${peer.on}${peer.words}|${status?.yes("enabled")}|${s.stopped}${s.stoppedWords}|${d?.helpers?.values?.joinToString { "${it.state}${it.since}" }}") {
+        links.fill(Way.values().joinToString { about(it) + look(it) + s.absent(it) } + "$usable|$ready|$here|$unlinked|${vm?.yes("resume")}|${peer.on}${peer.words}|${status?.yes("enabled")}|${s.stopped}${s.stoppedWords}|${d?.helpers?.values?.joinToString { "${it.state}${it.since}" }}|${nativeCodex}") {
             addView(kit.section("Kết nối"))
             plate {
                 if (s.stopped) { put(kit.row(R.drawable.home_power, "Đã ngắt kết nối", s.stoppedWords, Look.OFF)); put(kit.under(kit.pill(Act.RECONNECT.label, main = true) { host.act(Act.RECONNECT) })) }
@@ -47,6 +47,13 @@ internal class ToolsPage(host: Host) : Page(host) {
                         if (ready) null else kit.pill("Khởi động", main = true) { host.act(Act.START_DEBIAN) },
                         if (s.absent(Way.DEBIAN)) null else kit.pill("Thử kết nối") { probe() }).toTypedArray()))
                     put(kit.toggle(null, "Debian tự chạy cùng app", if (vm!!.yes("resume")) "Bật" else "Tắt", vm.yes("resume")) { on -> host.feel.play("tick"); host.run(if (on) "Đang bật…" else "Đang tắt…", { debian("action" to "vm_resume", "enabled" to on) }) {} })
+                }
+                if (nativeCodex?.yes("packaged") == true) {
+                    val prepared = nativeCodex.yes("prepared")
+                    val login = nativeCodex.yes("login_file_present")
+                    put(kit.row(R.drawable.home_remote, "Codex native Android",
+                        if (!prepared) "Chưa chuẩn bị xong" else if (login) "Có dữ liệu đăng nhập · chạy trực tiếp trong app" else "Chưa đăng nhập · chạy trực tiếp trong app",
+                        if (prepared && login) Look.GOOD else Look.WAIT))
                 }
                 if (ready) d?.helpers?.forEach { (h, seen) -> if (seen.state != HelperHere.ABSENT) {
                     val on = seen.state == HelperHere.ON
