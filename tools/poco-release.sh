@@ -75,6 +75,8 @@ case "$action" in
         "$POCO_NATIVE_PAYLOAD" \
         --sha256 18644a76af0efb7781ed65aa18da7073f6871539cf34b81e3ab356db85f49e16
     fi
+    export POCO_CODEX_ARCHIVE="${POCO_CODEX_ARCHIVE:-$envdir/codex-android-0.180.0.tar.gz}"
+    test -f "$POCO_CODEX_ARCHIVE" || { echo 'Native Codex release archive missing; restore the pinned Android ARM64 artifact.'; exit 1; }
     export POCO_OMIT_SOURCE_MAPS="${POCO_OMIT_SOURCE_MAPS:-1}"
     printf 'sdk.dir=%s\n' "$sdk" > local.properties
     bash tools/build-local-offline.sh :app:testReleaseLocal :app:assembleRelease 2>&1 | tee "$out/build.log"

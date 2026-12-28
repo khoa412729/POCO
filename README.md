@@ -31,6 +31,10 @@ The app distinguishes an enabled accessibility service from an active connection
 
 Opening the app connects it and lets it resume after unlock on boot, an app update or an Accessibility reconnect. **Ngắt** pauses that until **Kết nối lại** or the next time the app is opened on the phone; nothing can undo it from outside.
 
+## Native Codex
+
+The APK has a native Android Codex App Server option in addition to Debian-hosted Codex. See [native Codex](docs/native-codex.md) for the pinned build input, login and stdio interface.
+
 ## Choose a runtime
 
 Two ways lead in from outside. **POCO** in Remote Desktop Commander runs in the Android app and also answers when Debian is stopped. **Claude Remote Control** runs in Debian and needs no Desktop Commander; its sessions reach Android as [described here](embedded/README.md#guest-to-android-transport). The [POCO rescue](https://github.com/khoa412729/POCO/actions/workflows/poco-rescue.yml) button shows the state of both and restarts one.
