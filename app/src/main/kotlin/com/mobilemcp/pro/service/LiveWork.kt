@@ -13,6 +13,7 @@ internal enum class Where(val label: String) {
 internal class Work(val title: String, val where: Where, @Volatile var since: Long, val from: String? = null, val doing: String? = null, val names: List<String> = emptyList()) {
     @Volatile var until = 0L
     @Volatile var fine = true
+    @Volatile var outcomeKnown = true
     @Volatile var times = 1
 }
 
@@ -42,7 +43,7 @@ internal object LiveWork {
     private fun over(w: Work, fine: Boolean, now: Long) {
         val same = past.firstOrNull { it.title == w.title && it.where == w.where && w.since - it.until < SAME_MS }
         if (same == null) { w.until = now; w.fine = fine; past.addFirst(w); while (past.size > KEPT) past.removeLast(); return }
-        same.since = w.since; same.until = now; same.fine = fine; same.times++; past.remove(same); past.addFirst(same)
+        same.since = w.since; same.until = now; same.fine = fine; same.outcomeKnown = w.outcomeKnown; same.times++; past.remove(same); past.addFirst(same)
     }
 
     /** Under way now. A quick command stays for a moment, so the owner can read what flew by. */
@@ -64,7 +65,7 @@ internal object LiveWork {
     private var afar = emptyList<Work>()
     /** What came in from afar and is no longer there has ended. How it ended is known only to who sent it. */
     internal fun remoteSeen(remote: List<Work>, now: Long) = synchronized(this) {
-        for (w in afar) if (remote.none { it.since == w.since && it.names == w.names }) over(w, true, now)
+        for (w in afar) if (remote.none { it.since == w.since && it.names == w.names }) { w.outcomeKnown = false; over(w, true, now) }
         afar = remote
     }
     internal fun join(here: List<Work>, remote: List<Work>, guest: List<Work>): List<Work> {

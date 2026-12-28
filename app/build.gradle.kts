@@ -18,9 +18,9 @@ android {
         applicationId = "com.mobilemcp.pro"
         minSdk = 30
         targetSdk = 34
-        versionCode = 142
+        versionCode = 143
         if (!universalApk) ndk { abiFilters.add("arm64-v8a") }
-        versionName = "5.7.0-poco"
+        versionName = "6.0.0-poco"
     }
 
     providers.gradleProperty("pocoEmbeddedDir").orNull?.let { payload ->

@@ -142,15 +142,15 @@ internal object VmStartup {
         "terminal_shown" -> "Đã đưa Terminal đang chạy lên màn hình chính."
         "terminal_started" -> "Debian đã tắt. Đã mở Terminal để khởi động lại."
         "terminal_not_foreground" -> "Đã yêu cầu đưa Terminal lên nhưng chưa thấy nó ở màn hình chính."
-        "terminal_task_unclear" -> "Không xác định được cửa sổ Terminal đang giữ phiên Debian. AI Connector giữ nguyên phiên và không đưa cửa sổ nào lên."
-        "terminal_on_background_display" -> "Debian đang chạy trên màn hình nền của AI Connector, khác màn hình chính về mật độ điểm ảnh, cảm ứng và dải màu. " +
-            "Chuyển sang sẽ khiến Android tạo lại cửa sổ Terminal và Terminal tắt Debian, nên AI Connector giữ nguyên phiên. " +
+        "terminal_task_unclear" -> "Không xác định được cửa sổ Terminal đang giữ phiên Debian. POCO Harness giữ nguyên phiên và không đưa cửa sổ nào lên."
+        "terminal_on_background_display" -> "Debian đang chạy trên màn hình nền của POCO Harness, khác màn hình chính về mật độ điểm ảnh, cảm ứng và dải màu. " +
+            "Chuyển sang sẽ khiến Android tạo lại cửa sổ Terminal và Terminal tắt Debian, nên POCO Harness giữ nguyên phiên. " +
             "Chạm biểu tượng Terminal của Android cũng làm Debian tắt. " +
-            "Hãy dùng Debian qua AI Connector hoặc SSH, hoặc tắt Debian rồi mở lại Terminal."
+            "Hãy dùng Debian qua POCO Harness hoặc SSH, hoặc tắt Debian rồi mở lại Terminal."
         "vm_starting" -> "Debian đang khởi động. Hãy thử lại sau ít giây."
         "vm_stopping" -> "Debian đang tắt. Hãy thử lại khi đã tắt hẳn."
         "vm_running" -> "Debian đang chạy nhưng không có cửa sổ Terminal để hiện."
-        "vm_state_unknown" -> "Không đọc được trạng thái Debian từ Android (cần ADB). AI Connector không mở Terminal để tránh khởi động trùng."
+        "vm_state_unknown" -> "Không đọc được trạng thái Debian từ Android (cần ADB). POCO Harness không mở Terminal để tránh khởi động trùng."
         else -> "Chưa mở được Terminal. Mã lỗi: $result."
     }
 

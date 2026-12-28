@@ -25,7 +25,7 @@ class HomeTest {
         assertEquals("Đang nối lại", home(well.copy(remotePhase = "retry_wait")).title)
         assertEquals("Đang làm", home(well.copy(remoteProcesses = 1)).title)
         assertEquals("Trợ năng đang tắt" to Act.ACCESSIBILITY, home(well.copy(accessibilityEnabled = false, accessibilityBound = false)).run { title to first })
-        assertTrue(home(well.copy(accessibilityEnabled = false, accessibilityBound = false)).sub.endsWith(" Các đường khác vẫn dùng được."))
+        assertTrue(home(well.copy(accessibilityEnabled = false, accessibilityBound = false)).sub.endsWith(" Các thành phần còn lại vẫn có trạng thái riêng."))
         // Two ways down: the headline names the one only the owner can put right, and each button puts one right.
         val two = home(well.copy(remotePhase = "authorization", adb = false, debianConfigured = false, debian = "idle"))
         assertEquals("Từ xa chưa nối", two.title); assertEquals(Act.PAIR to Act.WIRELESS, two.first to two.second)
@@ -81,7 +81,7 @@ class HomeTest {
     @Test fun aMissingDebianIsNotAFault() {
         val s = state(well.copy(debianConfigured = false, debian = "idle"))
         assertFalse(s.off(Way.DEBIAN)); assertEquals("Chưa cài", s.mark(Way.DEBIAN)); assertEquals("Sẵn sàng", s.home().title)
-        assertEquals("AI vào được máy qua ba đường." to null, s.home().run { sub to first })
+        assertEquals("Hạ tầng Android sẵn sàng. Trạng thái agent được kiểm tra riêng." to null, s.home().run { sub to first })
     }
     @Test fun everyWayExplainsItself() {
         for (s in listOf(well, well.copy(adb = false), well.copy(remotePhase = "retry_wait"), well.copy(debian = "probe_failed"), well.copy(accessibilityEnabled = false)))
@@ -123,7 +123,7 @@ class HomeTest {
         val push = WorkWords.work(listOf("git push"), Where.DEBIAN, 1_000, "từ xa")
         LiveWork.remoteSeen(listOf(push), 2_000); LiveWork.remoteSeen(emptyList(), 5_000)
         val past = Past.of(emptyList(), LiveWork.recent(20_000)).first { it.title == "Đẩy mã lên GitHub" }
-        assertEquals("git push · Trong Debian · gửi từ xa", past.result); assertEquals(5_000L, past.at)
+        assertEquals("git push · Trong Debian · gửi từ xa · đã kết thúc, chưa rõ kết quả", past.result); assertEquals(5_000L, past.at)
     }
     @Test fun aRepeatedCommandStaysOneLine() {
         repeat(3) { LiveWork.end(LiveWork.begin("Thử nhiều lần", Where.PHONE), it != 1) }

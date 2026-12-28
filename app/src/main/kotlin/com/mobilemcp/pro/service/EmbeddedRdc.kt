@@ -52,6 +52,24 @@ internal object EmbeddedRdc {
         "peer_relay" to PeerRelay.status(c), "native_codex" to NativeCodex.status(c), "native_claude" to NativeClaude.status(c),
         "last_remote_shutdown" to shutdownReceipt(c))
 
+    /** User-requested native CLI authentication readback; does not start a model turn or expose account data. */
+    fun nativeAuth(c: Context, agent: String): Boolean? {
+        require(agent == "claude" || agent == "codex")
+        val host = payload ?: NodePayload.prepare(c.applicationContext)
+        val args = if (agent == "claude") arrayOf("auth", "status") else arrayOf("login", "status")
+        val child = host.process(File(host.tree, "poco.cjs").path, agent, *args).redirectErrorStream(true).start()
+        val read = java.util.concurrent.FutureTask { child.inputStream.bufferedReader().use { it.readText() } }
+        Thread(read, "native-auth-read").start()
+        try {
+            child.outputStream.close()
+            if (!child.waitFor(25, TimeUnit.SECONDS)) return null
+            val out = read.get(3, TimeUnit.SECONDS)
+            return nativeAuthResult(agent, out, child.exitValue())
+        } finally {
+            if (child.isAlive) child.destroyForcibly()
+        }
+    }
+
     /** What clients far away have running here now. */
     fun remoteWork(): List<Work> = if (phase == "connected") payload?.remoteWork().orEmpty() else emptyList()
 
@@ -353,4 +371,15 @@ internal fun isMissingModuleDiagnostic(line:String):Boolean {
     return Regex("""^(?:(?:Error(?:\s+\[ERR_MODULE_NOT_FOUND\])?|TypeError):\s*)?Cannot find (?:module|package)\s+['"]""").containsMatchIn(text) ||
         Regex("""^Error\s+\[(?:ERR_)?MODULE_NOT_FOUND\]:""").containsMatchIn(text) ||
         Regex("""^(?:code:\s*['"])?(?:ERR_)?MODULE_NOT_FOUND(?:['"],?)?$""").matches(text)
+}
+
+/** Parse only authentication state, never an account identifier, token or CLI output. */
+internal fun nativeAuthResult(agent: String, output: String, exit: Int): Boolean? = when (agent) {
+    "claude" -> runCatching { com.google.gson.JsonParser.parseString(output.trim()).asJsonObject.get("loggedIn")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean }.getOrNull()
+    "codex" -> when {
+        exit == 0 && output.contains("Logged in", ignoreCase = true) -> true
+        exit != 0 && output.contains("Not logged in", ignoreCase = true) -> false
+        else -> null
+    }
+    else -> null
 }

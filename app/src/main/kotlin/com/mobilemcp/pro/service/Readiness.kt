@@ -137,8 +137,8 @@ internal class Readiness(private val s: Signals) {
         }
 
         /** [access] is a live look at the screen; without it only the service itself is reported. */
-        fun now(c: Context, access: JsonObject? = null): Readiness {
-            val rdc = EmbeddedRdc.status(c)
+        fun now(c: Context, access: JsonObject? = null, computing: JsonObject? = null): Readiness {
+            val rdc = computing ?: EmbeddedRdc.status(c)
             val adb = WirelessAdb.status(c)
             val link = Connectivity.status(c)
             fun JsonObject.yes(k: String) = get(k).asBoolean

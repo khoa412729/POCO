@@ -40,6 +40,7 @@ import com.mobilemcp.pro.home.Doing
 import com.mobilemcp.pro.home.FilesPage
 import com.mobilemcp.pro.home.HomeFeel
 import com.mobilemcp.pro.home.HomeState
+import com.mobilemcp.pro.home.HarnessOverview
 import com.mobilemcp.pro.home.HomeText
 import com.mobilemcp.pro.home.Host
 import com.mobilemcp.pro.home.Ink
@@ -160,19 +161,14 @@ internal class MainActivity : AppCompatActivity(), Host {
     /** Scene units are dp on a phone 390 dp wide; a smaller room shrinks the stone, never the words. */
     private fun arrange() {
         val w = ui.root.width; val h = ui.root.height; if (w == 0 || h == 0) return
-        val wide = w > h * 1.1f; val half = if (wide) w / 2 else w; val side = if (wide) half else 0
-        // On a wide window the stone keeps the left half and the words take the right.
-        if (ui.home.paddingLeft != side) { ui.home.setPadding(side, 0, 0, 0); return }
-        val top = max(0f, bars.top - dp(14)); val floor = if (wide) ui.nav.top.toFloat() else (ui.header.bottom + ui.stage.height).toFloat()
+        val side = 0
+        val floor = (ui.header.bottom + ui.stage.height).toFloat()
+        val top = (ui.header.bottom + ui.stage.height / 2f) - PearlScene.CY * dp(0.34f)
         if (ui.home.isVisible || scale == 0f) {
-            scale = min(half / PearlScene.W, (floor - top - dp(82)) / 354f).coerceIn(dp(0.42f), dp(1.5f)); left = (half - PearlScene.W * scale) / 2; above = top
+            scale = dp(0.34f); left = (w - PearlScene.W * scale) / 2; above = top
             ui.pearl.arrange(scale, left, top)
-            for ((way, view) in ways) {
-                val x = left + way.x * scale - dp(52); val y = top + way.y * scale - dp(24)
-                if (moves && view.isVisible && view.translationX != 0f) view.animate().translationX(x).translationY(y).setDuration(300).start() else { view.translationX = x; view.translationY = y }
-                view.isVisible = ui.home.isVisible && ui.panel.height > 0 // Before the first look at the state their place is not known.
-            }
         }
+        ways.values.forEach { it.isVisible = false }
         val signX = (w - bars.right - dp(60) - left) / scale - PearlScene.CX; val signY = (ui.header.bottom + dp(40) - above) / scale - PearlScene.CY; val signSize = dp(0.36f) / scale
         val row = ui.recent.takeIf { it.isVisible && it.height > 0 }; val homeY = ((row?.let { ui.header.bottom + it.top + dp(70) } ?: floor) - above) / scale - PearlScene.CY; val homeX = (side + dp(48) - left) / scale - PearlScene.CX
         ui.pearl.change { this.signX = signX; this.signY = signY; this.signSize = signSize; this.homeX = homeX; this.homeY = homeY }
@@ -220,7 +216,7 @@ internal class MainActivity : AppCompatActivity(), Host {
             Place.WIRELESS -> WirelessPage(this); Place.FILES -> FilesPage(this)
         }
         val home = to == Place.HOME; back.isEnabled = !home
-        ui.home.isVisible = home; ui.page.isVisible = !home; ui.sound.isVisible = home; ui.back.isVisible = to.inner; ways.values.forEach { it.isVisible = home && scale != 0f }
+        ui.home.isVisible = home; ui.page.isVisible = !home; ui.sound.isVisible = home; ui.back.isVisible = to.inner; ways.values.forEach { it.isVisible = false }
         // On a page the words stand on a dark side, and its sign keeps the bright one.
         for (v in listOf(ui.header, ui.pageHead)) v.background = if (home) null else android.graphics.drawable.GradientDrawable().apply {
             orientation = android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT; setColors(intArrayOf(0xE6042A1F.toInt(), 0xD9042A1F.toInt(), 0x00042A1F, 0x00042A1F), floatArrayOf(0f, 0.5f, 0.76f, 1f))
@@ -310,6 +306,7 @@ internal class MainActivity : AppCompatActivity(), Host {
             (view.getChildAt(0) as ImageView).imageTintList = ColorStateList.valueOf(if (view.isSelected) Ink.DARK else if (view.isActivated) Ink.GOLD else Ink.LIGHT)
             view.contentDescription = HomeState.NAMES.getValue(w) + ", " + word
         }
+        overview(shot)
         recents()
         fun emblem(j: JobLine, small: Boolean = false) = Shape(Kind.EMBLEM, petals = min(24, j.total), done = min(24, j.done), current = if (j.running) j.done else -1, broken = !j.running && !j.finished, small = small)
         val sign = place.sign; val at = first ?: pause
@@ -363,10 +360,21 @@ internal class MainActivity : AppCompatActivity(), Host {
         ui.strip.addView(since(first.since, 15f), LinearLayout.LayoutParams(-2, -2).apply { marginStart = kit.dp(10) })
     }
     /** The last few things that ended, as many as leave the stone its room. */
+    private fun overview(shot: Snapshot) {
+        if (place != Place.HOME) return
+        val groups = HarnessOverview.groups(shot)
+        if (!fresh(ui.overview, groups.joinToString())) return
+        for (g in groups) {
+            ui.overview.addView(kit.section(g.title))
+            ui.overview.addView(kit.plate().apply {
+                addView(kit.row(g.icon, g.summary, g.detail, Look.PLAIN) { feel.play("press"); go(g.place) })
+            })
+        }
+    }
     private fun recents() {
-        val shot = now ?: return; val wide = ui.root.width > ui.root.height * 1.1f; val text = resources.configuration.fontScale.coerceAtLeast(1f)
-        val room = (ui.home.height - ui.panel.height) / resources.displayMetrics.density - (if (wide) 20 else 320) - 44 * text
-        val rows = if (focus != null || ui.home.height == 0) 0 else min(shot.past.size, (room / (62 * text)).toInt().coerceIn(0, 3)); val list = shot.past.take(rows)
+        val shot = now ?: return
+        val list = if (focus != null || place != Place.HOME) emptyList() else shot.past.take(3)
+        val rows = list.size
         ui.recent.isVisible = rows > 0; if (!fresh(ui.recent, list.joinToString { it.title + it.result + Past.ago(it.at) }.ifEmpty { "-" }) || rows == 0) return
         ui.recent.addView(kit.section("Vừa xong", kit.link("Xem tất cả") { feel.play("press"); go(Place.JOBS) }).apply { setPadding(kit.dp(6), 0, kit.dp(4), 0) })
         ui.recent.addView(kit.plate().apply { for (p in list) addView(past(p), LinearLayout.LayoutParams(-1, -2)) })
@@ -382,7 +390,7 @@ internal class MainActivity : AppCompatActivity(), Host {
         val (size, wide, lines) = widths.getOrPut(key) {
             val paint = Paint(Paint.ANTI_ALIAS_FLAG); paint.typeface = ResourcesCompat.getFont(this, R.font.noto_serif_display)
             fun fits(sp: Float, w: Int): Boolean { paint.textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, sp, resources.displayMetrics); paint.fontVariationSettings = "'wght' 650, 'wdth' $w"; return paint.measureText(title) <= room - 2 }
-            val sp = listOf(50f, 44f, 38f, 33f).firstOrNull { fits(it, 80) } ?: return@getOrPut Triple(30f, 88, 2)
+            val sp = listOf(32f, 30f, 28f, 26f).firstOrNull { fits(it, 80) } ?: return@getOrPut Triple(24f, 88, 3)
             var lo = 80; var hi = 100; while (lo < hi) { val mid = (lo + hi + 1) / 2; if (fits(sp, mid)) lo = mid else hi = mid - 1 }
             Triple(sp, lo, 1)
         }
