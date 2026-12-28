@@ -22,15 +22,15 @@ async function main(){
     return state;
   }
   // Native Codex is a streaming shell command, not a JSON computing action.
-  if(action==='codex'){
-    const child=require('node:child_process').spawn(process.execPath,[require('node:path').join(__dirname,'codex.cjs'),...args],{stdio:'inherit'});
+  if(action==='codex'||action==='claude'){
+    const child=require('node:child_process').spawn(process.execPath,[require('node:path').join(__dirname,action+'.cjs'),...args],{stdio:'inherit'});
     process.exitCode=await new Promise((resolve,reject)=>{child.once('error',reject);child.once('exit',(code)=>resolve(code??1));});return;
   }
   if(p.action==='android'){
     const dc=require('./poco-android.cjs');
     return (await dc.call(args[0],dc.identity(),8765,args[1]?JSON.parse(args[1]):{})).data;
   }
-  if(!p.action)return {actions:['node','codex <args>','android <operation> [json]','probe','exec <command>','exec-android <command>','exec-android-tcp <command>','pty <command>','put <local> <remote>','get <local> <remote>','exercise']};
+  if(!p.action)return {actions:['node','codex <args>','claude <args>','android <operation> [json]','probe','exec <command>','exec-android <command>','exec-android-tcp <command>','pty <command>','put <local> <remote>','get <local> <remote>','exercise']};
   const stream=!api&&['exec','exec-android','exec-android-tcp','pty'].includes(p.action);
   const wake=async()=>{
     const dc=require('./poco-android.cjs');

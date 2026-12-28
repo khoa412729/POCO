@@ -12,7 +12,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /** Native executables come only from the installed APK. No runtime download or chmod. */
-internal class NodePayload private constructor(val home: File, val tree: File, val node: File, val tmp: File, private val codex: Map<String, String>) {
+internal class NodePayload private constructor(val home: File, val tree: File, val node: File, val tmp: File, private val agents: Map<String, String>) {
     companion object {
         private val streams = Executors.newCachedThreadPool()
         private fun node(c: Context) = File(c.applicationInfo.nativeLibraryDir,"libpoco_node.so")
@@ -72,7 +72,8 @@ internal class NodePayload private constructor(val home: File, val tree: File, v
             val token = checkNotNull(c.getSharedPreferences("local_pilot",Context.MODE_PRIVATE).getString("token",null))
             require(token.matches(Regex("[0-9a-f]{64}")))
             File(dest,"droidpilot.token").writeText(token)
-            return NodePayload(home,dest,binary,c.cacheDir,runCatching { NativeCodex.prepare(c) }.getOrDefault(emptyMap()))
+            return NodePayload(home,dest,binary,c.cacheDir,runCatching { NativeCodex.prepare(c) }.getOrDefault(emptyMap()) +
+                runCatching { NativeClaude.prepare(c) }.getOrDefault(emptyMap()))
         }
     }
 
@@ -89,10 +90,9 @@ internal class NodePayload private constructor(val home: File, val tree: File, v
                 put("POCO",File(tree,"poco.cjs").path)
                 put("POCO_TERMINAL",File(tree,"poco-terminal.cjs").path)
                 put("POCO_ANDROID",File(tree,"poco-android.cjs").path)
-                if (codex.isNotEmpty()) {
-                    putAll(codex)
-                    put("POCO_CODEX",File(tree,"codex.cjs").path)
-                }
+                putAll(agents)
+                if (agents.containsKey("POCO_CODEX_BINARY")) put("POCO_CODEX",File(tree,"codex.cjs").path)
+                if (agents.containsKey("POCO_CLAUDE_BINARY")) put("POCO_CLAUDE",File(tree,"claude.cjs").path)
                 put("NOVA",File(tree,"poco.cjs").path)
                 put("NOVA_TERMINAL",File(tree,"poco-terminal.cjs").path)
                 put("NOVA_ANDROID",File(tree,"poco-android.cjs").path)

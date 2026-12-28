@@ -1,0 +1,16 @@
+# Native Claude in AI Connector 5.7
+
+The Android ARM64 process uses the official Claude Code 2.1.357 Linux executable and the Termux glibc 2.44 compatibility runtime that passed the independent Android 16/targetSdk 34 probe. This is hosted online inference, not local inference. Android manages permissions; the existing Node/RDC process launches the CLI with a separate HOME, Android DNS and trust roots, and no guest requirement. No credential copying. The executable is downloaded from Anthropic and adapted locally for the owner's installation; it is not committed to Git. The Termux glibc package and libgcc provenance are pinned in `tools/prepare-native-claude.sh`. DNS interposition derives from MIT-licensed claude-code-termux-native; see `native/claude/LICENSE`. Glibc copyright is included in generated app assets. Claude Code's own terms apply.
+
+Commands:
+
+```sh
+node "$POCO" claude --version
+node "$POCO" claude auth status
+node "$POCO" claude auth login
+node "$POCO" claude -p "your task"
+```
+
+Use the existing authenticated Android capability transport (e.g. `node "$POCO" android core`) when an Android operation is needed. Login state is separate from Debian and Codex. The native updater is disabled because the official stock executable is not Android-compatible, and APK-installed code is read-only; upgrade via the signed AI Connector release.
+
+An isolated 28 Dec probe verified official binary digest, glibc runtime, CLI version, initialization and unauthenticated account status; production login, model/tool operations and native Remote Control need live evidence. See [research handoff](https://github.com/khoa412729/POCO/issues/3#issuecomment-8136971366).

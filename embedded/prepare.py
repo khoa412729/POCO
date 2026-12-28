@@ -43,6 +43,39 @@ def stage_codex(source, lib):
 
 
 
+CLAUDE_ARCHIVE_SHA256 = "ea9a80dce186df6d4fe5d127019b5d08cc953fe826feef1d53c7089ba031d4ce"
+CLAUDE_FILES = {
+    "libpoco_claude.so", "libpoco_claude_ld.so", "libpoco_claude_c.so",
+    "libpoco_claude_m.so", "libpoco_claude_pthread.so", "libpoco_claude_dl.so",
+    "libpoco_claude_rt.so", "libpoco_claude_resolv.so", "libpoco_claude_gcc.so",
+    "libpoco_claude_compat.so"
+}
+
+def stage_claude(source, lib, assets):
+    if sha(source) != CLAUDE_ARCHIVE_SHA256:
+        raise ValueError("Native Claude archive digest mismatch")
+    needed = CLAUDE_FILES | {"glibc-copyright.txt"}
+    with tarfile.open(source, "r:gz") as tar:
+        members = {}
+        for member in tar.getmembers():
+            name = Path(member.name).name
+            if member.isfile() and name in needed:
+                if name in members:
+                    raise ValueError("Duplicate native Claude input")
+                members[name] = member
+        if set(members) != needed:
+            raise ValueError("Missing native Claude input")
+        notices = assets / "notices"
+        notices.mkdir(exist_ok=True)
+        for name in sorted(needed):
+            dest = lib / name if name in CLAUDE_FILES else notices / "native-claude-glibc-copyright.txt"
+            with tar.extractfile(members[name]) as src, dest.open("wb") as out:
+                shutil.copyfileobj(src, out)
+            if name in CLAUDE_FILES:
+                check_abi(dest)
+    print("Native Claude Android 2.1.357 / Termux glibc 2.44 packaged")
+
+
 def setting(name, default=None):
     return os.environ.get("POCO_" + name) or default
 
@@ -225,6 +258,9 @@ def prepare(out):
     codex = setting("CODEX_ARCHIVE")
     if codex:
         stage_codex(Path(codex), lib)
+    claude = setting("CLAUDE_ARCHIVE")
+    if claude:
+        stage_claude(Path(claude), lib, assets)
     display = assets / "secondary-display/scrcpy-server.jar"
     display.parent.mkdir(exist_ok=True)
     default = source / "assets/secondary-display/scrcpy-server.jar" if source else HERE.parent / "runtime/scrcpy-focus-server"
