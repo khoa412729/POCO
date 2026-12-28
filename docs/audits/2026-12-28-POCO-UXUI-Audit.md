@@ -2,7 +2,7 @@
 
 **Ngày:** 28/12/2026 (ICT)  
 **Baseline:** 5.7.0-poco / build 142, [56370f3](https://github.com/khoa412729/POCO/commit/56370f3a29846745c2cae1e69f66f29a141b5aab)  
-**Trạng thái:** PROPOSED — báo cáo và định hướng thiết kế, không phải phê duyệt bản 6.0, không thay đổi code, runtime, release hoặc quyết định đã chốt trước đây.
+**Trạng thái:** APPROVED / IMPLEMENTED (phạm vi 6.0) — chủ dự án chốt đổi tên POCO Harness và triển khai đề xuất ngày 28/12/2026. Xem [kết quả](#8-kết-quả-triển-khai-60); phần đánh giá dưới đây là ảnh chụp lịch sử 5.7.
 
 ## 1. Đánh giá tổng thể
 
@@ -78,7 +78,7 @@ Nhãn trạng thái: **Sẵn sàng · Đang chạy · Chưa đăng nhập · H�
 
 ## 6. Kết luận
 
-Đề xuất tái cấu trúc UX/UI ở một mốc tiếp theo (có thể là 6.0 nếu chủ dự án chốt), không chỉ thêm hai icon vào quả cầu. Làm đúng mô hình trạng thái trước, visual design sau. Đây là báo cáo thiết kế, chưa triển khai hay phê duyệt nhánh/release.
+Đề xuất tái cấu trúc UX/UI ở một mốc tiếp theo (có thể là 6.0 nếu chủ dự án chốt), không chỉ thêm hai icon vào quả cầu. Làm đúng mô hình trạng thái trước, visual design sau. Đây là kết luận ở thời điểm khảo sát 5.7; disposition 6.0 ở mục 8.
 
 ## 7. Nguồn đối chiếu
 
@@ -87,3 +87,8 @@ Nhãn trạng thái: **Sẵn sàng · Đang chạy · Chưa đăng nhập · H�
 - Mã nguồn baseline: [HomeText.kt](https://github.com/khoa412729/POCO/blob/56370f3a29846745c2cae1e69f66f29a141b5aab/app/src/main/kotlin/com/mobilemcp/pro/home/HomeText.kt), [activity_main.xml](https://github.com/khoa412729/POCO/blob/56370f3a29846745c2cae1e69f66f29a141b5aab/app/src/main/res/layout/activity_main.xml), [Readiness.kt](https://github.com/khoa412729/POCO/blob/56370f3a29846745c2cae1e69f66f29a141b5aab/app/src/main/kotlin/com/mobilemcp/pro/service/Readiness.kt), [LiveWork.kt](https://github.com/khoa412729/POCO/blob/56370f3a29846745c2cae1e69f66f29a141b5aab/app/src/main/kotlin/com/mobilemcp/pro/service/LiveWork.kt).
 - [JobsPage.kt](https://github.com/khoa412729/POCO/blob/56370f3a29846745c2cae1e69f66f29a141b5aab/app/src/main/kotlin/com/mobilemcp/pro/home/JobsPage.kt), [ToolsPage.kt](https://github.com/khoa412729/POCO/blob/56370f3a29846745c2cae1e69f66f29a141b5aab/app/src/main/kotlin/com/mobilemcp/pro/home/ToolsPage.kt), [SettingsPage.kt](https://github.com/khoa412729/POCO/blob/56370f3a29846745c2cae1e69f66f29a141b5aab/app/src/main/kotlin/com/mobilemcp/pro/home/SettingsPage.kt), [native Claude](../native-claude.md), [native Codex](../native-codex.md).
 - Phạm vi: đánh giá visual trang chủ và rà nguồn code các tab; chưa phải end-to-end usability/accessibility audit của cả bốn tab.
+
+
+## 8. Kết quả triển khai 6.0
+
+[PR #100](https://github.com/khoa412729/POCO/pull/100) merged: POCO Harness 6.0.0-poco/143. Giữ bốn tab và nhận diện; thu gọn quả cầu, tách kết nối/quyền/môi trường/agent, hiển thị trạng thái auth do CLI xác nhận khi chủ động kiểm tra; quota/model chưa biết vẫn là chưa biết. Tiến trình có lọc môi trường, không suy diễn biến mất thành thành công; Cài đặt ghi rõ phạm vi dừng job, RDC, ngắt toàn bộ. Không thêm runtime/scheduler hay quyền, giữ package ID và signing identity. Đăng nhập/mở phiên bằng hướng dẫn lệnh có sẵn, không phải luồng OAuth riêng trong UI. Không thêm điều khiển tắt Debian riêng; chưa thực hiện bộ lọc agent/trạng thái/nguồn gửi đầy đủ. 228/228 JVM, 4/4 launcher; build/sign PASS. Cây mã nguồn build và merge trùng khớp. Các mục nghiệm thu UI thực tế, TalkBack/cỡ chữ, mất kết nối và agent quota không được đánh dấu PASS chỉ từ unit test. Handoff và điều kiện thực tế ở [Current handoff](../rebirth.md#current-handoff). Theo quyết định chủ dự án, chuyển vận hành/bảo trì theo nhu cầu, không tự mở lại roadmap phát triển.

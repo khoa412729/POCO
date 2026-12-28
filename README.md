@@ -1,6 +1,6 @@
 # POCO
 
-POCO (formerly NOVA) brings Android device interaction, application management, perception and job execution into one project. The Android app provides the on-device tools and authenticated local service. On the phone it is labelled **AI Connector**; POCO names the phone, this repository and the system as a whole. The rename changed only the displayed name: package ID, CLI and environment names (`$POCO`, `POCO_*`), the Remote Desktop Commander device name and protocol fields such as `"agent": "POCO"` are unchanged. The migrated Debian ARM64 workspace adds typed plans, file exchange and virtual displays without a Termux installation.
+POCO (formerly NOVA) brings Android device interaction, application management, perception and job execution into one project. The Android app provides the on-device tools and authenticated local service. Since 6.0 the Android app is labelled **POCO Harness** (formerly AI Connector); POCO names the phone, this repository and the system as a whole. The name change preserves continuity: package ID, CLI and environment names (`$POCO`, `POCO_*`), the Remote Desktop Commander device name and protocol fields such as `"agent": "POCO"` are unchanged. The migrated Debian ARM64 workspace adds typed plans, file exchange and virtual displays without a Termux installation.
 
 ## Production checkpoint
 
@@ -12,7 +12,7 @@ ADB comes back by itself after a phone restart and after a Wi-Fi return ([checke
 
 ## Use the Android app
 
-The home screen shows, in Vietnamese, whether the AI can reach the phone and which of the four ways in (remote, screen, ADB, Debian) is closed, the job that is running with its steps, and the latest jobs. **Ngắt** disconnects and powers Debian off, which ends the Claude and Codex sessions and the commands running in it; **Kết nối lại** connects again, and starts Debian too when **Debian tự chạy cùng app** is on. **Tiến trình** lists what runs now with its step, sender and elapsed time, what waits in the background, the four ways in and what ran before. **Công cụ** holds the connections and the files. **Cài đặt** holds Android's permissions, the sound and the licences. While something runs, every other page shows it in a strip above the tabs, and the notification shows it outside the app. The speaker button chooses among four metals and three lengths of ringing, plays them, or silences the sounds; vibration follows the phone's own touch setting. Touching the app's name shows the frames drawn each second. A client can pass `title` and `sender` with `job_run` so that the owner sees a name instead of a step count.
+The home screen uses a compact pearl and a scrollable overview of connections, control permissions, execution environments and AI agents. It distinguishes infrastructure readiness from authentication and unverified inference. **Tiến trình** shows running and historical jobs with environment filters, existing sender information, steps, stop actions and unknown results rather than presumed success. **Công cụ** groups connections, permissions, runtimes and AI agents, including explicit native CLI authentication checks and commands for login or opening a session. **Cài đặt** explains the existing scopes: stop a job, disable RDC, or disconnect globally (which also powers Debian off). **Kết nối lại** resumes connections and starts Debian when its auto-start setting is on. The running-job strip and notification remain, as do the existing sound, frame-rate and saved-job controls.
 
 The existing package and update identity are preserved.
 
@@ -21,7 +21,7 @@ The existing package and update identity are preserved.
 | See what runs now with a picture of the hidden screen it works on, stop it, or review the steps of an earlier job | **Tiến trình** |
 | Keep a finished job under a name and run it again without the AI | **Tiến trình**, open the job, then **Lưu để chạy lại** |
 | Read what a command printed in Debian, or stop it | **Tiến trình → Đã chạy trong Debian** |
-| Link the remote account, connect ADB, start Debian or open its Terminal, see whether Claude and Codex run in Debian and restart them, get a pairing code for Codex, and turn PeerBridge on or off | **Công cụ → Kết nối** |
+| Link the remote account, connect ADB, start Debian or open its Terminal, see whether Claude and Codex run in Debian and restart them, get a pairing code for Codex, and turn PeerBridge on or off | **Công cụ → Kết nối / Môi trường thực thi / Agent AI** |
 | Install an `.apk`, `.apks` or `.xapk` that is already on the phone | **Công cụ → Tệp**, tap the file, then **Cài vào máy** |
 | Clear what has ended | **Tiến trình**, **Xoá hết** beside each list |
 | Send, verify, delete or exchange files with an Android folder, or copy them to and from Debian | **Công cụ → Tệp** |
