@@ -75,7 +75,7 @@ case "$action" in
         "$POCO_NATIVE_PAYLOAD" \
         --sha256 18644a76af0efb7781ed65aa18da7073f6871539cf34b81e3ab356db85f49e16
     fi
-    export POCO_CODEX_ARCHIVE="${POCO_CODEX_ARCHIVE:-$envdir/codex-android-0.180.0.tar.gz}"
+    export POCO_CODEX_ARCHIVE="${POCO_CODEX_ARCHIVE:-$envdir/codex-android-0.180.0-poco-hostfix-run9.tar.gz}"
     test -f "$POCO_CODEX_ARCHIVE" || { echo 'Native Codex release archive missing; restore the pinned Android ARM64 artifact.'; exit 1; }
     export POCO_CLAUDE_ARCHIVE="${POCO_CLAUDE_ARCHIVE:-$envdir/claude-android-2.1.357.tar.gz}"
     test -f "$POCO_CLAUDE_ARCHIVE" || { echo "Native Claude release archive missing"; exit 1; }

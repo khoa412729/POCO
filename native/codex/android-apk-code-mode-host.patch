@@ -1,0 +1,46 @@
+--- a/codex-rs/install-context/src/lib.rs
++++ b/codex-rs/install-context/src/lib.rs
+@@ -196,6 +196,14 @@
+             if executable.is_file() {
+                 return executable.into_path_buf();
+             }
++            // Android application packages expose executable ELF files as native libraries.
++            #[cfg(target_os = "android")]
++            {
++                let packaged_host = executable_dir.join("libpoco_codex_code_mode_host.so");
++                if packaged_host.is_file() {
++                    return packaged_host.into_path_buf();
++                }
++            }
+         }
+ 
+         current_exe
+--- a/codex-rs/core/Cargo.toml
++++ b/codex-rs/core/Cargo.toml
+@@ -150,8 +150,12 @@
+ 
+ # Build OpenSSL from source for musl builds.
+ [target.aarch64-unknown-linux-musl.dependencies]
+ openssl-sys = { workspace = true, features = ["vendored"] }
+ 
++# APK executables cannot depend on OpenSSL from a separate Termux install.
++[target.aarch64-linux-android.dependencies]
++openssl-sys = { workspace = true, features = ["vendored"] }
++
+ [dev-dependencies]
+ codex-thread-context-ids-test-support = { workspace = true }
+ codex-backend-client = { workspace = true }
+--- a/codex-rs/code-mode-host/Cargo.toml
++++ b/codex-rs/code-mode-host/Cargo.toml
+@@ -35,7 +35,11 @@
+ tracing = { workspace = true }
+ tracing-subscriber = { workspace = true }
+ uuid = { workspace = true, features = ["v4"] }
+ 
++# The helper is built separately from codex-cli; select static TLS here too.
++[target.aarch64-linux-android.dependencies]
++openssl-sys = { workspace = true, features = ["vendored"] }
++
+ [dev-dependencies]
+ codex-core = { workspace = true }
+ codex-http-client = { workspace = true }
