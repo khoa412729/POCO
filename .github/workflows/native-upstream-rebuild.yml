@@ -2,6 +2,15 @@ name: POCO native upstream rebuild
 
 on:
   workflow_dispatch:
+    inputs:
+      component:
+        description: Native candidate to rebuild
+        type: choice
+        options: [core, codex]
+        default: core
+  pull_request:
+    paths:
+      - 'native/codex/**'
   push:
     branches: [rebirth]
     paths:
@@ -12,6 +21,7 @@ permissions:
 
 jobs:
   upstream-bionic:
+    if: github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.component == 'core')
     runs-on: ubuntu-26.04
     steps:
       - name: Fetch pinned public upstream recipes
@@ -90,4 +100,53 @@ jobs:
         with:
           name: poco-arm64-upstream-candidate
           path: poco-arm64-upstream-candidate.tar.gz
+          if-no-files-found: error
+
+  codex-android:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.component == 'codex')
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned Android Codex build recipe
+        run: |
+          git init termux-packages
+          git -C termux-packages remote add origin https://github.com/termux/termux-packages.git
+          git -C termux-packages fetch --depth=1 origin c9a7e29b3e23cd282887e6ff6256840fbc953da9
+          git -C termux-packages checkout --detach FETCH_HEAD
+          grep -Fx 'TERMUX_PKG_VERSION="0.180.0"' termux-packages/packages/codex/build.sh
+          cp native/codex/android-apk-code-mode-host.patch termux-packages/packages/codex/poco-android-apk-code-mode-host.patch
+      - name: Build upstream Android package-builder image
+        working-directory: termux-packages
+        run: docker build -t poco-codex-builder:c9a7e29 scripts/
+      - name: Build patched ARM64 Codex and Code Mode host
+        working-directory: termux-packages
+        env:
+          TERMUX_BUILDER_IMAGE_NAME: poco-codex-builder:c9a7e29
+        run: ./scripts/run-docker.sh bash -ec './build-package.sh -a aarch64 -f codex'
+      - name: Extract native candidate and record provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t packages < <(find termux-packages/output -maxdepth 1 -type f -name 'codex_0.180.0*_aarch64.deb')
+          test "${#packages[@]}" -eq 1
+          mkdir -p extracted candidate/bin evidence
+          dpkg-deb -x "${packages[0]}" extracted
+          install -m 0755 extracted/data/data/com.termux/files/usr/bin/codex candidate/bin/codex
+          install -m 0755 extracted/data/data/com.termux/files/usr/bin/codex-code-mode-host candidate/bin/codex-code-mode-host
+          git -C termux-packages rev-parse HEAD > evidence/termux-commit.txt
+          sha256sum native/codex/android-apk-code-mode-host.patch > evidence/patch-sha256.txt
+          sha256sum candidate/bin/* > evidence/binary-sha256.txt
+          for bin in candidate/bin/*; do
+            readelf -h "$bin" | grep -E 'Machine:.*AArch64'
+            readelf -d "$bin" > "evidence/$(basename "$bin")-dynamic.txt"
+          done
+          tar -czf poco-codex-android-0.180.0-candidate.tar.gz -C candidate .
+          sha256sum poco-codex-android-0.180.0-candidate.tar.gz > evidence/archive-sha256.txt
+      - name: Upload candidate without changing production
+        uses: actions/upload-artifact@v4
+        with:
+          name: poco-codex-android-code-mode-candidate
+          path: |
+            poco-codex-android-0.180.0-candidate.tar.gz
+            evidence/
           if-no-files-found: error
