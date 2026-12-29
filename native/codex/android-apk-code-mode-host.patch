@@ -1,0 +1,17 @@
+--- a/codex-rs/install-context/src/lib.rs
++++ b/codex-rs/install-context/src/lib.rs
+@@ -196,6 +196,14 @@
+             if executable.is_file() {
+                 return executable.into_path_buf();
+             }
++            // Android application packages expose executable ELF files as native libraries.
++            #[cfg(target_os = "android")]
++            {
++                let packaged_host = executable_dir.join("libpoco_codex_code_mode_host.so");
++                if packaged_host.is_file() {
++                    return packaged_host.into_path_buf();
++                }
++            }
+         }
+ 
+         current_exe
