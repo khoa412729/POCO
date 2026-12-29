@@ -20,8 +20,8 @@ bash tools/prepare-adb.sh
 export PATH="$E/node24/node_modules/.bin:$PATH"
 export POCO_NATIVE_PAYLOAD="${POCO_NATIVE_PAYLOAD:-$E/poco-native-463d499}"
 stage="${POCO_BUILD_PAYLOAD:-$E/poco-payload}"
-if [ -z "${POCO_CODEX_ARCHIVE:-}" ] && [ -f "$E/codex-android-0.180.0.tar.gz" ]; then
-  export POCO_CODEX_ARCHIVE="$E/codex-android-0.180.0.tar.gz"
+if [ -z "${POCO_CODEX_ARCHIVE:-}" ] && [ -f "$E/codex-android-0.180.0-poco-hostfix-run9.tar.gz" ]; then
+  export POCO_CODEX_ARCHIVE="$E/codex-android-0.180.0-poco-hostfix-run9.tar.gz"
 fi
 if [ -z "${POCO_CLAUDE_ARCHIVE:-}" ] && [ -f "$E/claude-android-2.1.357.tar.gz" ]; then
   export POCO_CLAUDE_ARCHIVE="$E/claude-android-2.1.357.tar.gz"

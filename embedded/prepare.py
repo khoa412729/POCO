@@ -16,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 ABI = "arm64-v8a"
 DISPLAY_SHA256 = "1573ae4addb8c6f9a37e5edcdabf1498edfca8b1fd1cd49a849b490ba1fa21ec"
 SYSTEM_LIBS = {"libc.so", "libm.so", "libdl.so", "liblog.so", "libandroid.so"}
-CODEX_ARCHIVE_SHA256 = "4053eaf5197a9b53414cabaee72c37fd5d71d99820c92a8e2ce7b8156788c130"
+CODEX_ARCHIVE_SHA256 = "7ae73353476ff9edef5374950a91c70bec0247a4b242ff24b3d68fda04c61c80"
 CODEX_FILES = {"codex": "libpoco_codex.so", "codex-code-mode-host": "libpoco_codex_code_mode_host.so"}
 
 def stage_codex(source, lib):
