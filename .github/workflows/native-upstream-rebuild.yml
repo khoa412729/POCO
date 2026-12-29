@@ -122,7 +122,9 @@ jobs:
         working-directory: termux-packages
         env:
           TERMUX_BUILDER_IMAGE_NAME: poco-codex-builder:c9a7e29
-        run: ./scripts/run-docker.sh bash -ec './build-package.sh -a aarch64 -f codex'
+        # Use upstream signature/hash-verified, version-bound dependency packages.
+        # Build Codex itself from the pinned recipe and source patch; never bypass checksums.
+        run: ./scripts/run-docker.sh bash -ec './build-package.sh -a aarch64 -i -f codex'
       - name: Extract native candidate and record provenance
         shell: bash
         run: |
