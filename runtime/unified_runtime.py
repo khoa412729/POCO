@@ -60,7 +60,7 @@ def catalog():
     return {
         'version': VERSION,
         'adoption_revision': ADOPTION_REVISION,
-        'skill': uhci_context(),
+        'skill': device_context(),
         'capabilities': [{'op': op, 'via': 'plan', 'category': category(op), 'read_only': op in READ_ONLY, 'args': gw.SCHEMA[op], 'outputs': gw.OUTPUTS[op]} for op in sorted(ALL)],
         'planner': 'ChatGPT typed plan',
         'virtual_backend': {
@@ -346,21 +346,23 @@ def load_checkpoint(id):
     return ar.load_checkpoint(BASE/"unified-runs",id)
 
 
-# UHCI_CONTEXT_ADVISORY_V1
-def uhci_context(full=False):
+def device_context(full=False):
+    """Expose the phone entry guide. Shared interaction details are read on demand."""
     from pathlib import Path
-    folder=Path.home()/"AI-Workspace"/"Knowledge"/"Skills"/"universal-hci"
-    result={"name":"universal-hci","version":None,"role":"advisory","available":(folder/"SKILL.md").is_file(),"command":"--skill-context","path":str(folder/"SKILL.md")}
+    import re
+    home = Path.home() / "AI-Workspace"
+    entry = home / "Knowledge/Skills/poco/SKILL.md"
+    if not entry.is_file():
+        entry = home / "Repositories/Fundamentals/ai-skills/local/poco/SKILL.md"
+    result = {"name": "poco", "role": "advisory", "available": entry.is_file(),
+              "command": "--skill-context", "path": str(entry), "version": None}
     if result["available"]:
-        import re
-        version=re.search(r'(?m)^\s*version:\s*["\']?([\w.\-]+)',(folder/"SKILL.md").read_text(encoding="utf8"))
-        if version:result["version"]=version.group(1)
-    if full and result["available"]:
-        for key,rel in (("instructions","SKILL.md"),("interaction","references/interaction.md"),("app_cards","references/app-cards.md")):
-            result[key]=(folder/rel).read_text(encoding="utf8")
-    # The entry guide for this phone stands beside the general one.
-    entry=folder.parent/"poco"/"SKILL.md"
-    if full and entry.is_file():result["poco"]=entry.read_text(encoding="utf8")
+        guide = entry.read_text(encoding="utf8")
+        version = re.search(r'(?m)^\s*version:\s*["\x27]?([\w.\-]+)', guide)
+        if version:
+            result["version"] = version.group(1)
+        if full:
+            result["poco"] = guide
     return result
 
 DISPATCHING={"set_text","act","job-run","tap","key","swipe","pinch","text_ascii"}
@@ -533,7 +535,7 @@ def main():
         size=re.fullmatch(r"(\d+)x(\d+)/(\d+)",sys.argv[4]) if len(sys.argv)==5 else None
         if len(sys.argv)==5 and (size is None or sys.argv[1]=="--physical-session"):raise ValueError("Display size: WIDTHxHEIGHT/DPI on a hidden display")
         serve_virtual(sys.argv[2],sys.argv[3],sdk_controls=sys.argv[1]!="--virtual-session",auto=sys.argv[1]=="--auto-session",local=sys.argv[1]=="--local-session",physical=sys.argv[1]=="--physical-session",size=size and tuple(map(int,size.groups())));return
-    if sys.argv[1:]==['--skill-context']:print(json.dumps(uhci_context(True),ensure_ascii=True));return
+    if sys.argv[1:]==['--skill-context']:print(json.dumps(device_context(True),ensure_ascii=True));return
     if (len(sys.argv)==3 and sys.argv[1] in {"--adaptive-validate","--adaptive-execute"}) or (len(sys.argv)==4 and sys.argv[1]=="--adaptive-resume"):
         import adaptive_task as at
         graph=at.validate(json.loads(sys.argv[-1]))

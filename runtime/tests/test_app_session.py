@@ -269,14 +269,16 @@ class Knowledge(unittest.TestCase):
     def test_skill_context_also_gives_the_entry_guide_of_this_phone(self):
         with tempfile.TemporaryDirectory() as home, patch.object(Path, "home", return_value=Path(home)):
             skills = Path(home) / "AI-Workspace/Knowledge/Skills"
-            (skills / "universal-hci/references").mkdir(parents=True)
-            for name in ("SKILL.md", "references/interaction.md", "references/app-cards.md"):
-                (skills / "universal-hci" / name).write_text("general")
-            self.assertNotIn("poco", runtime.uhci_context(True))
-            (skills / "poco").mkdir()
+            self.assertNotIn("poco", runtime.device_context(True))
+            (skills / "poco").mkdir(parents=True)
             (skills / "poco/SKILL.md").write_text("Máy POCO", encoding="utf8")
-            self.assertEqual(runtime.uhci_context(True)["poco"], "Máy POCO")
-            self.assertNotIn("poco", runtime.uhci_context())
+            self.assertEqual(runtime.device_context(True)["poco"], "Máy POCO")
+            self.assertNotIn("poco", runtime.device_context())
+
+            fallback = Path(home) / "AI-Workspace/Repositories/Fundamentals/ai-skills/local/poco/SKILL.md"
+            fallback.parent.mkdir(parents=True)
+            (skills / "poco/SKILL.md").rename(fallback)
+            self.assertEqual(runtime.device_context(True)["poco"], "Máy POCO")
 
     def test_every_step_is_in_the_help(self):
         for name in (n[3:] for n in vars(apps.App) if n.startswith("do_")):
