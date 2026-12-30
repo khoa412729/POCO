@@ -535,12 +535,18 @@ def client(package, steps, patience=30):
     """Send steps to an open session. Waits for one that is still starting."""
     until = time.monotonic() + patience
     while True:
+        link = None
         try:
             link = socket.socket(socket.AF_UNIX)
             link.connect(str(FOLDER / package))
             break
-        except OSError:
-            link.close()
+        except OSError as exc:
+            if link is not None:
+                link.close()
+            if isinstance(exc, PermissionError):
+                print(f"Session socket access denied for {package}: {exc}. "
+                      "Check client permissions or use the existing Desktop Commander session.")
+                return False
             failure = FOLDER / (package + ".failed")
             if failure.exists():
                 print(f"{package} did not open: {failure.read_text()}")
