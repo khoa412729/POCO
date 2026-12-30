@@ -12,6 +12,14 @@ function environment(source=process.env) {
     SSL_CERT_FILE:ca,NODE_EXTRA_CA_CERTS:ca,CLAUDE_RESOLV_REDIRECT:resolv,
     POCO_CLAUDE_CHILD_LD_LIBRARY_PATH:source.LD_LIBRARY_PATH||'',LD_LIBRARY_PATH:lib,
     DISABLE_AUTOUPDATER:'1'};
+  if (source.POCO_CLAUDE_BASH) {
+    const shell = source.POCO_CLAUDE_BASH;
+    fs.accessSync(shell, fs.constants.X_OK);
+    env.SHELL = shell;
+    env.PATH = [path.dirname(shell), source.PATH].filter(Boolean).join(':');
+    env.POCO_CLAUDE_CHILD_LD_LIBRARY_PATH =
+      [path.dirname(shell), source.LD_LIBRARY_PATH].filter(Boolean).join(':');
+  }
   // Avoid applying Android's Bionic preloads to the glibc executable.
   env.LD_PRELOAD=path.join(lib,'libpoco_claude_compat.so');
   fs.mkdirSync(env.CLAUDE_CONFIG_DIR,{recursive:true,mode:0o700});fs.mkdirSync(env.TMPDIR,{recursive:true,mode:0o700});

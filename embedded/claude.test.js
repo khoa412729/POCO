@@ -11,6 +11,10 @@ test('native Claude uses its own state and scoped glibc with system trust',()=>{
     assert.equal(c.env.CLAUDE_CONFIG_DIR,path.join(d,'home','.claude'));assert.equal(c.env.LD_LIBRARY_PATH,lib);
     assert.equal(c.env.POCO_CLAUDE_CHILD_LD_LIBRARY_PATH,'/bionic');assert.equal(c.env.LD_PRELOAD,path.join(lib,'libpoco_claude_compat.so'));
     assert.equal(c.env.NODE_EXTRA_CA_CERTS,ca);assert.equal(c.env.POCO,'/app/poco.cjs');
+    const shell = environment({...c.env, POCO_CLAUDE_BASH:process.execPath, LD_LIBRARY_PATH:'/bionic'});
+    assert.equal(shell.env.SHELL, process.execPath);
+    assert.equal(shell.env.POCO_CLAUDE_CHILD_LD_LIBRARY_PATH, path.dirname(process.execPath)+':/bionic');
+    assert.equal(shell.env.LD_LIBRARY_PATH, lib);
     assert.throws(()=>environment({}),/not packaged/);
   }finally{fs.rmSync(d,{recursive:true,force:true});}
 });

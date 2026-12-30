@@ -4,6 +4,13 @@ const [action,...args]=process.argv.slice(2);
 async function main(){
   const api=action==='--json';
   const p=api?JSON.parse(fs.readFileSync(0,'utf8')):{action,command:args.join(' '),local:args[0],remote:args[1]};
+  // AI-Workspace lives in Debian. Keep native auth and the guest profile isolated.
+  if (action === 'claude-workspace') {
+    const quote = value => "'" + value.replaceAll("'", `'"'"'`) + "'";
+    p.action = 'exec';
+    p.command = 'cd "$HOME/AI-Workspace/Repositories/POCO-main" && exec "$HOME/.local/bin/claude" ' +
+      args.map(quote).join(' ');
+  }
   if(p.action==='node')return {version:process.version,uid:process.getuid(),arch:process.arch,platform:process.platform};
   if(p.action==='diagnostics'){
     const path=require('node:path');
@@ -30,7 +37,7 @@ async function main(){
     const dc=require('./poco-android.cjs');
     return (await dc.call(args[0],dc.identity(),8765,args[1]?JSON.parse(args[1]):{})).data;
   }
-  if(!p.action)return {actions:['node','codex <args>','claude <args>','android <operation> [json]','probe','exec <command>','exec-android <command>','exec-android-tcp <command>','pty <command>','put <local> <remote>','get <local> <remote>','exercise']};
+  if(!p.action)return {actions:['node','codex <args>','claude <args>','claude-workspace <args> (Debian)','android <operation> [json]','probe','exec <command>','exec-android <command>','exec-android-tcp <command>','pty <command>','put <local> <remote>','get <local> <remote>','exercise']};
   const stream=!api&&['exec','exec-android','exec-android-tcp','pty'].includes(p.action);
   const wake=async()=>{
     const dc=require('./poco-android.cjs');

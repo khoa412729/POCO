@@ -79,6 +79,7 @@ case "$action" in
     test -f "$POCO_CODEX_ARCHIVE" || { echo 'Native Codex release archive missing; restore the pinned Android ARM64 artifact.'; exit 1; }
     export POCO_CLAUDE_ARCHIVE="${POCO_CLAUDE_ARCHIVE:-$envdir/claude-android-2.1.357.tar.gz}"
     test -f "$POCO_CLAUDE_ARCHIVE" || { echo "Native Claude release archive missing"; exit 1; }
+    export POCO_BASH_PREFIX="$envdir/claude-bash-145/unpack/data/data/com.termux/files/usr"
     export POCO_OMIT_SOURCE_MAPS="${POCO_OMIT_SOURCE_MAPS:-1}"
     printf 'sdk.dir=%s\n' "$sdk" > local.properties
     bash tools/build-local-offline.sh :app:testReleaseLocal :app:assembleRelease 2>&1 | tee "$out/build.log"

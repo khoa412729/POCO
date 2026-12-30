@@ -76,6 +76,28 @@ def stage_claude(source, lib, assets):
     print("Native Claude Android 2.1.357 / Termux glibc 2.44 packaged")
 
 
+def stage_bash(prefix, lib, assets):
+    # Termux main aarch64. Verify the exact extracted files on every offline build.
+    files = {
+        "bin/bash": ("bash", "0365ac23661e9b31a229d553eddbf7a9b68e6d1f0eef23aa7061b478acbce7df"),
+        "lib/libandroid-support.so": ("support", "739cf829511d71dafd6c67fdbb70f3f0c6048642ea2e1967790ee961fde14430"),
+        "lib/libiconv.so": ("iconv", "540df15e445f9117ce757dedf54fefd93c4db34ecf2caf06ef1cb397ac6fc940"),
+        "lib/libreadline.so": ("readline", "7437d5e30e2a326f3000286295cb9ba30a2e45f9ca5a91feba9ec12d0f1a161d"),
+        "lib/libncursesw.so": ("ncurses", "b3926cd5debc735a6625d958f9e20538445b2a94aff4cffec473038cc6894a14"),
+    }
+    for name, (alias, digest) in files.items():
+        data = (prefix / name).read_bytes()
+        if hashlib.sha256(data).hexdigest() != digest:
+            raise ValueError("Bash input mismatch: " + name)
+        target = lib / ("libpoco_shell_" + alias + ".so")
+        target.write_bytes(data)
+        check_abi(target)
+    for notice in [Path("/usr/share/common-licenses/GPL-3"), Path("/usr/share/common-licenses/LGPL-2.1"),
+                   prefix / "share/doc/ncurses/copyright", prefix / "share/doc/libandroid-support/LICENSE.txt",
+                   prefix / "share/doc/libandroid-support/LICENSE.txt.1"]:
+        shutil.copyfile(notice, assets / "notices" / ("shell-" + notice.name))
+
+
 def setting(name, default=None):
     return os.environ.get("POCO_" + name) or default
 
@@ -261,6 +283,8 @@ def prepare(out):
     claude = setting("CLAUDE_ARCHIVE")
     if claude:
         stage_claude(Path(claude), lib, assets)
+        if setting("BASH_PREFIX"):
+            stage_bash(Path(setting("BASH_PREFIX")), lib, assets)
     display = assets / "secondary-display/scrcpy-server.jar"
     display.parent.mkdir(exist_ok=True)
     default = source / "assets/secondary-display/scrcpy-server.jar" if source else HERE.parent / "runtime/scrcpy-focus-server"
