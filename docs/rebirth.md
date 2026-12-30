@@ -2,6 +2,12 @@
 
 ## Current handoff
 
+**31 December 2026 ICT.** Operational maintenance. [POCO Harness 6.0.2-poco/145](https://github.com/khoa412729/POCO/actions/runs/52862001778) replaced build 144 in place. Source b56a277, 228 JVM tests passed, installed SHA-256 matched signed APK 8e8cb5b2f675d63f6320c1aed8a8cea124d251a11b92e4741a59207dc754f913. Debian returned to the managed display. The seven readiness parts were ready.
+
+Native Claude ran Bash and counted the nine-byte test fixture. Both Claude and Codex used Local MCP to confirm 56 bytes and two lines for the hosts file after correcting obsolete runtime paths. Check those paths after runtime updates. Debian Remote Control stayed connected. The mobile Claude app returned RC145, the expected AI-Workspace/Repositories/POCO-main path and b56a277 at test time. This identifies the tested checkout, not a requirement to roll back later changes. See the [current operational plan](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md#current-state).
+
+## Historical handoffs through build 144
+
 **Owner decision — 28 December 2026 (ICT): CLOSED for active development; OPERATIONAL / MAINTENANCE.** The owner approved the final rename to POCO Harness and scoped UX/UI consolidation. **POCO Harness 6.0.1-poco/144 supersedes the digest-verified 6.0.0-poco/143 release.** [PR #105](https://github.com/khoa412729/POCO/pull/105) contains the accepted build 144 source. The prior installed release was AI Connector 5.7.0-poco/142. Use the existing system for real tasks and repair demonstrated failures on demand; no new development phase is queued.
 
 **31 December 2026, 01:12 ICT — operational Claude check:** After the planned weekly reset, RDC read-only core confirmed 6.0.1-poco/144, all seven readiness parts ready and listener RUNNING. Native `claude auth status` returned `loggedIn=false` (only boolean retained). No inference or tool turn attempted; login is required before any further test. No reinstall, account change, quota purchase, retry or new development; reset availability itself was not verified.
