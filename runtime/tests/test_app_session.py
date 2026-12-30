@@ -244,6 +244,20 @@ class Hosting(unittest.TestCase):
             passed = apps.client(package, steps, **more)
         return passed, out.getvalue()
 
+    def test_socket_denial_is_not_a_missing_session(self):
+        for stage in ("create", "connect"):
+            with self.subTest(stage=stage), patch.object(apps.socket, "socket") as factory, \
+                    patch.object(apps.time, "sleep") as sleep:
+                target = factory if stage == "create" else factory.return_value.connect
+                target.side_effect = PermissionError(1, "Operation not permitted")
+                ok, text = self.ask("app", ["look"])
+                self.assertFalse(ok)
+                self.assertIn("socket access denied", text)
+                self.assertNotIn("No open session", text)
+                sleep.assert_not_called()
+                if stage == "connect":
+                    factory.return_value.close.assert_called_once()
+
     def test_steps_from_separate_calls_reach_one_session(self):
         app = session(ROW)
         app.ready, app.child, app.close = {"state": "READY"}, Mock(), Mock(return_value="CLOSED")
