@@ -12,6 +12,8 @@ For actual build work see [cached build](#cached-self-hosted-build-without-daemo
 
 Use the [POCO build prerequisites](../docs/rebirth.md#build-on-poco) and an Android ARM64 build environment with Bionic Node 24.5 or later, npm, Python 3.11 or later, readelf and the matching shared libraries in the build prefix. This device used Termux as the builder. Keep the staging tree outside the repository and use it only for the payload. Each archive uses a fresh temporary `npm ci --ignore-scripts` installation from the reviewed lock. Offline builds need the matching tarballs in npm's cache. If a tarball is missing, restore it from a verified source and rerun the build. Previous staging trees are left untouched.
 
+Keep `@img/sharp-wasm32` and `@emnapi/runtime` pinned as direct dependencies. On a clean Linux builder npm 11 can prune the optional platform branches that otherwise pull them in. Before a release, exercise `embedded.prepare.dependencies` in a new temporary directory with `npm_config_offline=true` using the builder’s Node and npm versions. This checks the cache without changing the installed runtime or signing an APK.
+
 ```sh
 stage=$(mktemp -d)
 # If rg is already installed under $PREFIX/bin the following subshell is optional.

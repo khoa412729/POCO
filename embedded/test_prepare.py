@@ -11,6 +11,18 @@ from embedded import prepare
 
 
 class Packaging(unittest.TestCase):
+    def test_bionic_wasm_packages_are_required_even_on_a_linux_builder(self):
+        # npm can prune Sharp's optional FreeBSD and WebContainers branches
+        # before extracting their transitive WebAssembly dependencies.
+        manifest = json.loads((prepare.HERE / "package.json").read_text())
+        entries = json.loads((prepare.HERE / "package-lock.json").read_text())["packages"]
+        self.assertEqual(manifest["dependencies"], entries[""]["dependencies"])
+        for name in ("@img/sharp-wasm32", "@emnapi/runtime"):
+            with self.subTest(package=name):
+                entry = entries["node_modules/" + name]
+                self.assertEqual(manifest["dependencies"][name], entry["version"])
+                self.assertFalse(entry.get("optional"))
+
     def test_archive_uses_fresh_locked_staging_even_for_same_version(self):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
