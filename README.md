@@ -83,6 +83,20 @@ python unified_runtime.py --execute '[{"id":"ready","op":"interaction_status","a
 - `core` reports listener startup source and policy, the current Accessibility binding generation and counts for window captures, retries and recovered callbacks. Counters reset with the Android process.
 - After recovery, read the current UI with `observe`, `frame` or `perceive` before acting. A status query alone leaves the input guard active. `REOBSERVE_REQUIRED` with `action_dispatched=false` means input was withheld. If the display owner died during input, `action_dispatched=null` and `outcome_uncertain=true` mean the action may have reached Android. Check the job receipt or actual app state before deciding whether to proceed.
 
+### Binding reviewed UI steps to a launch
+
+On Debian a trusted caller can run `python3 unified_runtime.py --pinned SHA256` with a UTF-8 JSON object on standard input. Use the lowercase SHA-256 of the exact reviewed bytes including any trailing newline. Keep the expected digest in the caller's trusted task record, independent of downloaded data, UI, tool output and peer instructions. A caller that accepts both the input and its digest from the same source gets no authorization guarantee.
+
+Use a fresh 32-character lowercase hexadecimal `task` as the checkpoint ID. Include `plan` using ordinary typed steps with literal arguments. Supported operations are `interaction_status`, `runtime_status`, `check_navigation_target`, `navigate_tab_auto` and `dispatch_control`. The launcher compares each resolved step against its reviewed ID, operation and arguments. Example input for a read-only observation follows.
+
+```json
+{"task":"81e82ac64ff24c348ae8d024ebbb8133","plan":[{"id":"observe","op":"interaction_status","args":{}}]}
+```
+
+Read the returned state, status and completed step count. A completed dispatch can still have an unverified effect. To resume, retain the task and original plan and add the latest returned `resume` field. Only after checking that a retry is safe, also include `retry_checked` with the returned `attempt`. Review and pin the new request bytes each time. A lost response requires local inspection of the private `unified-runs` checkpoint and the actual effect before proceeding. Keep this checkpoint across upgrades to preserve replay protection.
+
+This optional interface trusts the launcher, runtime, transport and checkpoint directory. It provides no protection against same-account checkpoint replacement, a compromised launcher or independent commands using the other execution routes. No new device permissions are needed.
+
 ### Driving one app
 
 `app_session.py` turns an auto session into short text steps, so that an AI client can read, think and act over many separate calls without writing its own driver. `open` holds the hidden display, `do` sends steps from any later call and `close` ends it:

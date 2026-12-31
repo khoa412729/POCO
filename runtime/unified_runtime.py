@@ -24,6 +24,7 @@ OBSERVE=members("observe")
 NAVIGATE=members("navigate")
 EDIT=members("edit")
 ACTION=members("dispatch")
+PINNED_UI=frozenset({"interaction_status","runtime_status","dispatch_control","navigate_tab_auto","check_navigation_target"})
 # Inspection and discovery may open applications. Only probes that cannot
 # change the foreground, editor or files can be re-observed after a lost reply.
 READ_ONLY=LOCAL_READ|{"interaction_status","runtime_status","check_local_search",
@@ -65,6 +66,7 @@ def catalog():
         'skill': device_context(),
         'capabilities': [{'op': op, 'via': 'plan', 'category': category(op), 'read_only': op in READ_ONLY, 'args': gw.SCHEMA[op], 'outputs': gw.OUTPUTS[op]} for op in sorted(ALL)],
         'planner': 'ChatGPT typed plan',
+        'pinned_ui': {'entrypoint':'--pinned SHA256','stdin':'reviewed task and literal plan','ops':sorted(PINNED_UI)},
         'virtual_backend': {
             'entrypoint': '--virtual-session SERIAL PACKAGE',
             'selection': 'explicit',
@@ -284,17 +286,25 @@ def guard(c,op):
         raise
     if not isinstance(pkg,str) or not pkg:raise RuntimeError("Foreground identity unverified")
     return True
-def observed_outcome(c,step,outputs):
+def checked_arguments(step,outputs,reviewed,index):
+    args=gw.resolve(step,outputs)
+    if reviewed is not None and digest(dict(id=step["id"],op=step["op"],args=args))!=reviewed[index]:
+        raise ValueError("Resolved step differs from reviewed invocation")
+    return args
+
+def observed_outcome(c,step,outputs,reviewed,index):
     """Use only a read-only postcondition. A missing match cannot prove non-delivery."""
     if step["op"]!="navigate_tab_auto":return None
-    args=gw.resolve(step,outputs)
+    args=checked_arguments(step,outputs,reviewed,index)
     observed=gw.check_navigation_target(c,args["package"],args["target"])
     if (result_verified("check_navigation_target",observed) and observed["matched"]
             and observed.get("package")==args["package"]):
         return dict(package=args["package"],target=args["target"],verified=True,actions=0,status="ALREADY_DONE")
 
-def advance(c,plan,d,path,*,limit=None,budget=None,dispatch=gw.dispatch,gate=guard,retry_checked=None):
+def advance(c,plan,d,path,*,limit=None,budget=None,dispatch=gw.dispatch,gate=guard,retry_checked=None,reviewed=None):
     check(d,plan)
+    if (d.get("source")=="pinned") != (reviewed is not None):
+        raise RuntimeError("Checkpoint requires its original launcher")
     if json.loads(Path(path).read_text())!=d:raise RuntimeError("Stale checkpoint; no replay")
     pending=d["state"] in {"BLOCKED","IN_FLIGHT"} and plan[d["next"]]["op"] not in READ_ONLY
     if retry_checked is not None and (not pending or retry_checked!=d.get("attempt")):
@@ -307,7 +317,7 @@ def advance(c,plan,d,path,*,limit=None,budget=None,dispatch=gw.dispatch,gate=gua
     start=time.monotonic();outputs=restore(d,plan);count=0
     recovered=None
     if pending and retry_checked is None:
-        try:recovered=observed_outcome(c,plan[d["next"]],outputs)
+        try:recovered=observed_outcome(c,plan[d["next"]],outputs,reviewed,d["next"])
         except Exception:pass  # No reliable observation, keep the uncertain receipt.
         if recovered is None:
             if d["state"]!="BLOCKED" or "attempt" not in d:
@@ -328,7 +338,7 @@ def advance(c,plan,d,path,*,limit=None,budget=None,dispatch=gw.dispatch,gate=gua
                 d["state"]="PAUSED"
                 d["reason"]="NOT_READY"
                 ar.atomic(path,d);return d,outputs
-            args=gw.resolve(step,outputs)
+            args=checked_arguments(step,outputs,reviewed,i)
         except InteractionUnavailable as err:
             interrupted(d,path,str(err),dispatched=False)
             return d,outputs
@@ -371,7 +381,7 @@ def advance(c,plan,d,path,*,limit=None,budget=None,dispatch=gw.dispatch,gate=gua
         d["state"]="READY"
         retain(d,plan,outputs)
         ar.atomic(path,d)
-        print(json.dumps(row),flush=True)
+        if reviewed is None:print(json.dumps(row),flush=True)
     d["state"]="DONE" if d["next"]==len(plan) else "PAUSED";ar.atomic(path,d)
     return d,outputs
 def create_checkpoint(plan,source="direct"):
@@ -540,6 +550,54 @@ def run_plan(plan,identifier=None,source="direct",*,retry_checked=None):
             with rt.Session() as s:d,out=advance(s.call,plan,d,p,retry_checked=retry_checked)
         return d,out
 
+def pinned_plan(raw,expected):
+    """The trusted launcher supplies the expected hash independently of the input."""
+    if hashlib.sha256(raw).hexdigest()!=expected:
+        raise ValueError("Invocation changed")
+
+    def distinct(pairs):
+        result=dict(pairs)
+        if len(result)!=len(pairs):raise ValueError("Duplicate field")
+        return result
+
+    request=json.loads(raw.decode("utf-8"),object_pairs_hook=distinct)
+    if not isinstance(request,dict) or set(request) not in (
+            {"task","plan"},{"task","plan","resume"},{"task","plan","resume","retry_checked"}):
+        raise ValueError("Invalid invocation")
+    for field in ("task","resume","retry_checked"):
+        if field in request and (not isinstance(request[field],str) or not re.fullmatch("[a-f0-9]{32}",request[field])):
+            raise ValueError("Invalid invocation identifier")
+    task=request["task"]
+    plan=validate(request["plan"])
+    for step in plan:
+        if step["op"] not in PINNED_UI or any(isinstance(v,dict) for v in step["args"].values()):
+            raise ValueError("Expected literal UI steps")
+    reviewed=tuple(digest(step) for step in plan)
+    with open(BASE/"workflow.lock","a") as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        if "resume" in request:
+            d,path=load_checkpoint(task)
+            check(d,plan)
+            if d["source"]!="pinned" or d["state"]=="DONE" or request["resume"]!=d.get("resume"):
+                raise RuntimeError("Stale resume")
+            if "retry_checked" in request and request["retry_checked"]!=d.get("attempt"):
+                raise RuntimeError("Stale retry")
+        else:
+            d=new(plan,"pinned")
+            d["id"]=task
+            path=BASE/"unified-runs"/(task+".json")
+            if path.exists():raise RuntimeError("Duplicate invocation")
+        with rt.Session() as session:
+            d["resume"]=uuid.uuid4().hex
+            if "resume" in request:ar.atomic(path,d)
+            else:d,path=ar.create_checkpoint(path.parent,d)
+            d,_=advance(session.call,plan,d,path,dispatch=gw.dispatch,gate=guard,
+                        retry_checked=request.get("retry_checked"),reviewed=reviewed)
+        receipt={"state":d["state"],"status":plan_status(d),"completed":d["next"]}
+        if d["state"]!="DONE":receipt["resume"]=d["resume"]
+        if "attempt" in d:receipt["attempt"]=d["attempt"]
+        return receipt
+
 def native(command,params):
     """Print the phone's answer. A refusal is an answer too, with its code and receipt, and exits with 1."""
     try:print(json.dumps(u.invoke(command,params),ensure_ascii=False))
@@ -548,6 +606,15 @@ def native(command,params):
         sys.exit(1)
 
 def main():
+    if sys.argv[1:2]==["--pinned"]:
+        try:
+            if len(sys.argv)!=3:raise ValueError("Invalid arguments")
+            receipt=pinned_plan(sys.stdin.buffer.read(),sys.argv[2])
+        except Exception:
+            print(json.dumps({"status":"UNVERIFIED","recovery":"CHECK_LOCAL_CHECKPOINT"}))
+            raise SystemExit(1) from None
+        print(json.dumps(receipt))
+        return
     if len(sys.argv)==3 and sys.argv[1]=="--bootstrap-virtual":
         import independent_bootstrap as bootstrap
         print(json.dumps(bootstrap.run(sys.argv[2], virtual=True),ensure_ascii=False));return
