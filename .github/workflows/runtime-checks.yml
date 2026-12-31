@@ -1,0 +1,19 @@
+name: POCO offline runtime checks
+on:
+  pull_request:
+    paths: ['runtime/**', 'embedded/**', '.github/workflows/**', 'tools/test_workflow_pins.py']
+  push:
+    branches: [main]
+    paths: ['runtime/**', 'embedded/**', '.github/workflows/**', 'tools/test_workflow_pins.py']
+permissions:
+  contents: read
+jobs:
+  fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - run: python3 -B -m unittest tools.test_workflow_pins embedded.test_prepare embedded.test_poco_job
+      - run: python3 -B -m unittest discover -s runtime/tests -p 'test_*.py'
