@@ -8,7 +8,8 @@ CommandError=u.CommandError
 class Session:
     def _start(self):
         self._last_window_shot_started=None
-        self.p=subprocess.Popen(["node",str(BASE/"ui_session.cjs")],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,bufsize=1)
+        self.p=subprocess.Popen(["node",str(BASE/"ui_session.cjs")],stdin=subprocess.PIPE,stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL,text=True,bufsize=1,env=u.node_environment())
     def _close(self):
         p=self.p
         if p.stdin:

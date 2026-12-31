@@ -4,8 +4,8 @@
     poco-job run [--title TEXT] [--repeat N] COMMAND   start it, print its id
     poco-job follow ID    its output until it ends, and its exit code
     poco-job output ID    what it has printed so far
-    poco-job status ID    one JSON object
-    poco-job list         one JSON object a line, oldest first
+    poco-job status ID [--metadata-only]    one JSON object
+    poco-job list [--metadata-only]         one JSON object a line, oldest first
     poco-job stop ID
     poco-job remove ID...  forget jobs that ended
     poco-job clear        forget all that ended
@@ -28,6 +28,7 @@ It exits with 69 when it could not start the command. Only then may the caller s
 """
 import argparse
 import datetime
+import hashlib
 import json
 import os
 import pwd
@@ -48,12 +49,18 @@ KEEP_SECONDS = 7 * 86400
 STOP_SECONDS = 5
 CALLER_SECONDS = float(os.environ.get("POCO_JOB_CALLER_SECONDS", 300))  # POCO tries for 120
 BUFFER = 1 << 20
+JOB_ID = re.compile(r"[A-Za-z0-9][\w-]{0,63}")
+GENERATED_ID = re.compile(r"[0-9]{4}-[0-9]{6}-[0-9a-f]{4}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 CUT_EXIT = 75
 NOTHING_STARTED = 69
 
 
 def place(job, name=""):
-    return os.path.join(ROOT, job, name)
+    return os.path.join(ROOT, job, name) if name else os.path.join(ROOT, job)
+
+
+def valid_job(job):
+    return isinstance(job, str) and JOB_ID.fullmatch(job) and not os.path.islink(place(job))
 
 
 def boot():
@@ -120,12 +127,20 @@ def state(job):
     return {"state": "cut", "reason": "debian_stopped" if record["boot"] != boot() or stopping() else "killed"}
 
 
+def job_record(name):
+    if not valid_job(name) or os.path.islink(place(name, "job.json")):
+        return None
+    record = read(place(name, "job.json"))
+    if isinstance(record, dict) and record.get("id") == name:
+        return record
+
+
 def jobs():
     try:
         names = os.listdir(ROOT)
     except FileNotFoundError:
         return []
-    records = [read(place(name, "job.json")) for name in names if not name.startswith(".")]
+    records = [job_record(name) for name in names]
     return sorted((r for r in records if r), key=lambda r: r["created"])
 
 
@@ -462,7 +477,23 @@ def told(value):
             if k in ("created", "ended") else v for k, v in value.items()}
 
 
-def summary(record):
+def summary(record, *, metadata_only=False):
+    if metadata_only:
+        # Errors, titles, custom job names and command arguments may contain private data.
+        job = record["id"]
+        result = state(job)
+        safe = {"id": job if GENERATED_ID.fullmatch(job) else "sha256-" + hashlib.sha256(job.encode()).hexdigest()}
+        status = result.get("state") if isinstance(result, dict) else None
+        safe["state"] = status if status in ("running", "done", "cut", "failed", "stopped") else "unknown"
+        for key in ("repeat", "runs"):
+            if type(record.get(key)) is int:
+                safe[key] = record[key]
+        if isinstance(result, dict):
+            if type(result.get("exit_code")) is int:
+                safe["exit_code"] = result["exit_code"]
+            if result.get("signal") in tuple(s.name[3:] for s in signal.Signals):
+                safe["signal"] = result["signal"]
+        return safe
     shown = ("id", "title", "command", "cwd", "created", "runs", "repeat")
     return told({**{k: record[k] for k in shown}, **state(record["id"])})
 
@@ -509,7 +540,7 @@ def serve():
 
     request = json.loads(line())
     job = request["id"]
-    if not re.fullmatch(r"[A-Za-z0-9][\w-]{0,63}", job):
+    if not valid_job(job):
         sys.exit("poco-job: not a job id")
     if request.get("start", True) and not os.path.exists(place(job)):
         try:
@@ -591,10 +622,14 @@ def main():
     run.add_argument("--title")
     run.add_argument("--repeat", type=int, default=0, metavar="N")
     run.add_argument("command", nargs=argparse.REMAINDER)
-    for name in ("follow", "output", "status", "stop"):
+    for name in ("follow", "output", "stop"):
         actions.add_parser(name).add_argument("id")
+    status = actions.add_parser("status")
+    status.add_argument("id")
+    for action in (status, actions.add_parser("list")):
+        action.add_argument("--metadata-only", action="store_true")
     actions.add_parser("remove").add_argument("ids", nargs="+", metavar="ID")
-    for name in ("list", "clear", "resume", "serve"):
+    for name in ("clear", "resume", "serve"):
         actions.add_parser(name)
     p = parser.parse_args()
     if p.action == "serve":
@@ -604,10 +639,12 @@ def main():
     if p.action == "clear":
         return clear()
     if p.action == "remove":
+        if not all(map(valid_job, p.ids)):
+            parser.error("invalid job id")
         return remove(p.ids)
     if p.action == "list":
         for record in jobs():
-            print(json.dumps(summary(record), ensure_ascii=False))
+            print(json.dumps(summary(record, metadata_only=p.metadata_only), ensure_ascii=False))
         return
     if p.action == "run":
         words = p.command[1:] if p.command[:1] == ["--"] else p.command
@@ -617,12 +654,12 @@ def main():
         new(job, words[0] if len(words) == 1 else shlex.join(words), title=p.title, repeat=p.repeat)
         print(job)
         return
-    record = read(place(p.id, "job.json"))
+    record = job_record(p.id)
     if not record:
-        print("poco-job: no job", p.id, file=sys.stderr)
+        print("poco-job: no job", "" if getattr(p, "metadata_only", False) else p.id, file=sys.stderr)
         return 2
     if p.action == "status":
-        print(json.dumps(summary(record), ensure_ascii=False))
+        print(json.dumps(summary(record, metadata_only=p.metadata_only), ensure_ascii=False))
     elif p.action == "output":
         rest_of(p.id, {"stdout": 0, "stderr": 0}, to_caller)
     elif p.action == "stop":

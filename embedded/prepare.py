@@ -176,12 +176,17 @@ def reuse_native(source, lib):
 
 
 def dependencies(root):
-    root.mkdir(parents=True, exist_ok=True)
-    lock = json.loads((HERE / "package-lock.json").read_text())
+    # Reuse npm's content-addressed tarball cache, never a prior installation.
+    # A matching version in package.json says nothing about the files beside it.
+    root.mkdir(mode=0o700)
+    lock_bytes = (HERE / "package-lock.json").read_bytes()
+    lock = json.loads(lock_bytes)
     entries = lock["packages"]
     for key, entry in entries.items():
-        if key and (not entry.get("integrity") or not entry.get("resolved", "").startswith("https://registry.npmjs.org/")):
-            raise ValueError("Expected pinned public npm package: " + key)
+        if key and (not key.startswith("node_modules/") or set(key.split("/")) & {"", ".", ".."}
+                    or not re.fullmatch(r"sha512-[A-Za-z0-9+/]{86}==", entry.get("integrity", ""))
+                    or not entry.get("resolved", "").startswith("https://registry.npmjs.org/")):
+            raise ValueError("Expected pinned public npm package")
     required = {key for key, entry in entries.items() if key and not entry.get("optional")}
     # These are optional to upstream desktop packages, but required on Bionic.
     required.update(("node_modules/@img/sharp-wasm32", "node_modules/@emnapi/runtime"))
@@ -195,14 +200,9 @@ def dependencies(root):
             except (OSError, ValueError, KeyError):
                 return key
 
-    changed = False
-    for name in ("package.json", "package-lock.json"):
-        target = root / name
-        if not target.exists() or target.read_bytes() != (HERE / name).read_bytes():
-            shutil.copyfile(HERE / name, target)
-            changed = True
-    if changed or incomplete():
-        subprocess.run(["npm", "ci", "--ignore-scripts", "--no-fund", "--no-audit"], cwd=root, check=True)
+    shutil.copyfile(HERE / "package.json", root / "package.json")
+    (root / "package-lock.json").write_bytes(lock_bytes)
+    subprocess.run(["npm", "ci", "--ignore-scripts", "--no-fund", "--no-audit"], cwd=root, check=True)
     missing = incomplete()
     if missing:
         raise RuntimeError("Incomplete npm installation: " + missing)
@@ -216,11 +216,12 @@ def dependencies(root):
     return entries, excluded
 
 
-def archive(root, assets, aliases):
-    entries, excluded = dependencies(root)
+def archive(assets, aliases):
     omit_maps = setting("OMIT_SOURCE_MAPS") == "1"
     runtime = HERE.parent / "runtime"
     with tempfile.TemporaryDirectory(dir=assets.parent) as work:
+        root = Path(work) / "npm"
+        entries, excluded = dependencies(root)
         path = Path(work) / "poco-runtime.zip"
         with zipfile.ZipFile(path, "w") as z:
             def write(name, data):
@@ -293,7 +294,7 @@ def prepare(out):
         raise ValueError("Supply the audited display server via POCO_SCRCPY_SERVER")
     if server.resolve() != display.resolve():
         shutil.copyfile(server, display)
-    digest = archive(out / "npm", assets, aliases)
+    digest = archive(assets, aliases)
     for suffix in ("zip", "sha256"):
         (assets / f"nova-runtime.{suffix}").unlink(missing_ok=True)
     print("POCO ARM64 libraries", len(aliases) + 1, "archive", digest)
