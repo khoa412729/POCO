@@ -3,6 +3,7 @@ import hashlib
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 from pathlib import Path
 
@@ -10,6 +11,62 @@ from embedded import prepare
 
 
 class Packaging(unittest.TestCase):
+    def test_archive_uses_fresh_locked_staging_even_for_same_version(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            source = home / "embedded"
+            source.mkdir()
+            assets = home / "assets"
+            assets.mkdir()
+            runtime = home / "runtime"
+            runtime.mkdir()
+            for filename in ("poco-android.cjs", "poco-terminal.cjs", "commands.json", "legacy.cjs"):
+                (runtime / filename).write_text("{}")
+            names = ["node_modules/test", "node_modules/@img/sharp-wasm32", "node_modules/@emnapi/runtime"]
+            entry = dict(version="1.0.0", integrity="sha512-" + "A" * 86 + "==",
+                         resolved="https://registry.npmjs.org/test/-/test.tgz")
+            lock = source / "package-lock.json"
+            lock.write_text(json.dumps({"packages": {name: entry for name in names}}))
+            (source / "package.json").write_text("{}")
+
+            def populate(root, body):
+                for name in names:
+                    folder = root / name
+                    folder.mkdir(parents=True)
+                    (folder / "package.json").write_text(json.dumps({"version": "1.0.0"}))
+                    (folder / "index.js").write_text(body)
+
+            old = home / "npm"
+            populate(old, "stale")
+            (old / ".npmrc").write_text("fixture")
+            folders = []
+
+            def install(cmd, *, cwd, check):
+                self.assertTrue(check)
+                self.assertEqual(cmd[:3], ["npm", "ci", "--ignore-scripts"])
+                self.assertEqual((cwd / lock.name).read_bytes(), lock.read_bytes())
+                self.assertEqual({p.name for p in cwd.iterdir()}, {"package.json", lock.name})
+                folders.append(cwd)
+                populate(cwd, "clean")
+
+            with patch.object(prepare, "HERE", source), patch.object(prepare.subprocess, "run", install):
+                first = prepare.archive(assets, {})
+                self.assertEqual(first, prepare.archive(assets, {}))
+                self.assertEqual(len(set(folders)), 2)
+                self.assertTrue(all(not p.exists() for p in folders))
+                self.assertEqual((old / names[0] / "index.js").read_text(), "stale")
+                with zipfile.ZipFile(assets / "poco-runtime.zip") as z:
+                    self.assertEqual(z.read(names[0] + "/index.js"), b"clean")
+                for bad in (dict(entry, integrity="invalid"), dict(entry, resolved="https://example.invalid/test.tgz")):
+                    lock.write_text(json.dumps({"packages": {names[0]: bad}}))
+                    with self.assertRaisesRegex(ValueError, "pinned"):
+                        prepare.archive(assets, {})
+                lock.write_text(json.dumps({"packages": {"node_modules/../other": entry}}))
+                with self.assertRaisesRegex(ValueError, "pinned"):
+                    prepare.archive(assets, {})
+                self.assertEqual(len(folders), 2)
+                self.assertEqual(first, prepare.sha(assets / "poco-runtime.zip"))
+
     def test_verified_input_is_renamed_without_modifying_its_bytes(self):
         with tempfile.TemporaryDirectory() as tmp:
             src = Path(tmp)
@@ -45,3 +102,7 @@ class Packaging(unittest.TestCase):
         self.assertEqual(android['node_modules/ws']['integrity'], guest['node_modules/ws']['integrity'])
         for name in ('ws', 'ssh2', '@wonderwhy-er/desktop-commander'):
             self.assertEqual(android['']['dependencies'][name], android['node_modules/' + name]['version'])
+        with tempfile.TemporaryDirectory() as tmp, patch.object(prepare.subprocess, "run") as install:
+            with self.assertRaisesRegex(RuntimeError, "Incomplete npm installation"):
+                prepare.dependencies(Path(tmp) / "npm")
+            install.assert_called_once()

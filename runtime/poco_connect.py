@@ -17,6 +17,14 @@ import uuid
 BASE = Path(__file__).resolve().parent
 
 
+def node_environment(*, bridge=True):
+    """Only for the fixed Debian companion helpers. General --run keeps the caller's environment."""
+    names = ("PATH", "LANG", "LC_ALL", "LC_CTYPE", "TZ")
+    if bridge:
+        names += ("POCO_ANDROID_SOCKET", "NOVA_ANDROID_SOCKET", "POCO_TRANSPORT_TIMEOUT_SECONDS")
+    return {k: os.environ[k] for k in names if k in os.environ}
+
+
 def config_dir():
     root = Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config")
     new = root / "poco-release"
@@ -218,7 +226,7 @@ def android_client(target, runtime=BASE, timeout=20):
         def call(command, **params):
             cmd = ["node", str(runtime / "poco-android.cjs"), command, json.dumps(params)]
             try:
-                p = subprocess.run(cmd, env=dict(os.environ, POCO_ANDROID_SOCKET=socket),
+                p = subprocess.run(cmd, env=dict(node_environment(), POCO_ANDROID_SOCKET=socket),
                                    stdin=subprocess.DEVNULL, capture_output=True,
                                    text=True, timeout=timeout)
                 reply = json.loads(p.stdout) if not p.returncode else {}

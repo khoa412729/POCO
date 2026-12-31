@@ -52,7 +52,9 @@ def interrupted(d,path,reason,*,dispatched=None,error=None):
     if code:d["code"]=code
     d.update(state="PAUSED" if retry else "BLOCKED",reason=reason,action_dispatched=dispatched,
              recovery="RESUME_FROM_CHECKPOINT" if retry else "RECONCILE_BEFORE_RESUME")
-    if retry:d.pop("active",None)
+    if retry:
+        d.pop("active",None)
+        d.pop("attempt",None)
     ar.atomic(path,d)
 
 
@@ -115,6 +117,7 @@ def catalog():
         },
         'arbitrary_action_api': False,
         'semantic_dispatch': 'explicit exact node, effect and authorization; dispatch acknowledgement is not task outcome',
+        'uncertain_step': 'Inspect the actual effect. Only for a safe retry append --retry-checked ATTEMPT to the matching resume.',
         'adaptive_graph': {
             'max_stages': ar.owner_count('MAX_STAGES'),
             'max_steps': ar.owner_count('MAX_ADAPTIVE_STEPS'),
@@ -206,6 +209,11 @@ def check(d,plan):
         raise RuntimeError("Invalid checkpoint state")
     if d["state"]=="DONE" and n!=len(plan):raise RuntimeError("Incomplete DONE")
     if d["state"] in {"READY","PAUSED","DONE"} and "active" in d:raise RuntimeError("Unexpected active step")
+    if d["state"] in {"BLOCKED","IN_FLIGHT"} and (n==len(plan) or d.get("active")!=plan[n]["id"]):
+        raise RuntimeError("Interrupted step mismatch")
+    if "attempt" in d and ("active" not in d or not isinstance(d["attempt"],str)
+                           or not re.fullmatch("[0-9a-f]{32}",d["attempt"])):
+        raise RuntimeError("Invalid interrupted attempt")
 def dependencies(plan,n):
     done={step["id"] for step in plan[:n]}
     return {(ref["from"],ref["field"]) for step in plan[n:] for ref in step["args"].values()
@@ -215,7 +223,8 @@ def crypt(operation,d,value):
     import subprocess
     context=json.dumps([d["id"],d["digest"],d["next"]])
     request=json.dumps(dict(operation=operation,context=context,value=value))
-    proc=subprocess.run(["node",str(BASE/"checkpoint.cjs")],input=request,capture_output=True,text=True)
+    proc=subprocess.run(["node",str(BASE/"checkpoint.cjs")],input=request,capture_output=True,text=True,
+                        env=u.node_environment(bridge=False))
     if proc.returncode:raise RuntimeError("Checkpoint dependency unavailable or invalid") from None
     return json.loads(proc.stdout)
 
@@ -275,28 +284,47 @@ def guard(c,op):
         raise
     if not isinstance(pkg,str) or not pkg:raise RuntimeError("Foreground identity unverified")
     return True
-def advance(c,plan,d,path,*,limit=None,budget=None,dispatch=gw.dispatch,gate=guard):
+def observed_outcome(c,step,outputs):
+    """Use only a read-only postcondition. A missing match cannot prove non-delivery."""
+    if step["op"]!="navigate_tab_auto":return None
+    args=gw.resolve(step,outputs)
+    observed=gw.check_navigation_target(c,args["package"],args["target"])
+    if (result_verified("check_navigation_target",observed) and observed["matched"]
+            and observed.get("package")==args["package"]):
+        return dict(package=args["package"],target=args["target"],verified=True,actions=0,status="ALREADY_DONE")
+
+def advance(c,plan,d,path,*,limit=None,budget=None,dispatch=gw.dispatch,gate=guard,retry_checked=None):
     check(d,plan)
     if json.loads(Path(path).read_text())!=d:raise RuntimeError("Stale checkpoint; no replay")
+    pending=d["state"] in {"BLOCKED","IN_FLIGHT"} and plan[d["next"]]["op"] not in READ_ONLY
+    if retry_checked is not None and (not pending or retry_checked!=d.get("attempt")):
+        raise RuntimeError("Retry does not match interrupted attempt")
     if d["state"]=="DONE":return d,{}
     import math
     if limit is None:limit=ar.owner_count("MAX_PLAN_STEPS",len(plan))
     if budget is None:budget=ar.owner_time(None)
     if type(limit) is not int or limit<1 or budget is not None and (isinstance(budget,bool) or not isinstance(budget,(int,float)) or not math.isfinite(budget) or budget<=0):raise ValueError("Plan budget")
     start=time.monotonic();outputs=restore(d,plan);count=0
-    # The stopped step was reported with its uncertainty. Whoever resumes the plan
-    # has decided to run that step again; the runtime does not refuse.
-    d.pop("active",None);d["state"]="READY"
+    recovered=None
+    if pending and retry_checked is None:
+        try:recovered=observed_outcome(c,plan[d["next"]],outputs)
+        except Exception:pass  # No reliable observation, keep the uncertain receipt.
+        if recovered is None:
+            if d["state"]!="BLOCKED" or "attempt" not in d:
+                d.setdefault("attempt",uuid.uuid4().hex)  # Pre-upgrade interrupted checkpoint.
+                interrupted(d,path,"OUTCOME_REVIEW_REQUIRED")
+            return d,{}
+    d.pop("active",None);d.pop("attempt",None);d["state"]="READY"
     for key in ("reason","code","recovery","action_dispatched"):d.pop(key,None)
     while d["next"]<len(plan) and count<limit:
         i=d["next"];step=plan[i];op=step["op"]
         # Budget checked between steps; each underlying operation has its own bound.
-        if budget is not None and time.monotonic()-start>=budget:
+        if recovered is None and budget is not None and time.monotonic()-start>=budget:
             d["state"]="PAUSED"
             d["reason"]="STEP_BOUNDARY_BUDGET"
             ar.atomic(path,d);return d,outputs
         try:
-            if not gate(c,op):
+            if recovered is None and not gate(c,op):
                 d["state"]="PAUSED"
                 d["reason"]="NOT_READY"
                 ar.atomic(path,d);return d,outputs
@@ -307,10 +335,13 @@ def advance(c,plan,d,path,*,limit=None,budget=None,dispatch=gw.dispatch,gate=gua
         except Exception as error:
             interrupted(d,path,"PRE_DISPATCH_CHECK_FAILED",dispatched=False,error=error)
             return d,outputs
-        d.pop("reason",None);d["state"]="IN_FLIGHT";d["active"]=step["id"];ar.atomic(path,d)
+        if recovered is None:
+            d.pop("reason",None);d["state"]="IN_FLIGHT";d["active"]=step["id"]
+            if op not in READ_ONLY:d["attempt"]=uuid.uuid4().hex
+            ar.atomic(path,d)
         t=time.monotonic()
         try:
-            out=dispatch(c,op,args)
+            out=dispatch(c,op,args) if recovered is None else recovered
             if not result_verified(op,out):raise RuntimeError("Required result evidence absent")
         except Exception as error:
             # A rejection of a later command is not proof that an earlier
@@ -332,6 +363,10 @@ def advance(c,plan,d,path,*,limit=None,budget=None,dispatch=gw.dispatch,gate=gua
         # Adaptive branches consume only these booleans, including after process loss.
         for key in ANSWERS:
             if type(out.get(key)) is bool:row[key]=out[key]
+        if recovered is not None:
+            row["reconciled"]=True
+            recovered=None
+        d.pop("attempt",None)
         d["results"].append(row);d["next"]+=1;count+=1;d.pop("active",None)
         d["state"]="READY"
         retain(d,plan,outputs)
@@ -495,14 +530,14 @@ def serve_virtual(serial,package,*,sdk_controls=False,auto=False,local=False,phy
         except Exception as e:close_result["cleanup_verification_error"]=str(e)[:180]
     print(json.dumps(close_result),flush=True)
 
-def run_plan(plan,identifier=None,source="direct"):
+def run_plan(plan,identifier=None,source="direct",*,retry_checked=None):
     with open(BASE/"workflow.lock","a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         d,p=load_checkpoint(identifier) if identifier else create_checkpoint(plan,source)
         if all(step["op"] in LOCAL_READ for step in plan):
-            d,out=advance(None,plan,d,p)
+            d,out=advance(None,plan,d,p,retry_checked=retry_checked)
         else:
-            with rt.Session() as s:d,out=advance(s.call,plan,d,p)
+            with rt.Session() as s:d,out=advance(s.call,plan,d,p,retry_checked=retry_checked)
         return d,out
 
 def native(command,params):
@@ -536,23 +571,28 @@ def main():
         if len(sys.argv)==5 and (size is None or sys.argv[1]=="--physical-session"):raise ValueError("Display size: WIDTHxHEIGHT/DPI on a hidden display")
         serve_virtual(sys.argv[2],sys.argv[3],sdk_controls=sys.argv[1]!="--virtual-session",auto=sys.argv[1]=="--auto-session",local=sys.argv[1]=="--local-session",physical=sys.argv[1]=="--physical-session",size=size and tuple(map(int,size.groups())));return
     if sys.argv[1:]==['--skill-context']:print(json.dumps(device_context(True),ensure_ascii=True));return
-    if (len(sys.argv)==3 and sys.argv[1] in {"--adaptive-validate","--adaptive-execute"}) or (len(sys.argv)==4 and sys.argv[1]=="--adaptive-resume"):
+    retry_checked=None
+    if len(sys.argv)==6 and sys.argv[1] in {"--resume","--adaptive-resume"} and sys.argv[4]=="--retry-checked":
+        retry_checked=sys.argv[5]
+        if not re.fullmatch("[0-9a-f]{32}",retry_checked):raise ValueError("Invalid attempt ID")
+    resuming=len(sys.argv)==4 or retry_checked is not None
+    if (len(sys.argv)==3 and sys.argv[1] in {"--adaptive-validate","--adaptive-execute"}) or (resuming and sys.argv[1]=="--adaptive-resume"):
         import adaptive_task as at
-        graph=at.validate(json.loads(sys.argv[-1]))
+        graph=at.validate(json.loads(sys.argv[3] if resuming else sys.argv[2]))
         if sys.argv[1]=="--adaptive-validate":
             print(json.dumps({"valid":True,"stages":len(graph["stages"])}));return
         with open(BASE/"workflow.lock","a") as lock:
             fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
             d,p=at.load(sys.argv[2]) if sys.argv[1]=="--adaptive-resume" else at.create(graph)
-            with rt.Session() as sess:d=at.execute(sess.call,graph,d,p)
+            with rt.Session() as sess:d=at.execute(sess.call,graph,d,p,retry_checked=retry_checked)
             print(json.dumps(d,ensure_ascii=False));return
     if sys.argv[1:]==["--discover"]:print(json.dumps(discover()));return
     if sys.argv[1:]==["--capabilities"]:print(json.dumps(catalog()));return
     if len(sys.argv)==3 and sys.argv[1]=="--validate":
         print(json.dumps({"valid":True,"steps":len(validate(json.loads(sys.argv[2])))}));return
     if len(sys.argv)==3 and sys.argv[1]=="--execute":plan=validate(json.loads(sys.argv[2]));id=None
-    elif len(sys.argv)==4 and sys.argv[1]=="--resume":id=sys.argv[2];plan=validate(json.loads(sys.argv[3]))
+    elif resuming and sys.argv[1]=="--resume":id=sys.argv[2];plan=validate(json.loads(sys.argv[3]))
     else:raise ValueError("Use --capabilities, --validate PLAN, --execute PLAN, --resume ID PLAN")
-    d,out=run_plan(plan,id)
-    print(json.dumps({"id":d["id"],"status":plan_status(d),"state":d["state"],"passed":sum(row["status"]=="PASS" for row in d["results"]),"dispatched":sum(row["status"]=="DISPATCHED" for row in d["results"]),"total":d["total"],"outputs":out,"reason":d.get("reason"),"code":d.get("code"),"recovery":d.get("recovery"),"action_dispatched":d.get("action_dispatched")},ensure_ascii=False))
+    d,out=run_plan(plan,id,retry_checked=retry_checked)
+    print(json.dumps({"id":d["id"],"status":plan_status(d),"state":d["state"],"passed":sum(row["status"]=="PASS" for row in d["results"]),"dispatched":sum(row["status"]=="DISPATCHED" for row in d["results"]),"total":d["total"],"outputs":out,"reason":d.get("reason"),"code":d.get("code"),"recovery":d.get("recovery"),"action_dispatched":d.get("action_dispatched"),"attempt":d.get("attempt")},ensure_ascii=False))
 if __name__=="__main__":main()

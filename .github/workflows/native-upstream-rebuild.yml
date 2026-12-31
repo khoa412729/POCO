@@ -33,7 +33,7 @@ jobs:
           git -C termux-packages rev-parse HEAD
       - name: Restore checksum-verified Readline sources
         id: readline-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: termux-packages/.poco-readline-cache
           key: poco-readline-463d49939b992e4ea5acd12e636c4053fb8b3377-v1
@@ -64,7 +64,7 @@ jobs:
           done < <(sed -nE 's/^[[:space:]]*PATCH_CHECKSUMS\[([0-9]+)\]=([0-9a-f]{64})$/\1 \2/p' "$recipe")
       - name: Save downloaded Readline sources before compilation
         if: steps.readline-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: termux-packages/.poco-readline-cache
           key: ${{ steps.readline-cache.outputs.cache-primary-key }}
@@ -96,7 +96,7 @@ jobs:
         run: |
           tar -czf poco-arm64-upstream-candidate.tar.gz termux-packages/output/*.deb native-evidence/
       - name: Upload candidate packages without production deployment
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: poco-arm64-upstream-candidate
           path: poco-arm64-upstream-candidate.tar.gz
@@ -106,7 +106,9 @@ jobs:
     if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.component == 'codex')
     runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: Fetch pinned Android Codex build recipe
         run: |
           git init termux-packages
@@ -145,7 +147,7 @@ jobs:
           tar -czf poco-codex-android-0.180.0-candidate.tar.gz -C candidate .
           sha256sum poco-codex-android-0.180.0-candidate.tar.gz > evidence/archive-sha256.txt
       - name: Upload candidate without changing production
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: poco-codex-android-code-mode-candidate
           path: |

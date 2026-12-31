@@ -1,5 +1,6 @@
 """Verify POCO's Android/guest signals without an attached device."""
 import os
+from contextlib import nullcontext
 import sys
 import tempfile
 import unittest
@@ -11,6 +12,30 @@ import poco_connect as link
 
 
 class ConnectivityTest(unittest.TestCase):
+    def test_companion_environment_keeps_transport_without_session_or_loader_state(self):
+        import ui_agent as ui
+        import unified_runtime as runtime
+        import universal_runtime as sessions
+        fixture = dict(PATH="/tools", LANG="C", POCO_ANDROID_SOCKET="fixture.sock",
+                       POCO_TRANSPORT_TIMEOUT_SECONDS="21", NODE_OPTIONS="dummy", NODE_PATH="dummy",
+                       LD_PRELOAD="dummy", DUMMY_SESSION="dummy", GITHUB_TOKEN="dummy")
+        with patch.dict(os.environ, fixture, clear=True), \
+                patch.object(link.subprocess, "run") as run, patch.object(link.subprocess, "Popen") as popen:
+            run.return_value = Mock(returncode=0, stdout='{"ok":true,"data":{}}')
+            expected = dict(PATH="/tools", LANG="C", POCO_ANDROID_SOCKET="fixture.sock",
+                            POCO_TRANSPORT_TIMEOUT_SECONDS="21")
+            ui.invoke("ping")
+            self.assertEqual(run.call_args.kwargs["env"], expected)
+            sessions.Session()._start()
+            self.assertEqual(popen.call_args.kwargs["env"], expected)
+            with patch.object(link, "android_socket", return_value=nullcontext("private.sock")):
+                with link.android_client("fixture") as call:
+                    self.assertEqual(call("ping"), {})
+                self.assertEqual(run.call_args.kwargs["env"], dict(expected, POCO_ANDROID_SOCKET="private.sock"))
+            runtime.crypt("seal", {"id":"fixture","digest":"test","next":0}, {})
+            self.assertEqual(run.call_args.kwargs["env"], {"PATH":"/tools", "LANG":"C"})
+            self.assertEqual(os.environ["DUMMY_SESSION"], "dummy")
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

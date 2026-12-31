@@ -56,7 +56,7 @@ def choose(edge,out):
     return "true" if value else "false",edge["true" if value else "false"]
 def load(identifier):return ar.load_checkpoint(BASE/"adaptive-runs",identifier)
 
-def execute(c,graph,d,path,*,budget=None,dispatch=None,gate=None,child_factory=ur.create_checkpoint):
+def execute(c,graph,d,path,*,budget=None,dispatch=None,gate=None,child_factory=ur.create_checkpoint,retry_checked=None):
     validate(graph)
     if d.get("revision")!=REVISION or d.get("graph_digest")!=digest(graph) or d.get("state") not in {"READY","PAUSED","IN_FLIGHT","BLOCKED","DONE"}:
         raise RuntimeError("Invalid adaptive checkpoint")
@@ -74,6 +74,8 @@ def execute(c,graph,d,path,*,budget=None,dispatch=None,gate=None,child_factory=u
             raise RuntimeError("Adaptive path mismatch")
         sid=target
     if d["state"]=="IN_FLIGHT" and "active" not in d:raise RuntimeError("Missing active child")
+    if retry_checked is not None and "active" not in d:raise RuntimeError("No active child to retry")
+    d.pop("attempt",None)
     d.pop("reason",None)
     def stop(reason,state="BLOCKED"):
         d["state"]=state;d["reason"]=reason;ar.atomic(path,d);return d
@@ -93,13 +95,16 @@ def execute(c,graph,d,path,*,budget=None,dispatch=None,gate=None,child_factory=u
             ar.atomic(cp,child)
             d["active"]={"stage":sid,"checkpoint":child["id"]}
         d["state"]="IN_FLIGHT";ar.atomic(path,d)
-        kw={"budget":remaining}
+        kw={"budget":remaining,"retry_checked":retry_checked}
+        retry_checked=None
         if dispatch is not None:kw["dispatch"]=dispatch
         if gate is not None:kw["gate"]=gate
         try:child,out=ur.advance(c,stage["plan"],child,cp,**kw)
         except Exception:return stop("CHILD_OUTCOME_REVIEW_REQUIRED")
         row={"stage":sid,"checkpoint":child["id"],"state":child["state"],"passed":sum(r["status"]=="PASS" for r in child["results"]),"dispatched":sum(r["status"]=="DISPATCHED" for r in child["results"]),"total":child["total"]}
-        if child["state"]!="DONE":return stop("CHILD_"+child["state"],"PAUSED" if child["state"]=="PAUSED" else "BLOCKED")
+        if child["state"]!="DONE":
+            if child.get("attempt"):d["attempt"]=child["attempt"]
+            return stop("CHILD_"+child["state"],"PAUSED" if child["state"]=="PAUSED" else "BLOCKED")
         d["stages"].append(row);d.pop("active",None)
         out={result["id"]:result for result in child["results"]}
         try:decision,target=choose(stage["then"],out)

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Request-scoped UI driver; the caller decides actions using observed state."""
 import sys,json,time,pathlib,subprocess,fcntl,base64,re,os,math
+from poco_connect import node_environment
 BASE=pathlib.Path(__file__).resolve().parent
 # Codes the app gives a refused request. Its sentences are for people and may change.
 WINDOW_UNAVAILABLE=frozenset({"WINDOW_UNAVAILABLE","ACCESSIBILITY_UNBOUND","ACCESSIBILITY_DISABLED","GEOMETRY_UNAVAILABLE"})
@@ -64,7 +65,7 @@ def invoke(action,params=None):
     args=["node",str(BASE/"poco-android.cjs"),action]
     if params is not None:args.append(json.dumps(params,ensure_ascii=False))
     duration=request_timeout(action,params)+4
-    r=subprocess.run(args,capture_output=True,text=True,timeout=duration)
+    r=subprocess.run(args,capture_output=True,text=True,timeout=duration,env=node_environment())
     if r.returncode:
         try:reply=dict(json.loads(r.stderr))
         except (ValueError,TypeError):reply={"error":r.stderr.strip()}

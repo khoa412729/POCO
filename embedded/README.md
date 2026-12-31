@@ -10,7 +10,7 @@ For actual build work see [cached build](#cached-self-hosted-build-without-daemo
 
 ## Build the embedded variant
 
-Use the [POCO build prerequisites](../docs/rebirth.md#build-on-poco) and an Android ARM64 build environment with Bionic Node 24.5 or later, npm, Python 3.11 or later, readelf and the matching shared libraries in the build prefix. This device used Termux as the builder. Keep the staging tree outside the repository and use it only for the payload. The first run installs clean lockfiles using npm ci with scripts disabled. Start with an empty staging tree to reproduce a clean install.
+Use the [POCO build prerequisites](../docs/rebirth.md#build-on-poco) and an Android ARM64 build environment with Bionic Node 24.5 or later, npm, Python 3.11 or later, readelf and the matching shared libraries in the build prefix. This device used Termux as the builder. Keep the staging tree outside the repository and use it only for the payload. Each archive uses a fresh temporary `npm ci --ignore-scripts` installation from the reviewed lock. Offline builds need the matching tarballs in npm's cache. If a tarball is missing, restore it from a verified source and rerun the build. Previous staging trees are left untouched.
 
 ```sh
 stage=$(mktemp -d)
@@ -91,6 +91,8 @@ The guest client receives `POCO_ANDROID_SOCKET` (a private per-invocation Unix-d
 
 A session that already runs inside Debian, such as [Claude Remote Control](#claude-remote-control), has no forwarded socket. Prefix one command with `poco_connect.py --run`: it opens a private socket over the paired ADB link, runs the command and removes the socket. Desktop Commander takes no part.
 
+The fixed Python-to-Node UI clients pass PATH, locale, timezone, transport socket and timeout only. The checkpoint helper omits transport variables too. Keep the executable search path and companion files trusted. General shell commands, `--run` and jobs retain the caller's environment and OS access. Keep unreviewed code away from the enrolled account.
+
 ```sh
 cd "$HOME/AI-Workspace/Runtime/POCO-Agent"
 python3 poco_connect.py --run python3 unified_runtime.py --discover
@@ -147,9 +149,12 @@ PeerBridge reaches the guest's restricted `peerbridge-sshd.service` through a sm
 poco-job run --title 'Unit tests' 'python3 -m unittest discover -s runtime/tests'   # prints an id at once
 poco-job follow ID      # output until the end, then the command's own exit code; safe to call again
 poco-job status ID      # also: output ID, stop ID, list
+poco-job list --metadata-only
+poco-job status ID --metadata-only
 ```
 
 - The command gets the caller's folder, environment and umask, as over SSH. Its input is empty.
+- For agent handoff prefer `--metadata-only`. It returns job state, counts and exit information, with generated IDs or a SHA-256 label for custom IDs. Keep the original ID locally for follow-up. The ordinary local view still includes the command, directory, title and possible errors.
 - Each job has a watcher in a systemd scope of its own, so ending the SSH session, Claude Remote Control or the runner does not end the job. The folder `~/.local/state/poco-jobs/ID` holds the command and its output, readable by `droid` only, until a week after the job ended. `poco-job remove ID` or `poco-job clear` forgets finished jobs sooner. `clear` keeps a job that will run again and a result whose caller may still come for it.
 - A job without a result reads `cut`, with `debian_stopped` or `killed` as the reason. `follow` then exits with 75.
 - `poco-jobs.service` looks at the unfinished jobs when Debian starts. It runs one again only when its sender allowed that with `--repeat N`, at most N times, and `follow` shows the output of all runs.

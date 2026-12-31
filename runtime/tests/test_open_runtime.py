@@ -92,7 +92,9 @@ class Plans(unittest.TestCase):
                 try:ur.advance(None,plan,d,p,gate=lambda *_:True,dispatch=gone)
                 except KeyboardInterrupt:pass
                 stopped=json.loads(p.read_text());self.assertIn(stopped["state"],("BLOCKED","IN_FLIGHT"))
-                final,_=ur.advance(None,plan,stopped,p,gate=lambda *_:True,
+                stopped,_=ur.advance(None,plan,stopped,p,gate=lambda *_:True,dispatch=lambda *_:self.fail("replay"))
+                self.assertEqual(stopped["state"],"BLOCKED")
+                final,_=ur.advance(None,plan,stopped,p,gate=lambda *_:True,retry_checked=stopped["attempt"],
                                    dispatch=lambda c,op,a:done if op=="dispatch_control" else {"name":"b.txt","size":1})
                 self.assertEqual(final["state"],"DONE")
 

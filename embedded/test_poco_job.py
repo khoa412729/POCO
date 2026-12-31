@@ -167,6 +167,39 @@ class JobTest(unittest.TestCase):
                 self.assertEqual(2, result.returncode)
                 self.assertIn("nothing-here", result.stderr)
 
+    def test_metadata_only_projects_typed_status_without_free_text(self):
+        job = self.run_job("--title", "dummy secret", "echo dummy; exit 7")
+        self.tool("follow", job)
+        expected = dict(id=job, state="done", exit_code=7, repeat=0, runs=1)
+        self.assertEqual(json.loads(self.tool("status", job, "--metadata-only").stdout), expected)
+        self.assertEqual(json.loads(self.tool("list", "--metadata-only").stdout), expected)
+        self.assertEqual(self.status(job)["title"], "dummy secret")
+        result = self.jobs / job / "result.json"
+        result.write_text(json.dumps(dict(state="dummy", signal="dummy", exit_code=["dummy"], error="dummy")))
+        self.age(job, repeat="dummy")
+        self.assertEqual(json.loads(self.tool("list", "--metadata-only").stdout), dict(id=job, state="unknown", runs=1))
+        error = self.tool("status", "dummy", "--metadata-only")
+        self.assertEqual(error.returncode, 2)
+        self.assertNotIn("dummy", error.stderr)
+
+    def test_metadata_only_replaces_custom_ids_and_ignores_mismatched_records(self):
+        job = self.run_job("true")
+        self.tool("follow", job)
+        self.age(job, id="dummy")
+        self.assertEqual(self.tool("list", "--metadata-only").stdout, "")
+        (self.jobs / job).rename(self.jobs / "dummy")
+        row = json.loads(self.tool("list", "--metadata-only").stdout)
+        self.assertRegex(row["id"], r"^sha256-[0-9a-f]{64}$")
+        self.assertEqual(row["state"], "done")
+
+    def test_a_directory_link_is_not_a_job(self):
+        job = self.run_job("true")
+        self.tool("follow", job)
+        (self.jobs / "alias").symlink_to(self.jobs / job, target_is_directory=True)
+        self.assertEqual(self.tool("status", "alias").returncode, 2)
+        self.assertEqual(self.tool("remove", "alias").returncode, 2)
+        self.assertEqual(self.status(job)["state"], "done")
+
     def test_records_are_private(self):
         job = self.run_job("true")
         self.tool("follow", job)

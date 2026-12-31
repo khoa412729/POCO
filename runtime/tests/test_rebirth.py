@@ -122,8 +122,63 @@ class RebirthTests(unittest.TestCase):
         def interrupt(*_):raise SystemExit
         with self.assertRaises(SystemExit):at.execute(None,graph,d,p,gate=lambda *_:True,dispatch=interrupt)
         d,p=at.load(d["id"])
-        done=at.execute(None,graph,d,p,gate=lambda *_:True,dispatch=lambda *_:{"geometry_verified":True})
+        blocked=at.execute(None,graph,d,p,gate=lambda *_:True,dispatch=lambda *_:self.fail("replayed"))
+        self.assertEqual(blocked["state"],"BLOCKED")
+        done=at.execute(None,graph,d,p,gate=lambda *_:True,dispatch=lambda *_:{"geometry_verified":True},
+                        retry_checked=blocked["attempt"])
         self.assertEqual(done["state"],"DONE")
+        self.assertNotIn("attempt",done)
+
+    def test_uncertain_navigation_uses_only_the_matching_readback(self):
+        plan=[step("go","navigate_tab_auto",package="example.app",target="History")]
+        d,p=ur.create_checkpoint(plan)
+        calls=[]
+        def lost(*args):
+            calls.append(args)
+            raise TimeoutError
+        kw=dict(gate=lambda *_:True,dispatch=lost)
+        ur.advance(None,plan,d,p,**kw)
+        for package,matched in (("other.app",True),("example.app",False),("example.app",True)):
+            result=dict(package=package,matched=matched,read_only=True,verified=True)
+            with patch.object(gw,"check_navigation_target",return_value=result) as check:
+                d,out=ur.advance(None,plan,d,p,**kw)
+                check.assert_called_once_with(None,"example.app","History")
+            self.assertEqual(len(calls),1)
+            if package!="example.app" or not matched:self.assertEqual(d["state"],"BLOCKED")
+        self.assertEqual((d["state"],out["go"]["actions"]),("DONE",0))
+        self.assertTrue(d["results"][0]["reconciled"])
+
+    def test_old_in_flight_checkpoint_and_repeated_timeout_require_distinct_attempts(self):
+        plan=[step("tap","dispatch_control",package="test.app",view_id="test.app:id/ok",label="OK")]
+        d,p=ur.create_checkpoint(plan)
+        d.update(state="IN_FLIGHT",active="tap")
+        ur.ar.atomic(p,d)
+        calls=[]
+        def lost(*args):
+            calls.append(args)
+            raise TimeoutError
+        kw=dict(gate=lambda *_:True,dispatch=lost)
+        d,_=ur.advance(None,plan,d,p,**kw)
+        self.assertEqual(calls,[])
+        attempt=d["attempt"]
+        d,_=ur.advance(None,plan,d,p,retry_checked=attempt,**kw)
+        self.assertNotEqual(d["attempt"],attempt)
+        with self.assertRaisesRegex(RuntimeError,"Retry"):
+            ur.advance(None,plan,d,p,retry_checked=attempt,**kw)
+        self.assertEqual(len(calls),1)
+
+    def test_resume_cli_retry_is_explicit_and_preserves_original_plan(self):
+        plan=[step("tap","dispatch_control",package="test.app",view_id="test.app:id/ok",label="OK")]
+        d=ur.new(plan)
+        args=["runtime","--resume",d["id"],json.dumps(plan)]
+        for attempt in (None,"a"*32):
+            argv=args if attempt is None else args+["--retry-checked",attempt]
+            with patch.object(sys,"argv",argv), patch.object(ur,"run_plan",return_value=(d,{})) as run:
+                ur.main()
+                run.assert_called_once_with(plan,d["id"],retry_checked=attempt)
+        with patch.object(sys,"argv",args+["--retry-checked","dummy"]), patch.object(ur,"run_plan") as run:
+            with self.assertRaises(ValueError):ur.main()
+            run.assert_not_called()
 
     def test_dispatch_requires_current_checkpoint_and_handles_only_proven_preflight(self):
         plan=[step("tap","dispatch_control",package="test.app",view_id="test.app:id/ok",
