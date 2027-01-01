@@ -12,17 +12,16 @@ permissions:
 
 jobs:
   physical-poco:
+    if: github.repository == 'khoa412729/POCO' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/rebirth')
+    timeout-minutes: 5
     runs-on: [self-hosted, Linux, ARM64, poco]
     steps:
       - name: Verify execution on enrolled ARM64 runner
         shell: bash
         run: |
           set -euo pipefail
-          uname -m
           test "$(uname -m)" = aarch64
-          printf 'Runner: %s\n' "$RUNNER_NAME"
-          cat /etc/os-release
-          id -un
-          git --version
-          node --version
+          test -r /etc/os-release
+          git --version >/dev/null
+          node --version >/dev/null
           printf 'POCO runner smoke passed\n'

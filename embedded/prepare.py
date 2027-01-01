@@ -141,7 +141,13 @@ def collect_native(prefix, lib, rg=None):
 
 def reuse_native(source, lib):
     manifest = source / "native-provenance.json"
-    expected = json.loads(manifest.read_text())["native_files"] if manifest.is_file() else None
+    provenance = json.loads(manifest.read_text()) if manifest.is_file() else {}
+    release = setting("RELEASE_BUILD") == "1"
+    if release and (provenance.get("upstream_commit") != "463d49939b992e4ea5acd12e636c4053fb8b3377"
+                    or provenance.get("artifact_sha256") != "18644a76af0efb7781ed65aa18da7073f6871539cf34b81e3ab356db85f49e16"
+                    or not provenance.get("native_files")):
+        raise ValueError("Native release provenance mismatch")
+    expected = provenance["native_files"] if manifest.is_file() else None
     mapping = source / "libraries.json"
     if mapping.is_file():
         names = json.loads(mapping.read_text())
@@ -167,6 +173,12 @@ def reuse_native(source, lib):
         if expected is not None and sha(path) != expected[name]:
             raise ValueError(f"Native digest mismatch: {name}")
         dest = lib / canonical(name)
+        # Build outputs must not share a writable inode with release inputs.
+        if release:
+            shutil.copyfile(path, dest)
+            if sha(dest) != expected[name]:
+                raise ValueError("Native staging digest mismatch")
+            continue
         # The input is immutable. Unlink the old staging name before replacing it.
         try:
             os.link(path, dest)

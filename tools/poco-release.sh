@@ -56,16 +56,27 @@ setup() {
 }
 if [[ "$action" == setup ]]; then setup; exit; fi
 
-sha="$(git rev-parse HEAD)"
+sha="$(git --no-replace-objects rev-parse HEAD)"
 if [[ "$action" == verify && -n "${2:-}" ]]; then
-  sha="$(git rev-parse --verify --end-of-options "$2^{commit}")"
+  sha="$(git --no-replace-objects rev-parse --verify --end-of-options "$2^{commit}")"
 fi
 out="$releases/ci/$sha"
 mkdir -p "$out"
 unsigned="$out/POCO-$sha-unsigned.apk"
 signed="$out/POCO-$sha-arm64.apk"
+# Stage logs stay on the builder. Never relay untrusted build output, paths
+# or device identifiers as workflow commands.
+stage="$(mktemp -d "$out/.stage.XXXXXXXX")"
+trap 'rm -rf -- "$stage"' EXIT
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+  exec 3>&1
+  exec >>"$out/stages.log" 2>&1
+  trap 'echo "POCO release stage failed. Reconcile local receipts before retry." >&3' ERR
+fi
+handoff() { python3 -IB tools/release_receipt.py "$1" "$sha" "${@:2}"; }
 case "$action" in
   build)
+    handoff check
     export ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk"
     export POCO_NATIVE_PAYLOAD="${POCO_NATIVE_PAYLOAD:-$envdir/poco-native-463d499}"
     if [[ ! -d "$POCO_NATIVE_PAYLOAD" ]]; then
@@ -82,46 +93,65 @@ case "$action" in
     export POCO_BASH_PREFIX="$envdir/claude-bash-145/unpack/data/data/com.termux/files/usr"
     export POCO_OMIT_SOURCE_MAPS="${POCO_OMIT_SOURCE_MAPS:-1}"
     printf 'sdk.dir=%s\n' "$sdk" > local.properties
-    bash tools/build-local-offline.sh :app:testReleaseLocal :app:assembleRelease 2>&1 | tee "$out/build.log"
-    cp app/build/outputs/apk/release/app-release-unsigned.apk "$unsigned"
-    zipalign_check "$unsigned"
+    # Preserve the reviewed cache locations and isolate the build environment.
+    mkdir "$stage/home" "$stage/tmp"
+    export POCO_BUILD_PAYLOAD="${POCO_BUILD_PAYLOAD:-$stage/payload}"
+    inputs=()
+    for name in JAVA_HOME GRADLE_USER_HOME POCO_NATIVE_PAYLOAD POCO_CODEX_ARCHIVE \
+      POCO_CLAUDE_ARCHIVE POCO_BASH_PREFIX POCO_OMIT_SOURCE_MAPS POCO_SCRCPY_SERVER \
+      POCO_BUILD_PAYLOAD POCO_ADB_DEPENDENCY_CACHE ANDROID_HOME ANDROID_SDK_ROOT; do
+      if [[ -v "$name" ]]; then inputs+=("$name=${!name}"); fi
+    done
+    env -i HOME="$stage/home" TMPDIR="$stage/tmp" PATH="$PATH" LANG="${LANG:-C.UTF-8}" \
+      POCO_ENVIRONMENT_DIR="$envdir" npm_config_cache="${npm_config_cache:-$HOME/.npm}" \
+      POCO_RELEASE_BUILD=1 "${inputs[@]}" bash tools/build-local-offline.sh :app:testReleaseLocal :app:assembleRelease \
+      3>&- 2>&1 | tee "$out/build.log"
+    built=app/build/outputs/apk/release/app-release-unsigned.apk
+    zipalign_check "$built"
+    handoff publish unsigned "$built" "$unsigned"
     sync -- "$unsigned" "$out/build.log" "$out"
-    sha256sum "$unsigned"
     ;;
   sign)
+    handoff consume unsigned "$unsigned" "$stage/input.apk"
     test -s "$config/keystore.pass" || { echo 'One-time signing setup required (tools/poco-release.sh setup).'; exit 1; }
-    test -f "$unsigned"
     keystore="${POCO_RELEASE_KEYSTORE:-$HOME/AI-Workspace/PrivateMigration/.android/debug.keystore}"
     alias="${POCO_RELEASE_KEY_ALIAS:-androiddebugkey}"
     expected="$(cat "$identity")"
     test -n "$expected"
     "$signer" sign --ks "$keystore" --ks-key-alias "$alias" \
       --ks-pass "file:$config/keystore.pass" \
-      --out "$signed" "$unsigned" </dev/null
-    actual="$(cert "$signed")"
+      --out "$stage/output.apk" "$stage/input.apk" </dev/null
+    actual="$(cert "$stage/output.apk")"
     test "$actual" = "$expected"
-    zipalign_check "$signed"
-    sha256sum "$signed" | tee "$out/signed.sha256"
+    zipalign_check "$stage/output.apk"
+    handoff publish signed "$stage/output.apk" "$signed"
+    if [[ -f "$stage/output.apk.idsig" ]]; then mv -f "$stage/output.apk.idsig" "$signed.idsig"; fi
     # APK replacement may interrupt the guest holding the runner and its dirty pages.
     sync -- "$signed" "$out/signed.sha256" "$out"
     if [[ -f "$signed.idsig" ]]; then sync -- "$signed.idsig"; fi
     ;;
   install|verify)
+    args=()
+    if [[ "$action" == install ]]; then
+      digest="$(handoff consume signed "$signed" "$stage/input.apk")"
+      signed="$stage/input.apk"
+      args+=(--expected-sha256 "$digest")
+    fi
     test -s "$signed"
     expected="$(cat "$identity")"
     test -n "$expected" && test "$(cert "$signed")" = "$expected" || {
       echo 'Signing identity mismatch'; exit 1; }
-    if [[ "$action" == verify && ! -s "$out/signed.sha256" ]]; then
-      echo 'Original digest unavailable. Checking signed artifact against the installed bytes.'
-    else
+    if [[ "$action" == verify && -s "$out/signed.sha256" ]]; then
       recorded="$(cut -d' ' -f1 < "$out/signed.sha256")"
       test -n "$recorded" && test "$recorded" = "$(sha256sum "$signed" | cut -d' ' -f1)" || {
         echo 'Signed artifact digest mismatch'; exit 1; }
+    elif [[ "$action" == verify ]]; then
+      echo 'Original digest unavailable. Checking signed artifact against the installed bytes.'
     fi
-    args=()
     receipt="$out/deploy.receipt"
     if [[ "$action" == verify ]]; then args+=(--check); receipt="$out/verify.receipt"; fi
-    python3 tools/deploy.py "${args[@]}" --config "$config" --receipt "$receipt" --commit "$sha" "$signed"
+    python3 -B tools/deploy.py "${args[@]}" --config "$config" --receipt "$receipt" --commit "$sha" "$signed"
     ;;
   *) echo "Unknown stage: $action"; exit 2 ;;
 esac
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then echo "POCO release stage complete." >&3; fi

@@ -30,6 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Look or restart
         shell: bash
@@ -37,10 +38,12 @@ jobs:
           ACTION: ${{ inputs.action }}
         run: |
           set -euo pipefail
+          test "$(git --no-replace-objects rev-parse HEAD)" = "$GITHUB_SHA"
+          git --no-replace-objects show "$GITHUB_SHA:tools/rescue.py" | cmp -s tools/rescue.py -
           case "$ACTION" in
             'Xem tình trạng') action=status ;;
             'Khởi động lại Claude Remote Control') action=claude ;;
             'Khởi động lại Desktop Commander') action=desktop-commander ;;
             *) exit 2 ;;
           esac
-          python3 tools/rescue.py "$action" | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 -IB tools/rescue.py "$action" 2>/dev/null | tee -a "$GITHUB_STEP_SUMMARY"
