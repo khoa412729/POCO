@@ -2,6 +2,12 @@
 
 ## Current handoff
 
+**1 January 2027 ICT · Maintenance.** [POCO Harness 6.0.3-poco/146](https://github.com/khoa412729/POCO/actions/runs/53099541769) from [321b40c](https://github.com/khoa412729/POCO/commit/321b40c3fcc6205978b0a6906b9fdbe0a81ec09b) replaced 145 in place. The signed and installed APK matched SHA-256 `6b67e5c46b73a2c895378066da419028a73472fae36a054a180398b2ccfc9627`. The build passed 228 JVM tests. The authenticated service reported 146 with all seven readiness checks ready.
+
+[PR #117](https://github.com/khoa412729/POCO/pull/117) updates the embedded dependency tree. Offline staging checked the 28 tool inputs. Prebuilt UI assets need independent review. Both existing local Desktop Commander profiles were retargeted to the verified runtime. Direct SDK checks using each configured command returned 56 bytes and two lines for the hosts file. The standard client saw 25 tools and the UI-capable fixture saw 28 with local review enabled. Check both targets after a payload change. The mobile Claude round trip below belongs to 145. Keep the [operational plan](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md#current-state) current and verify the actual installed digest before recovery.
+
+## Build 145
+
 **31 December 2026 ICT.** Operational maintenance. [POCO Harness 6.0.2-poco/145](https://github.com/khoa412729/POCO/actions/runs/52862001778) replaced build 144 in place. Source b56a277, 228 JVM tests passed, installed SHA-256 matched signed APK 8e8cb5b2f675d63f6320c1aed8a8cea124d251a11b92e4741a59207dc754f913. Debian returned to the managed display. The seven readiness parts were ready.
 
 Native Claude ran Bash and counted the nine-byte test fixture. Both Claude and Codex used Local MCP to confirm 56 bytes and two lines for the hosts file after correcting obsolete runtime paths. Check those paths after runtime updates. Debian Remote Control stayed connected. The mobile Claude app returned RC145, the expected AI-Workspace/Repositories/POCO-main path and b56a277 at test time. This identifies the tested checkout, not a requirement to roll back later changes. See the [current operational plan](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md#current-state).
