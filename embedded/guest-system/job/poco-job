@@ -44,6 +44,7 @@ import sys
 import time
 
 ACCOUNT = pwd.getpwuid(os.getuid())
+SAVED_ENV = ("PATH", "LANG")
 ROOT = os.path.join(os.environ.get("HOME") or ACCOUNT.pw_dir, ".local/state/poco-jobs")
 KEEP_SECONDS = 7 * 86400
 STOP_SECONDS = 5
@@ -224,7 +225,7 @@ def start(record, again=False):
         listener = claim(record, again)
         os.close(tell)
         if listener:
-            watch(record, listener)
+            watch(record, listener, again)
     except BaseException as e:
         try:
             os.write(tell, f"{type(e).__name__}: {e}".encode())
@@ -258,7 +259,7 @@ def claim(record, again):
     return listener
 
 
-def watch(record, listener):
+def watch(record, listener, again):
     folder = place(record["id"])
     outside, stop_at, stopped = [], None, False
     signal.signal(signal.SIGTERM, lambda *_: outside.append(1))
@@ -276,8 +277,18 @@ def watch(record, listener):
         write(os.path.join(folder, "result.json"), {**result, "ended": time.time()})
         os.unlink(os.path.join(folder, "socket"))
 
+    # Recover only this command's recorded settings. The scope launcher,
+    # watcher and later jobs keep their own environment.
+    env = None
+    if again:
+        saved = record.get("environment")
+        if not isinstance(saved, dict) or any(
+                k in saved and (not isinstance(saved[k], str) or "\x00" in saved[k]) for k in SAVED_ENV):
+            return end(state="failed", error="Invalid saved job environment")
+        env = os.environ.copy()
+        env.update({k: saved[k] for k in SAVED_ENV if k in saved})
     try:
-        child = subprocess.Popen([ACCOUNT.pw_shell or "/bin/sh", "-c", record["command"]], cwd=record["cwd"],
+        child = subprocess.Popen([ACCOUNT.pw_shell or "/bin/sh", "-c", record["command"]], cwd=record["cwd"], env=env,
                                  stdin=subprocess.PIPE if record["input"] else subprocess.DEVNULL,
                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0,
                                  start_new_session=True, umask=record["umask"])
@@ -438,7 +449,7 @@ def new(job, command, **more):
     forget_old()
     start({"id": job, "title": None, "command": command, "cwd": folder, "umask": UMASK, "created": time.time(),
            "runs": 1, "repeat": 0, "input": False, "keep": True,
-           "environment": {k: os.environ[k] for k in ("PATH", "LANG") if k in os.environ}, **more})
+           "environment": {k: os.environ[k] for k in SAVED_ENV if k in os.environ}, **more})
 
 
 def rest_of(job, at, emit):
@@ -511,7 +522,6 @@ def resume():
         record["runs"] += 1
         with open(place(job, "stderr"), "a") as f:
             f.write(f"[poco-job] Debian stopped; run {record['runs']} starts\n")
-        os.environ.update(record["environment"])
         start(record, again=True)
         print(job, f"was cut off when Debian stopped; run {record['runs']} started")
 

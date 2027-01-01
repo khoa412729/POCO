@@ -264,6 +264,31 @@ class JobTest(unittest.TestCase):
         self.assertIn("run 2", seen.stderr)
         self.assertEqual(("done", 2), tuple(self.status(job)[k] for k in ("state", "runs")))
 
+    def test_recovery_keeps_each_commands_environment_separate(self):
+        args = ("--repeat", "1", 'echo "$LANG|$MARK"; test -f ready || sleep 20')
+        first = self.cut(*args)
+        self.age(first, environment={"LANG": "C", "MARK": "not a saved setting"})
+        second = self.cut(*args)
+        self.age(second, environment={})
+        (self.home / "ready").touch()
+        resumed = self.tool("resume")
+        self.assertEqual(resumed.returncode, 0, resumed.stderr)
+        for job, lang in [(first, "C"), (second, self.env["LANG"])]:
+            seen = self.tool("follow", job)
+            self.assertEqual(seen.returncode, 0, seen.stderr)
+            self.assertEqual(seen.stdout.splitlines(), ["C.UTF-8|from the caller", lang + "|from the caller"])
+        self.assertEqual(self.tool("resume").stdout, "")
+
+    def test_invalid_recovery_settings_do_not_prevent_other_restarts(self):
+        args = ("--repeat", "1", "echo started; test -f ready || sleep 20")
+        bad, good = self.cut(*args), self.cut(*args)
+        self.age(bad, environment={"PATH": None})
+        (self.home / "ready").touch()
+        self.assertEqual(self.tool("resume").returncode, 0)
+        self.assertEqual(self.tool("follow", good).stdout, "started\nstarted\n")
+        self.assertEqual(self.status(bad)["state"], "failed")
+        self.assertEqual(self.tool("output", bad).stdout, "started\n")
+
     def test_a_job_repeats_only_as_often_as_its_sender_said(self):
         job = self.cut("--repeat", "1", "echo run >> runs; echo started; sleep 20")
         self.age(job, runs=2)
