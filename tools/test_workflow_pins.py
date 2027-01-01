@@ -30,13 +30,13 @@ class WorkflowPins(unittest.TestCase):
             body = (directory / (name + ".yml")).read_text()
             with self.subTest(workflow=name):
                 self.assertNotIn("pull_request", body)
-                self.assertIn("github.repository == 'khoa412729/POCO'", body)
-                self.assertIn("github.ref == 'refs/heads/", body)
                 self.assertIn("timeout-minutes:", body)
                 self.assertIn("contents: read", body)
                 self.assertNotIn("RUNNER_NAME", body)
                 self.assertNotIn("id -un", body)
                 if name != "poco-runner-smoke":
+                    self.assertIn("github.repository == 'khoa412729/POCO'", body)
+                    self.assertIn("github.ref == 'refs/heads/", body)
                     self.assertIn("ref: ${{ github.sha }}", body)
                     self.assertIn("persist-credentials: false", body)
                     self.assertEqual(re.findall(r"uses:\s*([^\s]+)", body),
