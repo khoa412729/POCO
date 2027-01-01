@@ -31,15 +31,46 @@ class Packaging(unittest.TestCase):
         version = manifest["dependencies"][desktop]
         scope = manifest["overrides"][desktop + "@" + version]
         excel = packages["node_modules/exceljs"]["version"]
-        self.assertEqual(scope, {"glob@^14.0.6": "15.0.21", "node-forge": "1.7.0",
+        self.assertEqual(scope, {"glob@^14.0.6": "15.0.21", "node-forge": "1.7.0", "zod": "4.6.7",
                                  "exceljs@" + excel: {"unzipper": "0.12.5", "uuid": "11.1.1"}})
-        for name, expected in (("node-forge", "1.7.0"), ("uuid", "11.1.1"), ("unzipper", "0.12.5")):
+        for name, expected in (("node-forge", "1.7.0"), ("uuid", "11.1.1"), ("unzipper", "0.12.5"), ("zod", "4.6.7")):
             versions = {entry["version"] for key, entry in packages.items() if key.endswith("/" + name)}
             self.assertEqual(versions, {expected}, name)
         # Broad overrides also reach archiver-utils, which expects glob's old callable API.
         globs = {key: entry["version"] for key, entry in packages.items() if key.endswith("/glob")}
         self.assertEqual(globs.pop("node_modules/" + desktop + "/node_modules/glob"), "15.0.21")
         self.assertEqual(set(globs.values()), {"7.2.3"})
+
+    def test_desktop_patch_checks_all_inputs_before_editing(self):
+        entries = {prepare.DESKTOP: {"version": "0.3.6"}, "node_modules/zod": {"version": "4.6.7"}}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dist = root / prepare.DESKTOP / "dist"
+            edits = {}
+            sources = {}
+            for name, (_, before, after, count) in prepare.DESKTOP_EDITS.items():
+                path = dist / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                sources[path] = data = (before + b"\n") * count
+                path.write_bytes(data)
+                edits[name] = (hashlib.sha256(data).hexdigest(), before, after, count)
+            with patch.object(prepare, "DESKTOP_EDITS", edits):
+                with self.assertRaisesRegex(ValueError, "compatibility"):
+                    prepare.adapt_desktop(root, {**entries, "node_modules/zod": {"version": "3.25.76"}})
+                last = next(reversed(sources))
+                last.write_bytes(sources[last] + b"changed")
+                with self.assertRaisesRegex(ValueError, "source changed"):
+                    prepare.adapt_desktop(root, entries)
+                last.write_bytes(sources[last])
+                self.assertEqual({p: p.read_bytes() for p in sources}, sources)
+                self.assertFalse((dist / "desktop-schema.mjs").exists())
+                prepare.adapt_desktop(root, entries)
+                for name, (_, _, after, count) in edits.items():
+                    self.assertEqual((dist / name).read_bytes().count(after), count)
+                self.assertEqual((dist / "desktop-schema.mjs").read_bytes(),
+                                 (prepare.HERE / "desktop-schema.mjs").read_bytes())
+                with self.assertRaisesRegex(ValueError, "source changed"):
+                    prepare.adapt_desktop(root, entries)
 
     def test_archive_uses_fresh_locked_staging_even_for_same_version(self):
         with tempfile.TemporaryDirectory() as tmp:

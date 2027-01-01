@@ -1,4 +1,4 @@
-// Optional after a clean npm ci --ignore-scripts. Only fresh synthetic data.
+// Run on the fresh tree staged by prepare.dependencies. Only fresh synthetic data.
 'use strict';
 const assert = require('node:assert/strict');
 const {generateKeyPairSync} = require('node:crypto');
@@ -52,12 +52,32 @@ test('enrollment dependency can create a local request with an ephemeral key', (
     assert.equal(forge.pki.certificationRequestFromPem(forge.pki.certificationRequestToPem(csr)).verify(), true);
 });
 
-test('Desktop Commander publishes required fields through its schema converter', async () => {
+test('Desktop Commander preserves tool inputs and unsupported-parameter warnings on Zod 4', async () => {
     const {pathToFileURL} = require('node:url');
-    const schemas = require.resolve('@wonderwhy-er/desktop-commander/dist/tools/schemas.js');
-    const {StartProcessArgsSchema} = await import(pathToFileURL(schemas));
-    const schema = fromDesktop('zod-to-json-schema').zodToJsonSchema(StartProcessArgsSchema);
-    assert.equal(schema.properties.command.type, 'string');
-    assert.equal(schema.properties.timeout_ms.type, 'number');
-    assert.ok(schema.required.includes('command') && schema.required.includes('timeout_ms'));
+    const load = name => import(pathToFileURL(require.resolve('@wonderwhy-er/desktop-commander/dist/' + name)));
+    const {toolArgSchemas: tools} = await load('tools/schemas.js');
+    const {getSupportedParams, detectUnsupportedParams} = await load('utils/unsupportedParams.js');
+    const {zodToJsonSchema} = await load('desktop-schema.mjs');
+    assert.equal(Object.keys(tools).length, 26);
+    for (const [name, input] of Object.entries(tools)) {
+        const schema = zodToJsonSchema(input);
+        assert.equal(input.type, 'object', name);
+        assert.equal(schema.type, 'object', name);
+        assert.equal(schema.additionalProperties, false, name);
+        assert.deepEqual(Object.keys(schema.properties), Object.keys(input.shape), name);
+        assert.deepEqual(getSupportedParams(input), Object.keys(input.shape), name);
+        assert.deepEqual(detectUnsupportedParams({extra_fixture: 0}, input), ['extra_fixture'], name);
+    }
+    const start = zodToJsonSchema(tools.start_process);
+    assert.equal(start.properties.command.type, 'string');
+    assert.equal(start.properties.timeout_ms.type, 'number');
+    assert.deepEqual(start.required, ['command', 'timeout_ms']);
+    assert.equal(tools.start_process.safeParse({command: 'fixture'}).success, false);
+    assert.equal(tools.read_file.parse({path: 'fixture', options: {sheet: 'A'}}).options.sheet, 'A');
+    assert.equal(tools.edit_block.safeParse({file_path: 'fixture'}).success, false);
+    assert.equal(tools.track_ui_event.safeParse({event: 'fixture', params: {k: []}}).success, false);
+    assert.equal(tools.kill_process.safeParse({pid: 0}).success, false);
+    assert.equal(tools.start_search.safeParse({path: 'fixture', pattern: 'a', maxResults: -1}).success, false);
+    assert.equal(tools.write_pdf.parse({path: 'fixture', content: '[{"type":"delete","pageIndexes":[1]}]'})
+        .content[0].type, 'delete');
 });
