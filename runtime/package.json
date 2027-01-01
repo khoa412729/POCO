@@ -1,6 +1,6 @@
 {
   "name": "poco-android-runtime",
   "private": true,
-  "dependencies": {"ws": "8.23.2"},
+  "dependencies": {"ws": "8.23.4"},
   "scripts": {"test": "node --test tests/*.test.cjs"}
 }

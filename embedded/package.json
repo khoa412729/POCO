@@ -7,6 +7,6 @@
     "@img/sharp-wasm32": "0.35.6",
     "@wonderwhy-er/desktop-commander": "0.3.6",
     "ssh2": "1.17.0",
-    "ws": "8.23.2"
+    "ws": "8.23.4"
   }
 }
