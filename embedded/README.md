@@ -12,7 +12,22 @@ For actual build work see [cached build](#cached-self-hosted-build-without-daemo
 
 Use the [POCO build prerequisites](../docs/rebirth.md#build-on-poco) and an Android ARM64 build environment with Bionic Node 24.5 or later, npm, Python 3.11 or later, readelf and the matching shared libraries in the build prefix. This device used Termux as the builder. Keep the staging tree outside the repository and use it only for the payload. Each archive uses a fresh temporary `npm ci --ignore-scripts` installation from the reviewed lock. Offline builds need the matching tarballs in npm's cache. If a tarball is missing, restore it from a verified source and rerun the build. Previous staging trees are left untouched.
 
-For dependency updates, copy `package.json`, `package-lock.json` and `check-components.js` to an empty private staging directory. Run `npm ci --ignore-scripts`, `npm audit signatures` and `npm audit` there. Run `node check-components.js` in isolation with no credentials. The fixtures use an in-memory workbook, a disposable signing request and tool schema conversion. Keep the Desktop Commander glob override scoped to its declared range so archiver-utils retains its separate callable API. Check that the tool schema converter retains required properties and types whenever its dependencies change.
+For dependency updates, review `npm audit signatures` and `npm audit` on a clean `npm ci --ignore-scripts` installation of the embedded manifest and lock. Keep the Desktop Commander glob override scoped to its declared range so archiver-utils retains its separate callable API.
+
+Desktop Commander 0.3.6 expects Zod 3. The embedded lock selects 4.6.7 for [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5). A plain npm install alone breaks its schema converter. During fresh payload staging, `prepare.dependencies` checks the versions and three upstream file digests before adapting record keys, parameter warnings and the server's converter. It uses the native Zod 4 input converter. The SDK still ships compatibility support for other schema versions. Registry signatures cover the upstream packages only. Review the local edits and archive digest separately.
+
+To test the actual conversion, stage from the checkout root with a fresh private location and populated npm cache. Run the two Node checks in an isolated environment with networking disabled, an empty home, and no credentials. The second imports the real server and lists its tools over an in-memory transport with panel support enabled for that process. It makes no tool calls.
+
+```sh
+stage=$(mktemp -d)
+npm_config_offline=true python3 -B -c 'from embedded import prepare; from pathlib import Path; import sys; prepare.dependencies(Path(sys.argv[1]))' "$stage/npm"
+cp embedded/check-components.js embedded/check-tool-contract.mjs "$stage/npm/"
+# Inside the isolated environment, in that npm directory
+node check-components.js
+node check-tool-contract.mjs
+```
+
+The contract fixture compares 28 complete input schemas to the reviewed conversion and to the previous payload at `018ba93`. Five tools gain explicit string key types, safe integer bounds or a date-time pattern. Inspect the full schema diff before adjusting either digest. Keep the new adapter and lock together when reverting or upgrading.
 
 Keep `@img/sharp-wasm32` and `@emnapi/runtime` pinned as direct dependencies. On a clean Linux builder npm 11 can prune the optional platform branches that otherwise pull them in. Before a release, exercise `embedded.prepare.dependencies` in a new temporary directory with `npm_config_offline=true` using the builder’s Node and npm versions. This checks the cache without changing the installed runtime or signing an APK.
 

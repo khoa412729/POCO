@@ -187,6 +187,45 @@ def reuse_native(source, lib):
     return {k: canonical(v) for k, v in names.items()}
 
 
+DESKTOP = "node_modules/@wonderwhy-er/desktop-commander"
+# The upstream converter expects v3, as does the unsupported-parameter warning.
+# Edit only npm's fresh copy, after verifying every input. Keep the registry
+# cache and lockfile integrity values intact.
+DESKTOP_EDITS = {
+    "server.js": (
+        "1892483ecf5b81df4215cfbff811b7b05fbc712575facfd2b0d723320775c6e3",
+        b'import { zodToJsonSchema } from "zod-to-json-schema";',
+        b'import { zodToJsonSchema } from "./desktop-schema.mjs";', 1),
+    "tools/schemas.js": (
+        "7d4c62e2099d757d8fba68011cfe25d3088426f56c0b77d5b8fa3edb4ec49c2c",
+        b"z.record(z.", b"z.record(z.string(), z.", 3),
+    "utils/unsupportedParams.js": (
+        "e8953050c30c181bd414705bc778fe9a60bce4eaba812e6f6e2e31fc9895de51",
+        b"function getObjectShape(schema) {",
+        b'function getObjectShape(schema) {\n    if (schema?.type === "object") return schema.shape;', 1),
+}
+
+
+def adapt_desktop(root, entries):
+    versions = {entry["version"] for key, entry in entries.items() if key.endswith("/zod")}
+    if entries[DESKTOP]["version"] != "0.3.6" or versions != {"4.6.7"}:
+        raise ValueError("Review Desktop Commander and Zod compatibility")
+    dist = root / DESKTOP / "dist"
+    pending = {}
+    for name, (expected, before, after, count) in DESKTOP_EDITS.items():
+        path = dist / name
+        if path.resolve() != root.resolve() / DESKTOP / "dist" / name or path.stat().st_nlink != 1:
+            raise ValueError("Indirect Desktop Commander source")
+        data = path.read_bytes()
+        if hashlib.sha256(data).hexdigest() != expected or data.count(before) != count:
+            raise ValueError("Desktop Commander source changed")
+        pending[path] = data.replace(before, after)
+    with (dist / "desktop-schema.mjs").open("xb") as out:
+        out.write((HERE / "desktop-schema.mjs").read_bytes())
+    for path, data in pending.items():
+        path.write_bytes(data)
+
+
 def dependencies(root):
     # Reuse npm's content-addressed tarball cache, never a prior installation.
     # A matching version in package.json says nothing about the files beside it.
@@ -218,6 +257,8 @@ def dependencies(root):
     missing = incomplete()
     if missing:
         raise RuntimeError("Incomplete npm installation: " + missing)
+    if DESKTOP in entries:
+        adapt_desktop(root, entries)
     # Names, host architectures and npm's optional selections vary across builders.
     excluded = set()
     for key, entry in entries.items():
