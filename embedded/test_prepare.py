@@ -24,6 +24,23 @@ class Packaging(unittest.TestCase):
                 self.assertEqual(manifest["dependencies"][name], entry["version"])
                 self.assertFalse(entry.get("optional"))
 
+    def test_desktop_overrides_preserve_archiver_and_commonjs(self):
+        manifest = json.loads((prepare.HERE / "package.json").read_text())
+        packages = json.loads((prepare.HERE / "package-lock.json").read_text())["packages"]
+        desktop = "@wonderwhy-er/desktop-commander"
+        version = manifest["dependencies"][desktop]
+        scope = manifest["overrides"][desktop + "@" + version]
+        excel = packages["node_modules/exceljs"]["version"]
+        self.assertEqual(scope, {"glob@^14.0.6": "15.0.21", "node-forge": "1.7.0",
+                                 "exceljs@" + excel: {"unzipper": "0.12.5", "uuid": "11.1.1"}})
+        for name, expected in (("node-forge", "1.7.0"), ("uuid", "11.1.1"), ("unzipper", "0.12.5")):
+            versions = {entry["version"] for key, entry in packages.items() if key.endswith("/" + name)}
+            self.assertEqual(versions, {expected}, name)
+        # Broad overrides also reach archiver-utils, which expects glob's old callable API.
+        globs = {key: entry["version"] for key, entry in packages.items() if key.endswith("/glob")}
+        self.assertEqual(globs.pop("node_modules/" + desktop + "/node_modules/glob"), "15.0.21")
+        self.assertEqual(set(globs.values()), {"7.2.3"})
+
     def test_archive_uses_fresh_locked_staging_even_for_same_version(self):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
