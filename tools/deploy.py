@@ -149,7 +149,7 @@ class Device:
         if self.activity().get(managed) != (TERMINAL, task):
             raise RuntimeError("Terminal task return unverified")
 
-    def release(self, apk, check, receipt, commit):
+    def release(self, apk, check, receipt, commit, expected_digest=None):
         with self.client() as call:
             start = self.activity().get(0)
             base, before = self.installed()
@@ -158,6 +158,8 @@ class Device:
                     expected = hashlib.file_digest(f, "sha256").hexdigest()
             else:
                 expected = before
+            if expected_digest is not None and expected != expected_digest:
+                raise RuntimeError("Release input changed before installation")
             moved = False
             updated = False
             if before != expected:
@@ -167,6 +169,10 @@ class Device:
                 if info is None:
                     raise RuntimeError("Cannot inspect current VM ownership")
                 with self.preserve_guest(base, info, call) as moved:
+                    if expected_digest is not None:
+                        with apk.open("rb") as f:
+                            if hashlib.file_digest(f, "sha256").hexdigest() != expected_digest:
+                                raise RuntimeError("Release input changed at installation")
                     # Persist intent before the only mutating install. Even if ADB loses
                     # its reply, compare the installed package before inferring failure.
                     write_receipt(receipt, POCO_SOURCE=commit, POCO_EXPECTED_SHA256=expected,
@@ -204,6 +210,7 @@ class Device:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("apk", type=Path, nargs="?")
+    parser.add_argument("--expected-sha256")
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--receipt", type=Path)
     parser.add_argument("--commit", default="local")
@@ -221,7 +228,7 @@ def main():
         target = link.adb_output("get-serialno")
         if not target or target == "unknown":
             raise RuntimeError("Select the authorized device with ANDROID_SERIAL")
-    Device(target, runtime, timeout).release(args.apk, args.check, args.receipt, args.commit)
+    Device(target, runtime, timeout).release(args.apk, args.check, args.receipt, args.commit, args.expected_sha256)
 
 
 if __name__ == "__main__":

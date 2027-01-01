@@ -19,13 +19,22 @@ jobs:
   release:
     if: github.repository == 'khoa412729/POCO' && github.ref == 'refs/heads/rebirth'
     runs-on: [self-hosted, Linux, ARM64, poco]
+    # Keep the existing six-hour Actions ceiling explicit for long device builds.
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Build and run Android regression tests
+        id: build
         run: bash tools/poco-release.sh build
       - name: Sign with the locally configured POCO identity
+        id: sign
+        env:
+          POCO_INPUT_PIN: ${{ steps.build.outputs.receipt }}
         run: bash tools/poco-release.sh sign
       - name: Install in place and verify installed APK
+        env:
+          POCO_INPUT_PIN: ${{ steps.sign.outputs.receipt }}
         run: bash tools/poco-release.sh install

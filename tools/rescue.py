@@ -57,7 +57,11 @@ def claude_remote():
     if state == "active":
         said = re.findall(r"^\[[^]]+\] (Connected|Reconnected|Reconnecting|Disconnected)\b", journal(), re.M)
         state = said[-1].lower().replace("reconnected", "connected") if said else "starting"
-    return state, unit.get("NRestarts", "?")
+    if state not in {"inactive", "activating", "deactivating", "failed", "starting", "connected",
+                     "reconnecting", "disconnected"}:
+        state = "unknown"
+    restarts = unit.get("NRestarts", "?")
+    return state, restarts if re.fullmatch("[0-9]+", restarts) else "?"
 
 
 def report_claude():
@@ -67,7 +71,10 @@ def report_claude():
 
 
 def desktop_commander(ask, action="status"):
-    return ask("capability", op="computing", action=action).get("rdc_phase", "unknown")
+    phase = ask("capability", op="computing", action=action).get("rdc_phase")
+    return phase if phase in ("connected", "connecting", "disconnected", "stopped", "starting", "failed",
+                               "reconnecting", "offline", "unavailable", "disabled", "authenticated",
+                               "preparing", "idle", "prepare_failed", "authorization", "exited", "retry_wait") else "unknown"
 
 
 def main(argv=None):
@@ -87,6 +94,8 @@ def main(argv=None):
     if action == "status":
         report_claude()
     if not ask:
+        if link not in ("ADB_DISCONNECTED", "UNAVAILABLE", "NO_ACK", "REJECTED", "ACKNOWLEDGED_NOT_CONNECTED"):
+            link = "UNKNOWN"
         print(f"Android: not reachable from Debian ({link})")
         return 0 if action == "status" else 1
     print("Android: reachable from Debian")

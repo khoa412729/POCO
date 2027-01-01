@@ -45,7 +45,7 @@ class RescueTest(unittest.TestCase):
         out = io.StringIO()
         with patch.object(rescue, "systemctl", systemctl), patch.object(rescue.time, "sleep"), \
                 patch.object(rescue, "journal", lambda: journal), \
-                patch.object(rescue, "phone", lambda repair: (phone, link if phone else "UNAVAILABLE")), \
+                patch.object(rescue, "phone", lambda repair: (phone, link if phone or link != "CONNECTED" else "UNAVAILABLE")), \
                 redirect_stdout(out):
             code = rescue.main([action])
         return code, out.getvalue()
@@ -75,6 +75,14 @@ class RescueTest(unittest.TestCase):
     def test_session_links_are_never_printed(self):
         for text in (CONNECTED, CUT):
             self.assertNotIn("http", self.run_action("status", Phone(), journal=text)[1])
+
+    def test_unrecognized_states_never_reach_public_logs(self):
+        unit = {"ActiveState": "private-state", "NRestarts": "0\nprivate-counter"}
+        _, text = self.run_action("status", Phone("private-phase"), unit=unit)
+        self.assertNotIn("private", text)
+        self.assertIn("unknown", text)
+        self.assertNotIn("private", self.run_action("status", link="private-address")[1])
+        self.assertIn("NO_ACK", self.run_action("status", link="NO_ACK")[1])
 
     def test_status_still_answers_without_the_phone(self):
         code, text = self.run_action("status")

@@ -107,6 +107,22 @@ Display #4 (activities from top to bottom):
         self.assertEqual(self.activity, {0: ("foreground/.One", 20), 84: (deploy.TERMINAL, 7)})
         self.assertIn("POCO_TERMINAL_HANDOFF=returned", self.receipt.read_text())
 
+    def test_install_rechecks_the_stage_pin_after_display_handoff(self):
+        self.dev.installed.return_value = (self.base, "a" * 64)
+        self.call.side_effect = lambda *args, **kw: dict(terminal=dict(display_id=81))
+
+        @contextlib.contextmanager
+        def change(*args):
+            self.apk.write_bytes(b"other")
+            yield True
+
+        with patch.object(subprocess, "run") as run, patch.object(self.dev, "preserve_guest", change):
+            for msg in ["at installation", "before installation"]:
+                with self.assertRaisesRegex(RuntimeError, msg):
+                    self.dev.release(self.apk, False, self.receipt, "abc", self.digest)
+            run.assert_not_called()
+        self.assertFalse(self.receipt.exists())
+
     def test_unverified_install_does_not_replay(self):
         self.dev.installed.return_value = (self.base, "a" * 64)
         self.call.side_effect = lambda *args, **kw: dict(terminal=dict(display_id=81))

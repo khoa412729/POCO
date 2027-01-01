@@ -1,6 +1,7 @@
 """Build input checks. No Android device or network needed."""
 import hashlib
 import json
+import os
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -105,6 +106,29 @@ class Packaging(unittest.TestCase):
             (inputs / 'libnova_node.so').write_bytes(b'x86')
             with self.assertRaisesRegex(ValueError, 'ARM64'):
                 prepare.reuse_native(src, dest)
+
+    def test_release_requires_native_provenance_and_independent_staging(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, POCO_RELEASE_BUILD="1"):
+            src = Path(tmp)
+            lib, dest = src / "libs" / prepare.ABI, src / "stage"
+            lib.mkdir(parents=True)
+            dest.mkdir()
+            (src / "libraries.json").write_text("{}")
+            binary = lib / "libpoco_node.so"
+            binary.write_bytes(b"\x7fELF\x02\x01" + b"\0" * 12 + b"\xb7\x00fixture")
+            evidence = src / "native-provenance.json"
+            valid = dict(upstream_commit="463d49939b992e4ea5acd12e636c4053fb8b3377",
+                         artifact_sha256="18644a76af0efb7781ed65aa18da7073f6871539cf34b81e3ab356db85f49e16",
+                         native_files={binary.name: prepare.sha(binary)})
+            for field in [None, "artifact_sha256", "upstream_commit"]:
+                if field:
+                    evidence.write_text(json.dumps({**valid, field: "other"}))
+                with self.assertRaisesRegex(ValueError, "provenance"):
+                    prepare.reuse_native(src, dest)
+            evidence.write_text(json.dumps(valid))
+            prepare.reuse_native(src, dest)
+            (dest / binary.name).write_bytes(b"changed in build")
+            self.assertEqual(prepare.sha(binary), valid["native_files"][binary.name])
 
     def test_debian_and_android_use_the_same_wire_library(self):
         def load(folder):
